@@ -1,22 +1,15 @@
 'use strict';
-/* ---------- Data (prototype store, seeded with the MVP's sample Turo receipt) ---------- */
-const SEED = {
-  transactions: [
-    { id: 'T-1001', date: '2026-11-24', desc: 'Turo trip · Tesla Model 3', type: 'Turo trip', revenue: 501.60, fees: 125.40, status: 'Posted' },
-    { id: 'T-1002', date: '2026-11-27', desc: 'Car wash receipt', type: 'Expense', revenue: 0, fees: 24.00, status: 'Pending review' },
-  ],
-  documents: [],
-  bank: [],
-};
+/* ---------- Data (starts empty; filled by the user's uploads and entries) ---------- */
+const SEED = { transactions: [], documents: [], bank: [] };
 /* ---------- Storage adapter ----------
    The whole app talks to `repo` only. Today it is backed by localStorage.
    To go live, replace `repo` with a Supabase-backed object that has the same
    three methods (see docs/supabase-schema.sql and config.js). */
-const DEFAULT_PROFILE = { businessName: 'Abbeygrate Car Rental', ownerName: 'Abbeygrate', currency: 'CAD', country: 'Canada' };
+const DEFAULT_PROFILE = { businessName: 'Your business', ownerName: '', currency: 'CAD', country: 'Canada' };
 const localRepo = {
-  load() { try { return JSON.parse(localStorage.getItem('turobook')) || structuredClone(SEED); } catch { return structuredClone(SEED); } },
-  save(d) { try { localStorage.setItem('turobook', JSON.stringify(d)); } catch { /* storage unavailable */ } },
-  profile() { try { return JSON.parse(localStorage.getItem('turobook-profile')) || DEFAULT_PROFILE; } catch { return DEFAULT_PROFILE; } },
+  load() { try { return JSON.parse(localStorage.getItem('turobook.v2')) || structuredClone(SEED); } catch { return structuredClone(SEED); } },
+  save(d) { try { localStorage.setItem('turobook.v2', JSON.stringify(d)); } catch { /* storage unavailable */ } },
+  profile() { try { return JSON.parse(localStorage.getItem('turobook.v2.profile')) || DEFAULT_PROFILE; } catch { return DEFAULT_PROFILE; } },
 };
 const repo = (window.TUROBOOK_REPO) || localRepo;   // config.js may supply a Supabase repo
 const store = repo;
@@ -99,7 +92,6 @@ function dashboard() {
         <div class="bar"><span>Expenses</span><div class="track"><div class="fill amb" style="width:${pct(expenses)}%"></div></div><b>${money(expenses)}</b></div>
         <div class="bar"><span>Net profit</span><div class="track"><div class="fill blu" style="width:${pct(profit)}%"></div></div><b>${money(profit)}</b></div>
       </div>
-      <p class="note" style="margin-top:20px">Demo figures include the sample Turo receipt. They are not a filed financial statement.</p>
     </section>
   </div>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-attn"><h2 id="h-attn">Needs attention</h2>
@@ -136,13 +128,12 @@ function documents() {
       <input id="fileInput" type="file" multiple accept=".pdf,.csv,.xlsx,.xls,.jpg,.jpeg,.png" class="sr"></label>
     ${staged.length ? `<ul class="filelist" aria-label="Files ready to process">${list}</ul>` : ''}
     <div class="actions" style="margin-top:14px">
-      <button class="btn btn-primary" data-action="process" ${staged.length ? '' : 'disabled'}>Process ${staged.length || ''} selected file${staged.length === 1 ? '' : 's'}</button>
-      <button class="btn btn-secondary" data-action="sample">Load sample Turo receipt</button></div>
+      <button class="btn btn-primary" data-action="process" ${staged.length ? '' : 'disabled'}>Process ${staged.length ? staged.length + ' ' : ''}selected file${staged.length === 1 ? '' : 's'}</button></div>
     <p class="callout">This prototype reads CSV files directly. PDF text extraction, Excel import and image OCR need an external parser, so those files are saved as pending entries for manual review. No AI service is connected.</p>
   </section>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-docs"><h2 id="h-docs">Uploaded documents</h2>
     ${rows ? `<div class="tablewrap"><table><thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
-           : `<div class="empty">${icon('invoice')}<h3>No documents yet</h3><p>Drop a receipt above, or load the sample to see how it works.</p></div>`}
+           : `<div class="empty">${icon('invoice')}<h3>No documents yet</h3><p>Drop a receipt above to get started.</p></div>`}
   </section>`;
 }
 function stage(files) {
@@ -191,12 +182,6 @@ async function processFiles() {
   const n = staged.length; staged = []; store.save(data); route();
   toast(`${n} file${n > 1 ? 's' : ''} saved as pending review` + (bankRows ? ` · ${bankRows} bank rows imported` : ''));
 }
-function loadSample() {
-  if (data.transactions.some((t) => t.id === 'T-63534661')) return toast('The sample receipt is already loaded');
-  data.transactions.push({ id: 'T-63534661', date: today(), desc: 'Turo trip · reservation 63534661', type: 'Turo trip', revenue: 501.60, fees: 125.40, status: 'Pending review' });
-  data.documents.push({ id: uid(), name: 'Sample Turo Trip Receipt — 63534661.pdf', type: 'Turo receipt', date: today(), status: 'Extracted' });
-  store.save(data); route(); toast('Sample receipt added. Review it on the Dashboard');
-}
 const VIEWS = { dashboard, documents };
 
 /* ---------- Router ---------- */
@@ -239,7 +224,6 @@ view.addEventListener('click', (e) => {
   const dd = e.target.closest('[data-deldoc]'); if (dd) { data.documents = data.documents.filter((d) => d.id !== dd.dataset.deldoc); store.save(data); route(); toast('Removed from the document list'); }
   const act = e.target.closest('[data-action]');
   if (act && act.dataset.action === 'process') processFiles();
-  if (act && act.dataset.action === 'sample') loadSample();
   if (e.target.closest('[data-action="add-tx"]')) toast('Add transaction arrives with the Transactions page');
 });
 
