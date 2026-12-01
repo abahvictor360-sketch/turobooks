@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turobook — Accounting for Turo hosts</title>
+<meta name="description" content="Upload Turo receipts and expenses. Turobook extracts every earning and fee, builds balanced journals, and keeps your rental books review-ready.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="sky" aria-hidden="true"><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i></div>
+
+<div class="frame">
+
+  <!-- NAV -->
+  <header class="nav-wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="logo" href="#top">Turobook</a>
+      <button class="menu-btn" aria-label="Toggle menu" aria-expanded="false" aria-controls="menu">
+        <span></span><span></span>
+      </button>
+      <ul class="menu glass" id="menu">
+        <li><a href="#product" class="active">Product</a></li>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#modules">Modules</a></li>
+        <li><a href="#pricing">Pricing</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+      <div class="nav-actions">
+        <a class="btn btn-outline" href="#login">Login</a>
+        <a class="btn btn-primary" href="#cta">Start your free trial</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero" id="product">
+      <h1><span class="accent">Stop Guessing</span> Your Turo Profit. Let Your Books Write Themselves.</h1>
+      <p class="lede">Drop in a Turo receipt of any kind. Turobook reads every earning and fee, builds a balanced double-entry journal, and has your rental books ready to review in minutes instead of weekends.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary btn-lg" href="#cta">Start your free trial</a>
+        <p class="cta-note"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.5 8.3l2.2 2.2 4.3-4.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Nothing posts to your ledger until you review and approve it. Set up your first workspace in a few minutes.</p>
+      </div>
+
+      <!-- Product mockup -->
+      <div class="device-wrap">
+        <div class="device" role="img" aria-label="Turobook dashboard showing revenue, expenses, net profit and recent activity">
+          <aside class="d-side">
+            <div class="d-item on"><i class="ic">▦</i>Dashboard</div>
+            <div class="d-item"><i class="ic">⇧</i>Documents</div>
+            <div class="d-item"><i class="ic">⇄</i>Transactions</div>
+            <div class="d-item"><i class="ic">▣</i>Vehicles</div>
+            <div class="d-item"><i class="ic">☷</i>Ledger</div>
+            <div class="d-item"><i class="ic">▥</i>Reports</div>
+          </aside>
+          <div class="d-main">
+            <div class="d-welcome">
+              <b>Good afternoon, Reece</b>
+              <span>Here's your rental business at a glance.</span>
+              <div class="d-chips"><em>1 pending review</em><em>3 vehicles</em></div>
+            </div>
+            <div class="d-stats">
+              <div><small>Rental revenue</small><b>$501.60</b><u class="up">Approved trips</u></div>
+              <div><small>Operating expenses</small><b>$125.40</b><u>Incl. platform fees</u></div>
+              <div><small>Net profit</small><b>$376.20</b><u class="up">+75% margin</u></div>
+              <div><small>Pending review</small><b>1</b><u class="warn">Needs approval</u></div>
+            </div>
+            <div class="d-row">
+              <div class="d-card">
+                <small>Recent activity</small>
+                <div class="d-line"><span>Turo trip · Tesla Model 3</span><b>$501.60</b><i class="pill g">Posted</i></div>
+                <div class="d-line"><span>Turo host fee</span><b>−$125.40</b><i class="pill g">Posted</i></div>
+                <div class="d-line"><span>Car wash receipt</span><b>−$24.00</b><i class="pill a">Review</i></div>
+              </div>
+              <div class="d-card">
+                <small>Revenue vs expenses</small>
+                <div class="d-bar"><span>Revenue</span><div><i style="width:100%"></i></div></div>
+                <div class="d-bar"><span>Expenses</span><div><i class="amb" style="width:25%"></i></div></div>
+                <div class="d-bar"><span>Net</span><div><i class="blu" style="width:75%"></i></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="float glass f-left"><span class="f-ic">⇧</span><div><b>Upload Turo receipt</b><small>PDF, JPG or PNG</small></div></div>
+        <div class="float glass f-right"><span class="f-ic">＋</span><div><b>Add transaction</b><small>Enter one manually</small></div></div>
+      </div>
+    </section>
+
+    <!-- TRUST STRIP -->
+    <section class="trust">
+      <p>Built for Turo hosts and small rental fleets that want clean books without hiring a bookkeeper for every trip.</p>
+      <ul>
+        <li><span class="tag">Double-entry</span> every journal balances</li>
+        <li><span class="tag">Review first</span> nothing posts unseen</li>
+        <li><span class="tag">Multi-vehicle</span> profit per car</li>
+      </ul>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="section" id="how">
+      <h2><span class="dark">The 4-Step Path to</span> <span class="grey">Books You Can Trust</span></h2>
+      <p class="section-sub">From a pile of trip receipts to a reconciled general ledger, without retyping a single number.</p>
+      <ol class="steps">
+        <li class="glass card">
+          <span class="step-tag">Step 1</span>
+          <h3>Upload <span class="grey">receipts</span></h3>
+          <p>Drag in Turo trip receipts, supplier invoices and expense photos. Turobook creates a pending entry for each file.</p>
+          <span class="step-ic"><svg viewBox="0 0 24 24"><path d="M12 16V5m0 0l-4 4m4-4l4 4M5 19h14"/></svg></span>
+        </li>
+        <li class="glass card">
+          <span class="step-tag">Step 2</span>
+          <h3>Extract <span class="grey">the lines</span></h3>
+          <p>Earnings, platform fees, taxes and costs are pulled out and mapped to the right accounts in your chart.</p>
+          <span class="step-ic"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg></span>
+        </li>
+        <li class="glass card">
+          <span class="step-tag">Step 3</span>
+          <h3>Review <span class="grey">and post</span></h3>
+          <p>Check the accounting lines, make edits, then post. Only approved entries reach the general ledger.</p>
+          <span class="step-ic"><svg viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></svg></span>
+        </li>
+        <li class="glass card">
+          <span class="step-tag">Step 4</span>
+          <h3>Report <span class="grey">and reconcile</span></h3>
+          <p>Match bank deposits to Turo receivables and run financial reports that drill back to the source document.</p>
+          <span class="step-ic"><svg viewBox="0 0 24 24"><path d="M5 20V10m5 10V4m5 16v-7m5 7H3"/></svg></span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <h2><span class="dark">Eliminate</span> <span class="grey">Bookkeeping Mistakes</span><br><span class="dark">That Cost Hosts Money</span></h2>
+      <p class="section-sub">Missed fees, duplicate receipts and unbalanced entries quietly eat your margin. Turobook catches them as you go.</p>
+      <div class="bento">
+        <article class="glass card b-a">
+          <h3>Turo receipt extraction</h3>
+          <p>Trip earnings and fees read straight from your PDFs and images, so nothing gets retyped.</p>
+          <div class="mini"><div class="m-line"><i></i><b>Trip earnings</b><span>$501.60</span></div><div class="m-line"><i></i><b>Host fee</b><span>−$125.40</span></div><div class="m-line tot"><i></i><b>Net to you</b><span>$376.20</span></div></div>
+        </article>
+        <article class="card blue b-b">
+          <h3>Review before you post</h3>
+          <p>Every upload lands as pending. You approve the accounting lines first, so the ledger stays clean.</p>
+          <div class="mini dark"><div class="m-line"><b>DR Bank</b><span>376.20</span></div><div class="m-line"><b>DR Platform fees</b><span>125.40</span></div><div class="m-line"><b>CR Rental revenue</b><span>501.60</span></div><div class="m-ok">Balanced ✓</div></div>
+        </article>
+        <article class="glass card b-c">
+          <h3>Profit per vehicle</h3>
+          <p>Track revenue and costs car by car and see which vehicles actually earn their keep.</p>
+          <div class="mini"><div class="m-bar"><b>Model 3</b><div><i style="width:88%"></i></div></div><div class="m-bar"><b>Civic</b><div><i style="width:62%"></i></div></div><div class="m-bar"><b>RAV4</b><div><i style="width:41%"></i></div></div></div>
+        </article>
+        <article class="glass card b-d">
+          <h3>Bank reconciliation</h3>
+          <p>Import a bank CSV and match deposits to Turo receivables in a couple of clicks.</p>
+        </article>
+        <article class="glass card b-e">
+          <h3>Reports with drill-down</h3>
+          <p>Profit and loss, balance sheet and ledger exports where every number traces to its source.</p>
+        </article>
+        <article class="glass card b-f">
+          <h3>Tax codes built in</h3>
+          <p>Create rates and treatments, and choose where each code applies across your transactions.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- MODULES -->
+    <section class="section" id="modules">
+      <h2><span class="dark">One Workspace.</span> <span class="grey">Every Part of the Business.</span></h2>
+      <p class="section-sub">Start with Turo trips, and grow into the rest of your rental operation when you're ready.</p>
+      <div class="modules">
+        <div class="glass card mod"><span class="mod-ic">⇄</span><h3>Transactions</h3><p>Turo trips, expense receipts and bank activity in one place.</p></div>
+        <div class="glass card mod"><span class="mod-ic">▤</span><h3>Bills &amp; expenses</h3><p>Supplier bills, amounts payable and a supplier directory.</p></div>
+        <div class="glass card mod"><span class="mod-ic">▣</span><h3>Sales &amp; invoices</h3><p>Sales, invoices and orders for customers outside Turo.</p></div>
+        <div class="glass card mod"><span class="mod-ic">♧</span><h3>Payroll</h3><p>Employees and payroll taxes for growing fleets.</p></div>
+        <div class="glass card mod"><span class="mod-ic">☷</span><h3>General ledger</h3><p>Posted journals, manual journals and one-click CSV export.</p></div>
+        <div class="glass card mod"><span class="mod-ic">▥</span><h3>Chart of accounts</h3><p>Your categories and account codes, fully editable.</p></div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section class="section" id="pricing">
+      <h2><span class="dark">Simple Pricing.</span> <span class="grey">Cancel Anytime.</span></h2>
+      <p class="section-sub">Placeholder plans for now. Final pricing to be confirmed.</p>
+      <div class="plans">
+        <article class="glass card plan">
+          <h3>Starter</h3>
+          <p class="price">$0<span>/ free trial</span></p>
+          <ul><li>1 workspace</li><li>Turo receipt upload</li><li>Ledger and reports</li></ul>
+          <a class="btn btn-outline" href="#cta">Start free</a>
+        </article>
+        <article class="card plan featured">
+          <span class="badge">Most popular</span>
+          <h3>Host</h3>
+          <p class="price">$29<span>/ month</span></p>
+          <ul><li>Unlimited receipts</li><li>Bank reconciliation</li><li>Per-vehicle profit</li><li>Bills and invoices</li></ul>
+          <a class="btn btn-white" href="#cta">Start your free trial</a>
+        </article>
+        <article class="glass card plan">
+          <h3>Fleet</h3>
+          <p class="price">$79<span>/ month</span></p>
+          <ul><li>Everything in Host</li><li>Payroll module</li><li>Multiple users</li><li>Priority support</li></ul>
+          <a class="btn btn-outline" href="#cta">Start free</a>
+        </article>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section narrow" id="faq">
+      <h2><span class="dark">Questions</span> <span class="grey">Hosts Ask First</span></h2>
+      <div class="faq">
+        <details class="glass"><summary>Does Turobook connect to my Turo account?</summary><p>Not yet. You upload receipts as PDFs or images, and Turobook extracts the figures for you to review.</p></details>
+        <details class="glass"><summary>Will anything post without my approval?</summary><p>No. Every upload creates a pending entry. Nothing reaches the general ledger until you review the lines and post it.</p></details>
+        <details class="glass"><summary>Is it a replacement for my accountant?</summary><p>Turobook keeps your books organised and review-ready. Your accountant can use the ledger and report exports for filing.</p></details>
+        <details class="glass"><summary>Can I track more than one car?</summary><p>Yes. Add each vehicle and see revenue and costs per vehicle alongside your overall reports.</p></details>
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section class="final" id="cta">
+      <div class="final-card">
+        <h2>Ready for books that keep up with your fleet?</h2>
+        <p>Upload your first Turo receipt and see the journal built for you.</p>
+        <form class="signup" onsubmit="event.preventDefault();this.querySelector('button').textContent='Thanks, we\'ll be in touch';">
+          <label class="sr" for="email">Email address</label>
+          <input id="email" type="email" required placeholder="you@example.com" autocomplete="email">
+          <button class="btn btn-white" type="submit">Start your free trial</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <a class="logo" href="#top">Turobook</a>
+    <ul><li><a href="#product">Product</a></li><li><a href="#how">How it works</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li></ul>
+    <small>© 2026 Turobook. Prototype. Not connected to Turo or a bank.</small>
+  </footer>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
