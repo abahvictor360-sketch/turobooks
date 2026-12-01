@@ -8,17 +8,19 @@
   const TURO_FIELDS = [['tripPrice', 'Trip price'], ['salesDiscounts', 'Sales discounts'], ['otherEarnings', 'Other earnings / adjustments'], ['tripTotal', 'Trip total (as stated by Turo)'],
     ['fees', 'Turo fees'], ['feeTax', 'HST on Turo fees'], ['hostEarnings', 'Host earnings (as stated by Turo)']];
   const UP_ACCEPT = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
-  let upStaged = { turo: [], expense: [] }, current = null, currentNew = false;
+  let upStaged = { turo: [], expense: [], sale: [] }, current = null, currentNew = false;
   const CFG = {
     turo: { title: 'Turo Transactions', sub: 'Upload and review Turo trip receipts, extracted earnings and fees, and approve accounting entries.', upTitle: 'Upload Turo trip receipt / invoice',
       upHelp: 'PDF, JPG, PNG or WEBP. Each file creates a pending transaction. Nothing is posted to the general ledger until you review and post it.', pick: 'Choose Turo receipts',
-      empty: 'No Turo transactions yet', emptyHelp: 'Upload a receipt above or add a transaction manually.', clearing: 'Turo receivable', due: ['Due from Turo', 'Owed to Turo'], icon: 'swap' },
+      empty: 'No Turo transactions yet', emptyHelp: 'Upload a receipt above or add a transaction manually.', clearing: 'Turo receivable', due: ['Due from Turo', 'Owed to Turo'], icon: 'swap', upload: true },
     expense: { title: 'Other Expense Receipts', sub: 'Upload supplier invoices and expense receipts as pictures or PDFs. Review the details and accounting lines before posting to the general ledger.', upTitle: 'Upload expense invoice / receipt',
       upHelp: 'PDF, JPG, PNG or WEBP. Each upload is saved as a pending transaction. No journal entry is created until you review and post it.', pick: 'Choose invoices or receipts',
-      empty: 'No expense receipts yet', emptyHelp: 'Upload a receipt above or enter an expense manually.', clearing: 'Accounts payable', due: ['Supplier credit', 'Payable to supplier'], icon: 'bill' },
+      empty: 'No expense receipts yet', emptyHelp: 'Upload a receipt above or enter an expense manually.', clearing: 'Accounts payable', due: ['Supplier credit', 'Payable to supplier'], icon: 'bill', upload: true },
+    sale: { title: 'Sales Transactions', sub: 'Record customer sales and send them for accounting review.', empty: 'No sales transactions yet', emptyHelp: 'Record a sale to start. It is saved as pending review until you post it.',
+      clearing: 'Accounts receivable', due: ['Receivable from customer', 'Credit owed to customer'], icon: 'invoice', upload: false },
   };
-  const kindOf = (t) => (t.transactionType === 'expense' ? 'expense' : 'turo');
-  const total = (t) => L.r2((t.lineItems || []).filter((x) => x.kind === 'expense').reduce((a, x) => a + L.calculateLine(x).total, 0));
+  const kindOf = (t) => (t.transactionType === 'expense' ? 'expense' : t.transactionType === 'sale' ? 'sale' : 'turo');
+  const total = (t, k) => L.r2((t.lineItems || []).filter((x) => x.kind === (k || 'expense')).reduce((a, x) => a + L.calculateLine(x).total, 0));
   const num = (v) => Number(v) || 0;
   const pill = (st) => `<span class="pill ${st === 'Posted' ? 'ok' : st === 'Rejected' ? 'bad' : 'warn'}">${esc(st)}</span>`;
 
@@ -31,26 +33,29 @@
       const act = t.status === 'Rejected'
         ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>`
         : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${posted ? 'Edit' : 'Review'}</button>`;
-      const settled = t.settledBy ? ' <span class="pill ok">Matched</span>' : '';
-      const cells = kind === 'turo'
+      const settled = t.settledBy ? ' <span class="pill ok">Matched</span>' : t.paid ? ' <span class="pill ok">Paid</span>' : '';
+      const payBtn = posted && kind !== 'turo' ? (t.paid ? ` <button class="btn btn-secondary btn-sm" data-undopay="${esc(t.id)}">Undo payment</button>` : ` <button class="btn btn-secondary btn-sm" data-pay="${esc(t.id)}">${kind === 'sale' ? 'Record receipt' : 'Record payment'}</button>`) : '';
+      const cells = kind === 'sale'
+        ? `<td class="num">${posted ? money(t.net) : (total(t, 'income') ? money(total(t, 'income')) : '—')}</td>`
+        : kind === 'turo'
         ? `<td class="num">${posted ? money(t.revenue) : '—'}</td><td class="num">${posted ? money(t.fees) : '—'}</td><td class="num">${posted ? money(t.net) : '—'}</td>`
         : `<td class="num">${posted ? money(t.fees + (t.tax || 0)) : (total(t) ? money(total(t)) : '—')}</td>`;
-      return `<tr><td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td>${esc(t.desc || '')}</td><td>${esc(t.source || '—')}</td>${cells}<td>${pill(t.status)}${settled}</td><td>${act}</td></tr>`;
+      return `<tr><td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td>${esc(t.desc || '')}</td><td>${esc(kind === 'sale' ? (t.customerName || '—') : (t.source || '—'))}</td>${cells}<td>${pill(t.status)}${settled}</td><td class="actions-cell">${act}${payBtn}</td></tr>`;
     }).join('');
-    const head = kind === 'turo' ? '<th class="num">Revenue</th><th class="num">Fees / costs</th><th class="num">Net</th>' : '<th class="num">Expense amount</th>';
+    const head = kind === 'sale' ? '<th class="num">Amount</th>' : kind === 'turo' ? '<th class="num">Revenue</th><th class="num">Fees / costs</th><th class="num">Net</th>' : '<th class="num">Expense amount</th>';
     const files = upStaged[kind].map((f, i) => `<li><span class="fname">${esc(f.name)}</span><button class="btn-ghost" data-upunstage="${i}" data-kind="${kind}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></li>`).join('');
     return `
     <div class="pagehead"><div><h1>${c.title}</h1><p class="sub-t">${c.sub}</p></div>
-      <button class="btn btn-primary" data-action="add-tx" data-kind="${kind}">${icon('plus')}${kind === 'turo' ? 'Add transaction' : 'New expense transaction'}</button></div>
-    <section class="panel" aria-labelledby="h-up"><h2 id="h-up">${c.upTitle}</h2>
+      ${kind === 'sale' ? `<button class="btn btn-primary" data-crud-add="saleentry">${icon('plus')}New sales transaction</button>` : `<button class="btn btn-primary" data-action="add-tx" data-kind="${kind}">${icon('plus')}${kind === 'turo' ? 'Add transaction' : 'New expense transaction'}</button>`}</div>
+    ${!c.upload ? '' : `<section class="panel" aria-labelledby="h-up"><h2 id="h-up">${c.upTitle}</h2>
       <p class="sub-t" style="margin:-6px 0 12px">${c.upHelp}</p>
       <label class="drop compact" for="upInput-${kind}">${icon('upload')}<strong>${c.pick}</strong><span class="note">You can select several files at once</span>
         <input id="upInput-${kind}" data-kind="${kind}" type="file" class="sr" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
       ${upStaged[kind].length ? `<ul class="filelist" aria-label="Files ready to upload">${files}</ul>` : ''}
       <div class="actions" style="margin-top:12px"><button class="btn btn-primary" data-action="up-upload" data-kind="${kind}" ${upStaged[kind].length ? '' : 'disabled'}>Upload for review</button></div>
-    </section>
-    <section class="panel" style="margin-top:14px" aria-labelledby="h-reg"><h2 id="h-reg">${kind === 'turo' ? 'Register' : 'Expense receipt register'}</h2>
-      ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>Source</th>${head}<th>Status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    </section>`}
+    <section class="panel" style="margin-top:14px" aria-labelledby="h-reg"><h2 id="h-reg">${kind === 'turo' ? 'Register' : kind === 'sale' ? 'Sales register' : 'Expense receipt register'}</h2>
+      ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>${kind === 'sale' ? 'Customer' : 'Source'}</th>${head}<th>Status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
              : `<div class="empty">${icon(c.icon)}<h3>${c.empty}</h3><p>${c.emptyHelp}</p></div>`}
     </section>`;
   }
@@ -102,19 +107,20 @@
 
   function dialog(t) {
     const kind = kindOf(t), isT = kind === 'turo';
-    const lines = (t.lineItems && t.lineItems.length) ? t.lineItems : (isT && L.linesFromTuro(t).length ? L.linesFromTuro(t) : [isT ? {} : { kind: 'expense' }]);
+    const lines = (t.lineItems && t.lineItems.length) ? t.lineItems : (isT && L.linesFromTuro(t).length ? L.linesFromTuro(t) : [isT ? {} : { kind: kind === 'sale' ? 'income' : 'expense' }]);
     const d = document.createElement('dialog'); d.className = 'dlg'; d.setAttribute('aria-labelledby', 'dlg-title');
     const posted = t.status === 'Posted';
     d.innerHTML = `<form method="dialog" class="dlg-body" novalidate>
-      <div class="dlg-head"><h2 id="dlg-title">${currentNew ? (isT ? 'Add transaction' : 'New expense transaction') : posted ? `Edit posted ${isT ? 'transaction' : 'expense'}` : (isT ? 'Review transaction' : 'Review expense')}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
+      <div class="dlg-head"><h2 id="dlg-title">${currentNew ? (isT ? 'Add transaction' : kind === 'sale' ? 'New sales transaction' : 'New expense transaction') : posted ? `Edit posted ${isT ? 'transaction' : kind === 'sale' ? 'sale' : 'expense'}` : (isT ? 'Review transaction' : kind === 'sale' ? 'Review sale' : 'Review expense')}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
       ${t.settledBy ? `<div class="callout">${icon('alert')} This transaction is matched to a bank deposit. Unmatch it on Bank Transactions before changing amounts.</div>` : ''}
+      ${t.paid ? `<div class="callout">${icon('alert')} This transaction has a recorded payment. Undo the payment before changing amounts.</div>` : ''}
       ${t.source ? `<p class="note" style="margin-bottom:10px">Source file: <b>${esc(t.source)}</b>. This record stays until you post or reject it.</p>` : ''}
       <div class="fieldgrid">
         <div class="field"><label for="f-ref">Reservation / reference</label><input id="f-ref" value="${esc(t.reference || '')}"></div>
         <div class="field"><label for="f-date">Transaction date</label><input id="f-date" type="date" value="${esc(t.date || today())}"></div>
         <div class="field full"><label for="f-desc">Description</label><input id="f-desc" value="${esc(t.desc || '')}"></div>
         <div class="field"><label for="f-veh">Vehicle</label><input id="f-veh" list="veh" value="${esc(t.vehicle || '')}"><datalist id="veh">${data.vehicles.map((v) => `<option value="${esc(v.name)}">`).join('')}</datalist></div>
-        ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : `<div class="field"><label for="f-supplier">Supplier</label><input id="f-supplier" value="${esc(t.supplier || '')}"></div>`}
+        ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : kind === 'sale' ? `<div class="field"><label for="f-customer">Customer</label><input id="f-customer" list="cust" value="${esc(t.customerName || '')}"><datalist id="cust">${data.customers.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></div>` : `<div class="field"><label for="f-supplier">Supplier</label><input id="f-supplier" list="supl" value="${esc(t.supplier || '')}"><datalist id="supl">${data.suppliers.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></div>`}
       </div>
       ${isT ? `<details class="turo" open><summary>Turo invoice details <span class="note">optional, used to cross-check the lines</span></summary>
         <div class="fieldgrid">${TURO_FIELDS.map(([k, l]) => `<div class="field"><label>${l}</label><input data-turo="${k}" type="number" min="0" step="0.01" value="${t[k] ?? ''}"></div>`).join('')}</div>
@@ -136,7 +142,8 @@
   function collect(d) {
     const t = current, turo = readTuro(d);
     Object.assign(t, { reference: d.querySelector('#f-ref').value.trim(), date: d.querySelector('#f-date').value, desc: d.querySelector('#f-desc').value.trim(),
-      vehicle: d.querySelector('#f-veh').value.trim(), guest: d.querySelector('#f-guest') ? d.querySelector('#f-guest').value.trim() : t.guest, supplier: d.querySelector('#f-supplier') ? d.querySelector('#f-supplier').value.trim() : t.supplier }, turo);
+      vehicle: d.querySelector('#f-veh').value.trim(), guest: d.querySelector('#f-guest') ? d.querySelector('#f-guest').value.trim() : t.guest, supplier: d.querySelector('#f-supplier') ? d.querySelector('#f-supplier').value.trim() : t.supplier,
+      customerName: d.querySelector('#f-customer') ? d.querySelector('#f-customer').value.trim() : t.customerName }, turo);
     return readLines(d);
   }
   function fail(d, msg) { const e = d.querySelector('#err'); e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); }
@@ -172,6 +179,7 @@
   function post(d, t, isNew) {
     const raw = collect(d);
     if (t.settledBy) return fail(d, 'This transaction is matched to a bank deposit. Unmatch it first to change amounts.');
+    if (t.paid) return fail(d, 'This transaction has a recorded payment. Undo the payment first to change amounts.');
     if (!t.reference) return fail(d, 'Enter a reference before posting.');
     if (!t.date) return fail(d, 'Choose a transaction date.');
     const prior = t._postedRef ? data.journals.find((j) => j.ref === t._postedRef) : undefined;
@@ -180,7 +188,8 @@
     let out;
     try { out = L.buildJournal(t.reference, t.date, t.desc, raw, data.taxCodes, CFG[kindOf(t)].clearing); } catch (e) { return fail(d, e.message); }
     const { journal, lines, summary: s } = out;
-    Object.assign(t, { lineItems: lines.map(({ base, tax, total, ...x }) => x), status: 'Posted', transactionType: kindOf(t), type: kindOf(t) === 'expense' ? 'Expense' : (t.type === 'Upload' ? 'Turo trip' : (t.type || 'Turo trip')),
+    journal.source = { turo: 'Turo trip', expense: 'Expense', sale: 'Sale' }[kindOf(t)];
+    Object.assign(t, { lineItems: lines.map(({ base, tax, total, ...x }) => x), status: 'Posted', transactionType: kindOf(t), type: kindOf(t) === 'expense' ? 'Expense' : kindOf(t) === 'sale' ? 'Sale' : (t.type === 'Upload' ? 'Turo trip' : (t.type || 'Turo trip')),
       revenue: L.r2(lines.filter((x) => x.kind === 'income').reduce((a, x) => a + x.base, 0)), fees: L.r2(lines.filter((x) => x.kind === 'expense').reduce((a, x) => a + x.base, 0)),
       tax: L.r2(s.taxIn + s.taxOut), net: s.clearing, _postedRef: t.reference });
     if (prior) data.journals[data.journals.indexOf(prior)] = journal; else data.journals.push(journal);
@@ -190,8 +199,9 @@
   }
 
   /* ---------- Hooks into the app router/events ---------- */
-  window.openNewTransaction = (kind) => openReview({ id: uid(), date: today(), reference: '', desc: '', type: kind === 'expense' ? 'Expense' : 'Turo trip', transactionType: kind === 'expense' ? 'expense' : 'turo', status: 'Pending review', revenue: 0, fees: 0 }, true);
-  window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { transactions: () => view('turo'), expenses: () => view('expense') });
+  window.openReviewById = (id) => { const t = data.transactions.find((x) => x.id === id); if (t) openReview(t, false); };
+  window.openNewTransaction = (kind) => openReview({ id: uid(), date: today(), reference: '', desc: '', type: kind === 'expense' ? 'Expense' : 'Turo trip', transactionType: kind === 'expense' ? 'expense' : kind === 'sale' ? 'sale' : 'turo', status: 'Pending review', revenue: 0, fees: 0 }, true);
+  window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { transactions: () => view('turo'), expenses: () => view('expense'), salestransactions: () => view('sale') });
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
     change(e) {
       if (!e.target.id || !e.target.id.startsWith('upInput-')) return;
