@@ -238,3 +238,16 @@ h2{font-size:clamp(28px,4vw,40px);line-height:1.12;letter-spacing:-1.2px;font-we
   .footer{padding:24px 18px 32px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Sign-up form (rows, select, status message) */
+.signup{display:grid;gap:10px;max-width:560px;margin:0 auto;text-align:left}
+.signup-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.signup input,.signup select{flex:1 1 200px;min-height:48px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.2);color:#fff;font:500 14px Inter,sans-serif;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.signup input::placeholder{color:rgba(255,255,255,.85)}
+.signup select option{color:#0b1220}
+.signup input:focus-visible,.signup select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.signup .btn{padding:0 22px;min-height:48px}
+.lead-msg{min-height:1.5em;font-weight:600;text-align:center;margin:2px 0 0!important;position:relative}
+.lead-msg.bad{background:rgba(255,255,255,.95);color:#b13d3d;padding:6px 12px;border-radius:10px}
+.lead-fine{text-align:center;font-size:12px;opacity:.9;margin:0!important;position:relative}
+.illus{position:absolute;left:0;bottom:-26px;font-size:11px;color:var(--muted);margin:0}
