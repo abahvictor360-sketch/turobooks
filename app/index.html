@@ -43,7 +43,7 @@
 <div class="app">
   <aside class="sidebar glass" id="sidebar" aria-label="Sidebar">
     <a class="brand" href="#/dashboard">Turobook</a>
-    <div class="workspace"><small>Active workspace</small><b>Abbeygrate Car Rental</b><span>CAD · Canada</span></div>
+    <div class="workspace"><small>Active workspace</small><b id="wsName"></b><span id="wsMeta"></span></div>
 
     <div class="navlabel">Workspace</div>
     <nav class="nav" id="nav" aria-label="Primary"></nav>
@@ -57,12 +57,13 @@
     <header class="topbar glass">
       <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar"><svg class="ic"><use href="#i-menu"/></svg></button>
       <span class="crumb" id="crumb">Dashboard</span>
-      <div class="user"><span class="uname">Abbeygrate workspace</span><span class="avatar" aria-hidden="true">A</span></div>
+      <div class="user"><span class="uname" id="userName"></span><span class="avatar" id="avatar" aria-hidden="true"></span></div>
     </header>
     <main class="content" id="view" tabindex="-1" aria-live="polite"></main>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

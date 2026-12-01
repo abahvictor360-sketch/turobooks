@@ -8,14 +8,23 @@ const SEED = {
   documents: [],
   bank: [],
 };
-const store = {
+/* ---------- Storage adapter ----------
+   The whole app talks to `repo` only. Today it is backed by localStorage.
+   To go live, replace `repo` with a Supabase-backed object that has the same
+   three methods (see docs/supabase-schema.sql and config.js). */
+const DEFAULT_PROFILE = { businessName: 'Abbeygrate Car Rental', ownerName: 'Abbeygrate', currency: 'CAD', country: 'Canada' };
+const localRepo = {
   load() { try { return JSON.parse(localStorage.getItem('turobook')) || structuredClone(SEED); } catch { return structuredClone(SEED); } },
   save(d) { try { localStorage.setItem('turobook', JSON.stringify(d)); } catch { /* storage unavailable */ } },
+  profile() { try { return JSON.parse(localStorage.getItem('turobook-profile')) || DEFAULT_PROFILE; } catch { return DEFAULT_PROFILE; } },
 };
+const repo = (window.TUROBOOK_REPO) || localRepo;   // config.js may supply a Supabase repo
+const store = repo;
+const profile = Object.assign({}, DEFAULT_PROFILE, repo.profile());
 let data = Object.assign({ documents: [], bank: [] }, store.load());
 const today = () => new Date().toLocaleDateString('en-CA');
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
-const money = (n) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(n);
+const money = (n) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: profile.currency }).format(n);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (id) => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
@@ -239,6 +248,13 @@ view.addEventListener('dragover', (e) => { const d = e.target.closest('#drop'); 
 view.addEventListener('dragleave', (e) => { const d = e.target.closest('#drop'); if (d) d.classList.remove('over'); });
 view.addEventListener('drop', (e) => { const d = e.target.closest('#drop'); if (d) { e.preventDefault(); stage(e.dataTransfer.files); } });
 
+function applyProfile() {
+  document.getElementById('wsName').textContent = profile.businessName;
+  document.getElementById('wsMeta').textContent = `${profile.currency} · ${profile.country}`;
+  document.getElementById('userName').textContent = `${profile.businessName} workspace`;
+  document.getElementById('avatar').textContent = (profile.businessName.trim()[0] || 'T').toUpperCase();
+}
+applyProfile();
 renderNav();
 window.addEventListener('hashchange', route);
 route();
