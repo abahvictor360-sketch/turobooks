@@ -18,21 +18,21 @@
       <p class="sub-t" style="margin-bottom:12px">${n('transactions')} transactions · ${n('journals')} journals · ${n('bank')} bank rows · ${n('vehicles')} vehicles · ${n('customers')} customers · ${n('suppliers')} suppliers · ${n('employees')} employees</p>
       <div class="actions"><button class="btn btn-secondary" data-st-export>Download backup (JSON)</button>
         <label class="btn btn-secondary" for="st-import">Restore from backup<input id="st-import" type="file" accept="application/json,.json" class="sr"></label></div>
-      <p class="note" style="margin-top:10px">Data is stored in this browser until your account is connected. Download a backup before clearing browser data.</p></section>
+      <p class="note" style="margin-top:10px">Download a backup regularly and keep it somewhere safe.</p></section>
     <section class="panel danger-zone" style="margin-top:14px" aria-labelledby="h-reset"><h2 id="h-reset">Reset data</h2>
-      <p class="sub-t" style="margin-bottom:12px">Removes all transactions, journals, contacts and payroll from this browser. Your business profile and default accounts and tax codes are kept.</p>
+      <p class="sub-t" style="margin-bottom:12px">Removes all transactions, journals, contacts and payroll. Your business profile and default accounts and tax codes are kept.</p>
       <button class="btn btn-danger" data-st-reset>Reset all data…</button></section>`;
   }
 
   function confirmReset() {
     const d = document.createElement('dialog'); d.className = 'dlg narrow'; d.setAttribute('aria-labelledby', 'rs-title');
     d.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="rs-title">Reset all data?</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
-      <p>This permanently deletes your records in this browser. Download a backup first if you might need them.</p>
+      <p>This permanently deletes all your records. Download a backup first if you might need them.</p>
       <div class="field" style="margin-top:12px"><label for="rs-confirm">Type <b>DELETE</b> to confirm</label><input id="rs-confirm" autocomplete="off"></div>
       <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-danger" data-go disabled>Delete everything</button></div></form>`;
     document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
     d.addEventListener('input', () => { d.querySelector('[data-go]').disabled = d.querySelector('#rs-confirm').value.trim() !== 'DELETE'; });
-    d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-close')) return d.close(); if (b.hasAttribute('data-go') && !b.disabled) { store.save(structuredClone(SEED)); location.hash = '#/dashboard'; location.reload(); } });
+    d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-close')) return d.close(); if (b.hasAttribute('data-go') && !b.disabled) { b.disabled = true; Promise.resolve(store.save(structuredClone(SEED))).then(() => { location.hash = '#/dashboard'; location.reload(); }, () => { b.disabled = false; }); } });
   }
 
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { settings: view });
@@ -42,8 +42,9 @@
       try {
         const obj = JSON.parse(await e.target.files[0].text());
         if (!obj || obj.app !== 'turobook' || !obj.data || !Array.isArray(obj.data.transactions) || !Array.isArray(obj.data.journals)) throw new Error('bad');
-        if (!confirm('Replace all current data with this backup?')) return;
-        store.save(obj.data); if (obj.profile && repo.saveProfile) repo.saveProfile(obj.profile); location.hash = '#/dashboard'; location.reload();
+        if (!confirm('Replace all current data with this backup?')) { e.target.value = ''; return; }
+        try { await Promise.all([store.save(obj.data), obj.profile && repo.saveProfile ? repo.saveProfile(obj.profile) : null]); } catch { toast('The backup could not be saved. Try again'); e.target.value = ''; return; }
+        location.hash = '#/dashboard'; location.reload();
       } catch { toast('That file is not a Turobook backup'); }
       e.target.value = '';
     },

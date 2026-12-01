@@ -200,3 +200,19 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--color-primary)}
 
 .bad-t{color:var(--color-danger)}
 @media(max-width:700px){.dlg .fieldgrid[style*="repeat(3"]{grid-template-columns:minmax(0,1fr)!important}}
+/* Sign-in screen and sync status (supabase-repo.js) */
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px;position:relative;z-index:1}
+.auth-card{width:min(400px,100%);border-radius:20px;padding:28px}
+.auth-card .brand{margin:0 0 14px}
+.auth-card h1{font-size:22px;margin:0 0 6px}
+.auth-card .muted{color:var(--color-muted);margin:0 0 16px}
+.auth-card .field{margin-bottom:12px}
+.auth-card form .btn{width:100%;margin-top:6px}
+.auth-card .err{margin:0 0 12px}
+.auth-switch{margin:16px 0 0;font-size:14px;color:var(--color-muted)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--color-primary-strong);text-decoration:underline;cursor:pointer}
+.syncbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;padding:8px 14px;border-radius:10px;background:#fff;border:1px solid rgba(20,40,90,.15);font-size:13px;color:var(--color-muted);box-shadow:0 6px 18px rgba(20,40,90,.12);max-width:calc(100vw - 32px)}
+.syncbar.bad{background:var(--color-danger-bg);color:var(--color-danger);font-weight:600}
+.viewas{position:sticky;top:0;z-index:70;padding:10px 16px;background:#fff4d6;color:#6b4a00;border-bottom:1px solid #f0d58a;font-size:14px;text-align:center}
+.viewas a{color:inherit;font-weight:700;margin-left:6px}
+.viewas.flash{background:#ffe08a}
