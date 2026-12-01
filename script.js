@@ -60,7 +60,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 /* ---------- Sign-up / lead capture ----------
    With Supabase configured (app/config.js) the lead is POSTed to the `turobook_leads` table through PostgREST using only the
-   public anon key (insert-only policy, see docs/supabase-leads.sql). Without it, leads are kept in this browser only. */
+   public anon key (insert-only policy, see supabase/migrations/20261201192310_turobook_leads.sql). Without it, leads are kept in this browser only. */
 (function () {
   const form = document.getElementById('leadForm'); if (!form) return;
   const msg = document.getElementById('lead-msg'), btn = form.querySelector('button[type=submit]');

@@ -41,8 +41,8 @@ business name typed on `signup.html`. **When `app/config.js` has no Supabase URL
 checked, no password is stored, and the pages say so. Dashboard settings to check (redirect URLs, confirmation emails, CAPTCHA): `docs/supabase.md`.
 
 ## Leads and the admin console
-The landing page form POSTs to `turobook_leads` (public anon key, insert-only). **That table does not exist yet**, so the form currently tells
-visitors that email sign-ups are not open and links to the signup page. Create it with `docs/supabase-leads.sql` (reviewed, not applied).
+The landing page form POSTs to `turobook_leads` (public anon key, insert-only; only admins can read leads).
+The database changes are in `supabase/migrations/`.
 
 The in-app **Admin** page (below) is the real, connected admin. `admin/index.html` is a separate **local-preview console** for leads, plans and
 revenue: it has no sign-in, only sees this browser's data, and says so on every page. Do not publish it without authentication.
