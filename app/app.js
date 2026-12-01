@@ -2,6 +2,10 @@
 /* ---------- Data (starts empty; filled by the user's uploads and entries) ---------- */
 const today = () => new Date().toLocaleDateString('en-CA');
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+function downloadCSV(name, rows) {
+  const csv = rows.map((r) => r.map((x) => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+  const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); el.download = name; el.click(); URL.revokeObjectURL(el.href);
+}
 const SEED = { transactions: [], documents: [], bank: [], journals: [], vehicles: [], customers: [], suppliers: [], bills: [], invoices: [], salesOrders: [], employees: [], payRuns: [], reconciliations: [], accounts: Ledger.DEFAULT_ACCOUNTS, taxCodes: Ledger.DEFAULT_TAX_CODES };
 /* ---------- Storage adapter ----------
    The whole app talks to `repo` only. Today it is backed by localStorage.
@@ -12,6 +16,7 @@ const localRepo = {
   load() { try { return JSON.parse(localStorage.getItem('turobook.v2')) || structuredClone(SEED); } catch { return structuredClone(SEED); } },
   save(d) { try { localStorage.setItem('turobook.v2', JSON.stringify(d)); } catch { /* storage unavailable */ } },
   profile() { try { return JSON.parse(localStorage.getItem('turobook.v2.profile')) || DEFAULT_PROFILE; } catch { return DEFAULT_PROFILE; } },
+  saveProfile(p) { try { localStorage.setItem('turobook.v2.profile', JSON.stringify(p)); } catch { /* storage unavailable */ } },
 };
 const repo = (window.TUROBOOK_REPO) || localRepo;   // config.js may supply a Supabase repo
 const store = repo;

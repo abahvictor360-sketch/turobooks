@@ -1,0 +1,49 @@
+const assert = require('assert'); const L = require('../app/ledger.js'); const R = require('../app/reports.js');
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok -', name); };
+const A = L.DEFAULT_ACCOUNTS, T = L.DEFAULT_TAX_CODES;
+// A small set of books built with the real journal builders
+const post = (ref, date, lines, clearing) => L.buildJournal(ref, date, ref, lines, T, clearing).journal;
+const J = [
+  { ...post('R1', '2026-01-10', L.linesFromTuro({ tripPrice: 500, fees: 100, feeTax: 13 })), },                       // Turo trip, due 387
+  { ...L.buildBankMatch({ amount: 387, date: '2026-01-15' }, { status: 'Posted', net: 387, reference: 'R1' }) },       // deposit settles it
+  { ...post('E1', '2026-02-01', [{ name: 'Fuel', kind: 'expense', account: 'Fuel', amount: 100, taxCode: 'HST13', taxMode: 'exclusive', rate: 13 }], 'Accounts payable') }, // owes 113
+  { ...L.buildPayment('payable', 'E1', '2026-02-10', 113) },
+  { ...post('S1', '2026-02-05', [{ name: 'Rental', kind: 'income', account: 'Rental revenue', amount: 200, taxCode: 'HST13', taxMode: 'exclusive', rate: 13 }], 'Accounts receivable') }, // receivable 226
+  L.buildManualJournal('OB', '2026-01-01', 'Owner investment', [{ account: 'Business bank account', debit: 1000 }, { account: "Owner's equity", credit: 1000 }]),
+];
+t('every journal balances', () => J.forEach((j) => assert.strictEqual(L.r2(j.lines.reduce((a, l) => a + l.debit - l.credit, 0)), 0, j.ref)));
+t('balance sheet balances (assets = liabilities + equity incl. net income)', () => {
+  const b = R.balanceSheet(J, A); assert.ok(b.balanced, `${b.totalAssets} vs ${b.totalLE}`);
+});
+t('balance sheet is as-of: earlier date excludes later activity', () => {
+  const b = R.balanceSheet(J, A, '2026-01-31'); assert.ok(b.balanced);
+  assert.strictEqual(b.rows.find((r) => r.label === 'Net Income').amount, 400); // 500 - 100 (fees); fee tax is an asset
+});
+t('profit & loss for a period', () => {
+  const p = R.profitLoss(J, A, '2026-02-01', '2026-02-28'); assert.strictEqual(p.net, 100); // +200 revenue - 100 fuel
+  assert.strictEqual(R.profitLoss(J, A).net, 500); // 700 income - 100 platform fees - 100 fuel
+});
+t('cash flow closes to the ledger bank balance', () => {
+  const cf = R.cashFlow(J, A), bank = L.accountBalances(J, A).get('Business bank account');
+  assert.strictEqual(cf.closing, bank); assert.strictEqual(bank, 1000 + 387 - 113);
+  const feb = R.cashFlow(J, A, '2026-02-01', '2026-02-28'); assert.strictEqual(feb.rows[0].amount, 1387); assert.strictEqual(feb.closing, 1274);
+});
+t('equity contributions are classed as financing', () => {
+  const cf = R.cashFlow(J, A); assert.ok(cf.rows.some((r) => r.label === 'Financing activities'));
+});
+t('sales tax: collected less input credits', () => {
+  const s = R.salesTax(J, A, T); // collected 26 (200*13%), input 13 fee tax + 13 fuel tax
+  assert.strictEqual(s.net, L.r2(26 - 26));
+});
+t('open items skip settled and paid transactions', () => {
+  const txs = [{ status: 'Posted', transactionType: 'turo', net: 387, guest: 'Kim', date: '2026-01-10', settledBy: 'b' }, { status: 'Posted', transactionType: 'turo', net: 100, guest: 'Lee', date: '2026-01-11' },
+    { status: 'Posted', transactionType: 'sale', net: 226, customerName: 'Maple', date: '2026-02-05' }, { status: 'Posted', transactionType: 'expense', net: -113, supplier: 'Shell', date: '2026-02-01', paid: true },
+    { status: 'Posted', transactionType: 'expense', net: -50, supplier: 'Esso', date: '2026-02-02' }, { status: 'Pending review', transactionType: 'sale', net: 9, date: '2026-02-05' }];
+  const ar = R.openItems('ar', txs); assert.deepStrictEqual(ar.rows.map((r) => [r.label, r.amount]), [['Lee (Turo)', 100], ['Maple', 226], ['Total receivable', 326]]);
+  const ap = R.openItems('ap', txs); assert.deepStrictEqual(ap.rows.map((r) => [r.label, r.amount]), [['Esso', 50], ['Total payable', 50]]);
+});
+t('vehicle P&L groups by vehicle and totals', () => {
+  const v = R.vehicleProfitLoss([{ status: 'Posted', vehicle: 'A', revenue: 500, fees: 100, date: 'd' }, { status: 'Posted', vehicle: 'A', revenue: 0, fees: 20, date: 'd' }, { status: 'Posted', revenue: 50, fees: 0, date: 'd' }, { status: 'Rejected', vehicle: 'A', revenue: 999, fees: 0, date: 'd' }]);
+  assert.deepStrictEqual(v.rows.map((r) => [r.label, r.amount]), [['A', 380], ['Unassigned vehicle', 50], ['Total', 430]]);
+});
+console.log(`\n${n} passed`);

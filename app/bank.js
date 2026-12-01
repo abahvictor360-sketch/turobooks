@@ -75,7 +75,7 @@
       try {
         const j = L.buildBankMatch(bank, tx);
         if (data.journals.some((x) => x.ref === j.ref)) return fail('A bank journal already exists for this transaction.');
-        data.journals.push(j); bank.matched = true; bank.matchedTo = tx.id; tx.settledBy = bank.id;
+        j.source = 'Bank match'; data.journals.push(j); bank.matched = true; bank.matchedTo = tx.id; tx.settledBy = bank.id;
       } catch (err) { return fail(err.message); }
       d.close(); store.save(data); route(); toast('Matched and posted to the general ledger');
     });
