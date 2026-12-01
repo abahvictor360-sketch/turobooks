@@ -8,37 +8,50 @@
   const TURO_FIELDS = [['tripPrice', 'Trip price'], ['salesDiscounts', 'Sales discounts'], ['otherEarnings', 'Other earnings / adjustments'], ['tripTotal', 'Trip total (as stated by Turo)'],
     ['fees', 'Turo fees'], ['feeTax', 'HST on Turo fees'], ['hostEarnings', 'Host earnings (as stated by Turo)']];
   const UP_ACCEPT = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
-  let upStaged = [], current = null, currentNew = false;
-
-  const isTuro = (t) => (t.transactionType || 'turo') !== 'expense';
+  let upStaged = { turo: [], expense: [] }, current = null, currentNew = false;
+  const CFG = {
+    turo: { title: 'Turo Transactions', sub: 'Upload and review Turo trip receipts, extracted earnings and fees, and approve accounting entries.', upTitle: 'Upload Turo trip receipt / invoice',
+      upHelp: 'PDF, JPG, PNG or WEBP. Each file creates a pending transaction. Nothing is posted to the general ledger until you review and post it.', pick: 'Choose Turo receipts',
+      empty: 'No Turo transactions yet', emptyHelp: 'Upload a receipt above or add a transaction manually.', clearing: 'Turo receivable', due: ['Due from Turo', 'Owed to Turo'], icon: 'swap' },
+    expense: { title: 'Other Expense Receipts', sub: 'Upload supplier invoices and expense receipts as pictures or PDFs. Review the details and accounting lines before posting to the general ledger.', upTitle: 'Upload expense invoice / receipt',
+      upHelp: 'PDF, JPG, PNG or WEBP. Each upload is saved as a pending transaction. No journal entry is created until you review and post it.', pick: 'Choose invoices or receipts',
+      empty: 'No expense receipts yet', emptyHelp: 'Upload a receipt above or enter an expense manually.', clearing: 'Accounts payable', due: ['Supplier credit', 'Payable to supplier'], icon: 'bill' },
+  };
+  const kindOf = (t) => (t.transactionType === 'expense' ? 'expense' : 'turo');
+  const total = (t) => L.r2((t.lineItems || []).filter((x) => x.kind === 'expense').reduce((a, x) => a + L.calculateLine(x).total, 0));
   const num = (v) => Number(v) || 0;
   const pill = (st) => `<span class="pill ${st === 'Posted' ? 'ok' : st === 'Rejected' ? 'bad' : 'warn'}">${esc(st)}</span>`;
 
   /* ---------- Register ---------- */
-  function view() {
-    const list = data.transactions.filter(isTuro).slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+  function view(kind) {
+    const c = CFG[kind];
+    const list = data.transactions.filter((t) => kindOf(t) === kind).slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
     const rows = list.map((t) => {
       const posted = t.status === 'Posted';
       const act = t.status === 'Rejected'
         ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>`
         : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${posted ? 'Edit' : 'Review'}</button>`;
-      return `<tr><td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td>${esc(t.desc || '')}</td><td>${esc(t.source || '—')}</td>
-        <td class="num">${posted ? money(t.revenue) : '—'}</td><td class="num">${posted ? money(t.fees) : '—'}</td><td class="num">${posted ? money(t.net) : '—'}</td><td>${pill(t.status)}</td><td>${act}</td></tr>`;
+      const settled = t.settledBy ? ' <span class="pill ok">Matched</span>' : '';
+      const cells = kind === 'turo'
+        ? `<td class="num">${posted ? money(t.revenue) : '—'}</td><td class="num">${posted ? money(t.fees) : '—'}</td><td class="num">${posted ? money(t.net) : '—'}</td>`
+        : `<td class="num">${posted ? money(t.fees + (t.tax || 0)) : (total(t) ? money(total(t)) : '—')}</td>`;
+      return `<tr><td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td>${esc(t.desc || '')}</td><td>${esc(t.source || '—')}</td>${cells}<td>${pill(t.status)}${settled}</td><td>${act}</td></tr>`;
     }).join('');
-    const files = upStaged.map((f, i) => `<li><span class="fname">${esc(f.name)}</span><button class="btn-ghost" data-upunstage="${i}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></li>`).join('');
+    const head = kind === 'turo' ? '<th class="num">Revenue</th><th class="num">Fees / costs</th><th class="num">Net</th>' : '<th class="num">Expense amount</th>';
+    const files = upStaged[kind].map((f, i) => `<li><span class="fname">${esc(f.name)}</span><button class="btn-ghost" data-upunstage="${i}" data-kind="${kind}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></li>`).join('');
     return `
-    <div class="pagehead"><div><h1>Turo Transactions</h1><p class="sub-t">Upload and review Turo trip receipts, extracted earnings and fees, and approve accounting entries.</p></div>
-      <button class="btn btn-primary" data-action="add-tx">${icon('plus')}Add transaction</button></div>
-    <section class="panel" aria-labelledby="h-tu"><h2 id="h-tu">Upload Turo trip receipt / invoice</h2>
-      <p class="sub-t" style="margin:-6px 0 12px">PDF, JPG, PNG or WEBP. Each file creates a pending transaction. Nothing is posted to the general ledger until you review and post it.</p>
-      <label class="drop compact" for="turoFileInput">${icon('upload')}<strong>Choose Turo receipts</strong><span class="note">You can select several files at once</span>
-        <input id="turoFileInput" type="file" class="sr" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
-      ${upStaged.length ? `<ul class="filelist" aria-label="Files ready to upload">${files}</ul>` : ''}
-      <div class="actions" style="margin-top:12px"><button class="btn btn-primary" data-action="turo-upload" ${upStaged.length ? '' : 'disabled'}>Upload for review</button></div>
+    <div class="pagehead"><div><h1>${c.title}</h1><p class="sub-t">${c.sub}</p></div>
+      <button class="btn btn-primary" data-action="add-tx" data-kind="${kind}">${icon('plus')}${kind === 'turo' ? 'Add transaction' : 'New expense transaction'}</button></div>
+    <section class="panel" aria-labelledby="h-up"><h2 id="h-up">${c.upTitle}</h2>
+      <p class="sub-t" style="margin:-6px 0 12px">${c.upHelp}</p>
+      <label class="drop compact" for="upInput-${kind}">${icon('upload')}<strong>${c.pick}</strong><span class="note">You can select several files at once</span>
+        <input id="upInput-${kind}" data-kind="${kind}" type="file" class="sr" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
+      ${upStaged[kind].length ? `<ul class="filelist" aria-label="Files ready to upload">${files}</ul>` : ''}
+      <div class="actions" style="margin-top:12px"><button class="btn btn-primary" data-action="up-upload" data-kind="${kind}" ${upStaged[kind].length ? '' : 'disabled'}>Upload for review</button></div>
     </section>
-    <section class="panel" style="margin-top:14px" aria-labelledby="h-reg"><h2 id="h-reg">Register</h2>
-      ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>Source</th><th class="num">Revenue</th><th class="num">Fees / costs</th><th class="num">Net</th><th>Status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
-             : `<div class="empty">${icon('swap')}<h3>No Turo transactions yet</h3><p>Upload a receipt above or add a transaction manually.</p></div>`}
+    <section class="panel" style="margin-top:14px" aria-labelledby="h-reg"><h2 id="h-reg">${kind === 'turo' ? 'Register' : 'Expense receipt register'}</h2>
+      ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>Source</th>${head}<th>Status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+             : `<div class="empty">${icon(c.icon)}<h3>${c.empty}</h3><p>${c.emptyHelp}</p></div>`}
     </section>`;
   }
 
@@ -68,7 +81,7 @@
         amount: tr.querySelector('.li-amount').value === '' ? 0 : Number(tr.querySelector('.li-amount').value), taxCode: code.code || 'NO-TAX', taxMode: tr.querySelector('.li-mode').value, rate: code.rate };
     });
   }
-  const readTuro = (dlg) => Object.fromEntries(TURO_FIELDS.map(([k]) => [k, num(dlg.querySelector(`[data-turo="${k}"]`).value)]));
+  const readTuro = (dlg) => (dlg.querySelector('[data-turo]') ? Object.fromEntries(TURO_FIELDS.map(([k]) => [k, num(dlg.querySelector(`[data-turo="${k}"]`).value)])) : {});
 
   function refresh(dlg) {
     const lines = readLines(dlg).map(L.calculateLine);
@@ -76,36 +89,38 @@
     const s = L.summarize(lines);
     dlg.querySelector('#sum').innerHTML = [['Income (incl. tax)', s.income], ['Expenses (incl. tax)', s.expense], ['Assets (incl. tax)', s.asset], ['Liabilities (incl. tax)', s.liability],
       ['Input tax', s.taxIn], ['Output tax', s.taxOut]].map(([l, v]) => `<div><span>${l}</span><b>${money(v)}</b></div>`).join('')
-      + `<div class="sum-total"><span>${s.clearing >= 0 ? 'Due from Turo' : 'Owed to Turo'}</span><b>${money(Math.abs(s.clearing))}</b></div>`;
+      + `<div class="sum-total"><span>${CFG[kindOf(current)].due[s.clearing >= 0 ? 0 : 1]}</span><b>${money(Math.abs(s.clearing))}</b></div>`;
     const warn = L.turoChecks(readTuro(dlg));
     dlg.querySelector('#checks').innerHTML = warn.map((w) => `<div class="callout">${icon('alert')} ${esc(w)}</div>`).join('');
     const prev = dlg.querySelector('#journal');
     try {
-      const { journal } = L.buildJournal(dlg.querySelector('#f-ref').value || '—', '', '', readLines(dlg), data.taxCodes);
+      const { journal } = L.buildJournal(dlg.querySelector('#f-ref').value || '—', '', '', readLines(dlg), data.taxCodes, CFG[kindOf(current)].clearing);
       prev.innerHTML = `<table><thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${journal.lines.map((l) => `<tr><td>${esc(l.account)}</td><td class="num">${l.debit ? money(l.debit) : ''}</td><td class="num">${l.credit ? money(l.credit) : ''}</td></tr>`).join('')}</tbody>
         <tfoot><tr><td>Total</td><td class="num">${money(journal.debit)}</td><td class="num">${money(journal.credit)}</td></tr></tfoot></table><p class="note ok">${icon('check')} Balanced</p>`;
     } catch (e) { prev.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
   }
 
   function dialog(t) {
-    const lines = (t.lineItems && t.lineItems.length) ? t.lineItems : (L.linesFromTuro(t).length ? L.linesFromTuro(t) : [{}]);
+    const kind = kindOf(t), isT = kind === 'turo';
+    const lines = (t.lineItems && t.lineItems.length) ? t.lineItems : (isT && L.linesFromTuro(t).length ? L.linesFromTuro(t) : [isT ? {} : { kind: 'expense' }]);
     const d = document.createElement('dialog'); d.className = 'dlg'; d.setAttribute('aria-labelledby', 'dlg-title');
     const posted = t.status === 'Posted';
     d.innerHTML = `<form method="dialog" class="dlg-body" novalidate>
-      <div class="dlg-head"><h2 id="dlg-title">${currentNew ? 'Add transaction' : posted ? 'Edit posted transaction' : 'Review transaction'}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
+      <div class="dlg-head"><h2 id="dlg-title">${currentNew ? (isT ? 'Add transaction' : 'New expense transaction') : posted ? `Edit posted ${isT ? 'transaction' : 'expense'}` : (isT ? 'Review transaction' : 'Review expense')}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
+      ${t.settledBy ? `<div class="callout">${icon('alert')} This transaction is matched to a bank deposit. Unmatch it on Bank Transactions before changing amounts.</div>` : ''}
       ${t.source ? `<p class="note" style="margin-bottom:10px">Source file: <b>${esc(t.source)}</b>. This record stays until you post or reject it.</p>` : ''}
       <div class="fieldgrid">
         <div class="field"><label for="f-ref">Reservation / reference</label><input id="f-ref" value="${esc(t.reference || '')}"></div>
         <div class="field"><label for="f-date">Transaction date</label><input id="f-date" type="date" value="${esc(t.date || today())}"></div>
         <div class="field full"><label for="f-desc">Description</label><input id="f-desc" value="${esc(t.desc || '')}"></div>
         <div class="field"><label for="f-veh">Vehicle</label><input id="f-veh" list="veh" value="${esc(t.vehicle || '')}"><datalist id="veh">${data.vehicles.map((v) => `<option value="${esc(v.name)}">`).join('')}</datalist></div>
-        <div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>
+        ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : `<div class="field"><label for="f-supplier">Supplier</label><input id="f-supplier" value="${esc(t.supplier || '')}"></div>`}
       </div>
-      <details class="turo" open><summary>Turo invoice details <span class="note">optional, used to cross-check the lines</span></summary>
+      ${isT ? `<details class="turo" open><summary>Turo invoice details <span class="note">optional, used to cross-check the lines</span></summary>
         <div class="fieldgrid">${TURO_FIELDS.map(([k, l]) => `<div class="field"><label>${l}</label><input data-turo="${k}" type="number" min="0" step="0.01" value="${t[k] ?? ''}"></div>`).join('')}</div>
         <div id="checks" aria-live="polite"></div>
         <button type="button" class="btn btn-secondary btn-sm" data-apply-turo>Build line items from these figures</button>
-      </details>
+      </details>` : '<div id="checks"></div>'}
       <h3 class="dlg-h3">Line items</h3>
       <div class="tablewrap"><table class="lines"><thead><tr><th>Line item</th><th>Type</th><th>Account</th><th class="num">Amount</th><th>Tax code</th><th>Tax treatment</th><th class="num">Tax</th><th class="num">Total</th><th><span class="sr">Remove</span></th></tr></thead><tbody id="rows">${lines.map(lineRow).join('')}</tbody></table></div>
       <button type="button" class="btn btn-secondary btn-sm" data-addline style="margin-top:8px">${icon('plus')}Add line item</button>
@@ -121,7 +136,7 @@
   function collect(d) {
     const t = current, turo = readTuro(d);
     Object.assign(t, { reference: d.querySelector('#f-ref').value.trim(), date: d.querySelector('#f-date').value, desc: d.querySelector('#f-desc').value.trim(),
-      vehicle: d.querySelector('#f-veh').value.trim(), guest: d.querySelector('#f-guest').value.trim() }, turo);
+      vehicle: d.querySelector('#f-veh').value.trim(), guest: d.querySelector('#f-guest') ? d.querySelector('#f-guest').value.trim() : t.guest, supplier: d.querySelector('#f-supplier') ? d.querySelector('#f-supplier').value.trim() : t.supplier }, turo);
     return readLines(d);
   }
   function fail(d, msg) { const e = d.querySelector('#err'); e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); }
@@ -156,15 +171,16 @@
 
   function post(d, t, isNew) {
     const raw = collect(d);
+    if (t.settledBy) return fail(d, 'This transaction is matched to a bank deposit. Unmatch it first to change amounts.');
     if (!t.reference) return fail(d, 'Enter a reference before posting.');
     if (!t.date) return fail(d, 'Choose a transaction date.');
     const prior = t._postedRef ? data.journals.find((j) => j.ref === t._postedRef) : undefined;
     const clash = data.journals.find((j) => j.ref === t.reference);
     if (clash && clash !== prior) return fail(d, 'A journal entry already exists for this reference. Duplicate posting is blocked.');
     let out;
-    try { out = L.buildJournal(t.reference, t.date, t.desc, raw, data.taxCodes); } catch (e) { return fail(d, e.message); }
+    try { out = L.buildJournal(t.reference, t.date, t.desc, raw, data.taxCodes, CFG[kindOf(t)].clearing); } catch (e) { return fail(d, e.message); }
     const { journal, lines, summary: s } = out;
-    Object.assign(t, { lineItems: lines.map(({ base, tax, total, ...x }) => x), status: 'Posted', transactionType: t.transactionType || 'turo', type: t.type === 'Upload' ? 'Turo trip' : (t.type || 'Turo trip'),
+    Object.assign(t, { lineItems: lines.map(({ base, tax, total, ...x }) => x), status: 'Posted', transactionType: kindOf(t), type: kindOf(t) === 'expense' ? 'Expense' : (t.type === 'Upload' ? 'Turo trip' : (t.type || 'Turo trip')),
       revenue: L.r2(lines.filter((x) => x.kind === 'income').reduce((a, x) => a + x.base, 0)), fees: L.r2(lines.filter((x) => x.kind === 'expense').reduce((a, x) => a + x.base, 0)),
       tax: L.r2(s.taxIn + s.taxOut), net: s.clearing, _postedRef: t.reference });
     if (prior) data.journals[data.journals.indexOf(prior)] = journal; else data.journals.push(journal);
@@ -174,20 +190,22 @@
   }
 
   /* ---------- Hooks into the app router/events ---------- */
-  window.openNewTransaction = () => openReview({ id: uid(), date: today(), reference: '', desc: '', type: 'Turo trip', transactionType: 'turo', status: 'Pending review', revenue: 0, fees: 0 }, true);
-  window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { transactions: view });
+  window.openNewTransaction = (kind) => openReview({ id: uid(), date: today(), reference: '', desc: '', type: kind === 'expense' ? 'Expense' : 'Turo trip', transactionType: kind === 'expense' ? 'expense' : 'turo', status: 'Pending review', revenue: 0, fees: 0 }, true);
+  window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { transactions: () => view('turo'), expenses: () => view('expense') });
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
     change(e) {
-      if (e.target.id !== 'turoFileInput') return;
+      if (!e.target.id || !e.target.id.startsWith('upInput-')) return;
+      const kind = e.target.dataset.kind;
       const ok = [...e.target.files].filter((f) => UP_ACCEPT.includes(extOf(f.name))), skipped = e.target.files.length - ok.length;
-      upStaged = upStaged.concat(ok); route(); if (skipped) toast(`${skipped} file${skipped > 1 ? 's' : ''} skipped: use PDF, JPG, PNG or WEBP`);
+      upStaged[kind] = upStaged[kind].concat(ok); route(); if (skipped) toast(`${skipped} file${skipped > 1 ? 's' : ''} skipped: use PDF, JPG, PNG or WEBP`);
     },
     click(e) {
       const q = (s) => e.target.closest(s);
-      if (q('[data-upunstage]')) { upStaged.splice(+q('[data-upunstage]').dataset.upunstage, 1); route(); }
-      if (q('[data-action="turo-upload"]')) {
-        upStaged.forEach((f) => { registerUpload(f, 'turo').status = /^(pdf)$/.test(extOf(f.name)) ? 'Uploaded — extraction needs OCR/API' : 'Uploaded — OCR integration required'; });
-        const n = upStaged.length; upStaged = []; store.save(data); route(); toast(`${n} receipt${n > 1 ? 's' : ''} added for review`);
+      if (q('[data-upunstage]')) { const b = q('[data-upunstage]'); upStaged[b.dataset.kind].splice(+b.dataset.upunstage, 1); route(); }
+      if (q('[data-action="up-upload"]')) {
+        const kind = q('[data-action="up-upload"]').dataset.kind;
+        upStaged[kind].forEach((f) => { registerUpload(f, kind).status = kind === 'expense' ? 'Pending expense review' : (extOf(f.name) === 'pdf' ? 'Uploaded — extraction needs OCR/API' : 'Uploaded — OCR integration required'); });
+        const n = upStaged[kind].length; upStaged[kind] = []; store.save(data); route(); toast(`${n} receipt${n > 1 ? 's' : ''} added for review`);
       }
       if (q('[data-review]')) { const t = data.transactions.find((x) => x.id === q('[data-review]').dataset.review); if (t) openReview(t, false); }
       if (q('[data-restore]')) { const t = data.transactions.find((x) => x.id === q('[data-restore]').dataset.restore); if (t) { t.status = 'Pending review'; store.save(data); route(); toast('Moved back to pending review'); } }

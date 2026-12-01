@@ -158,10 +158,11 @@ function parseCSV(t) {
 }
 /* One uploaded file -> a document record + a pending transaction (nothing posts until reviewed). */
 function registerUpload(f, transactionType) {
-  const doc = { id: uid(), name: f.name, type: docType(extOf(f.name)), date: today(), status: 'Uploaded' };
+  const exp = transactionType === 'expense';
+  const doc = { id: uid(), name: f.name, type: exp ? (extOf(f.name) === 'pdf' ? 'PDF invoice/receipt' : 'Image invoice/receipt') : docType(extOf(f.name)), date: today(), status: 'Uploaded' };
   data.documents.push(doc);
-  data.transactions.push({ id: uid(), date: today(), reference: 'UPLOAD-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(),
-    desc: 'Uploaded transaction · ' + f.name, type: 'Upload', transactionType, source: f.name, documentId: doc.id,
+  data.transactions.push({ id: uid(), date: today(), reference: (exp ? 'EXP-' : 'UPLOAD-') + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(),
+    desc: (exp ? 'Expense receipt · ' : 'Uploaded transaction · ') + f.name, type: exp ? 'Expense' : 'Upload', transactionType, source: f.name, documentId: doc.id,
     revenue: 0, fees: 0, status: 'Pending review' });
   return doc;
 }
@@ -226,7 +227,8 @@ view.addEventListener('click', (e) => {
   const dd = e.target.closest('[data-deldoc]'); if (dd) { data.documents = data.documents.filter((d) => d.id !== dd.dataset.deldoc); store.save(data); route(); toast('Removed from the document list'); }
   const act = e.target.closest('[data-action]');
   if (act && act.dataset.action === 'process') processFiles();
-  if (e.target.closest('[data-action="add-tx"]') && window.openNewTransaction) window.openNewTransaction();
+  const add = e.target.closest('[data-action="add-tx"]');
+  if (add && window.openNewTransaction) window.openNewTransaction(add.dataset.kind);
 });
 
 view.addEventListener('change', (e) => { (window.TB_HOOKS || []).forEach((h) => h.change && h.change(e)); if (e.target.id === 'fileInput') stage(e.target.files); });

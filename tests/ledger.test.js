@@ -38,4 +38,18 @@ t('Turo cross-checks flag inconsistent receipts only', () => {
   assert.strictEqual(L.turoChecks({ tripPrice: 500, tripTotal: 480 }).length, 1);
   assert.strictEqual(L.turoChecks({ tripPrice: 500, tripTotal: 500, fees: 100, feeTax: 13, hostEarnings: 400 }).length, 1);
 });
+t('expense posts to Accounts payable, not Turo receivable', () => {
+  const { journal } = L.buildJournal('E1', 'd', 'x', [{ name: 'Fuel', kind: 'expense', account: 'Fuel', amount: 50, taxCode: 'NO-TAX', taxMode: 'none', rate: 0 }], T, 'Accounts payable');
+  assert.deepStrictEqual(journal.lines.map((l) => [l.account, l.debit, l.credit]), [['Accounts payable', 0, 50], ['Fuel', 50, 0]]);
+});
+t('bank match: Dr bank / Cr receivable for the exact amount', () => {
+  const j = L.buildBankMatch({ amount: 387, date: '2026-01-05', desc: 'Turo payout' }, { status: 'Posted', net: 387, reference: 'R1' });
+  assert.strictEqual(j.ref, 'BANK-R1'); assert.deepStrictEqual(j.lines.map((l) => [l.account, l.debit, l.credit]), [['Business bank account', 387, 0], ['Turo receivable', 0, 387]]);
+});
+t('bank match refuses withdrawals, unposted transactions and amount mismatches', () => {
+  const tx = { status: 'Posted', net: 387, reference: 'R1' };
+  assert.throws(() => L.buildBankMatch({ amount: -387 }, tx), /Only deposits/);
+  assert.throws(() => L.buildBankMatch({ amount: 387 }, { ...tx, status: 'Pending review' }), /Post the transaction/);
+  assert.throws(() => L.buildBankMatch({ amount: 380 }, tx), /must equal/);
+});
 console.log(`\n${n} passed`);

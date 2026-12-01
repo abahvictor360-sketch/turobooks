@@ -39,7 +39,8 @@
   }
 
   /** Build the balanced journal for a transaction. Throws if lines are invalid or the journal does not balance. */
-  function buildJournal(ref, date, description, rawLines, taxCodes) {
+  function buildJournal(ref, date, description, rawLines, taxCodes, clearingAccount) {
+    clearingAccount = clearingAccount || 'Turo receivable';
     const lines = rawLines.map(calculateLine);
     if (!lines.length) throw new Error('Add at least one line item.');
     for (const x of lines) {
@@ -47,7 +48,7 @@
       if (!Number.isFinite(x.amount) || x.amount < 0) throw new Error(`"${x.name}" has an invalid amount.`);
     }
     const s = summarize(lines), jl = [];
-    if (Math.abs(s.clearing) > 0.004) jl.push({ account: 'Turo receivable', debit: Math.max(0, s.clearing), credit: Math.max(0, -s.clearing), description: 'Net transaction clearing' });
+    if (Math.abs(s.clearing) > 0.004) jl.push({ account: clearingAccount, debit: Math.max(0, s.clearing), credit: Math.max(0, -s.clearing), description: 'Net transaction clearing' });
     lines.forEach((x) => {
       const debit = isDebitKind(x.kind);
       if (x.base) jl.push({ account: x.account, debit: debit ? x.base : 0, credit: debit ? 0 : x.base, description: x.name });
@@ -86,6 +87,16 @@
     return w;
   }
 
-  const api = { r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  /** Bank deposit settles a posted Turo transaction: Dr bank, Cr Turo receivable. Amounts must agree. */
+  function buildBankMatch(bank, tx) {
+    const amt = r2(bank.amount);
+    if (!(amt > 0)) throw new Error('Only deposits can be matched to Turo receivables.');
+    if (tx.status !== 'Posted') throw new Error('Post the transaction before matching it to a deposit.');
+    if (Math.abs(r2(tx.net) - amt) > 0.01) throw new Error(`The deposit (${amt.toFixed(2)}) must equal the amount due from Turo (${r2(tx.net).toFixed(2)}).`);
+    return { ref: 'BANK-' + tx.reference, date: bank.date, description: `Bank deposit · ${tx.reference}`,
+      lines: [{ account: 'Business bank account', debit: amt, credit: 0, description: bank.desc || 'Deposit' }, { account: 'Turo receivable', debit: 0, credit: amt, description: `Settles ${tx.reference}` }], debit: amt, credit: amt };
+  }
+
+  const api = { buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);
