@@ -4,6 +4,7 @@
    after sign-in and after the user's row has been fetched. Without a configured project the
    scripts load straight away and the app keeps using localStorage (see `localRepo` in app.js). */
 (function () {
+  const SELF = document.currentScript && document.currentScript.src;   // page scripts load next to this file, whatever URL the page was opened at (/app or /app/)
   const PAGE_SCRIPTS = ['transactions.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'settings.js', 'app.js'];
   const LOCAL_KEY = 'turobook.v2';
   const cfg = window.TUROBOOK_CONFIG || {};
@@ -11,7 +12,7 @@
   function loadPageScripts(extra) {
     const list = PAGE_SCRIPTS.slice(0, -1).concat(extra || [], PAGE_SCRIPTS.slice(-1));   // app.js last
     return list.reduce((p, src) => p.then(() => new Promise((resolve, reject) => {
-      const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('Could not load ' + src));
+      const s = document.createElement('script'); s.src = SELF ? new URL(src, SELF).href : src; s.onload = resolve; s.onerror = () => reject(new Error('Could not load ' + src));
       document.body.appendChild(s);
     })), Promise.resolve());
   }

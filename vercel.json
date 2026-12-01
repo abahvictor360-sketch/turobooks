@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "trailingSlash": true,
+  "cleanUrls": true,
+  "trailingSlash": false,
   "redirects": [
     { "source": "/README.md", "destination": "/", "permanent": false },
     { "source": "/(docs|tests|design-system|admin|\\.claude)", "destination": "/", "permanent": false },
