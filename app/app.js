@@ -1,6 +1,8 @@
 'use strict';
 /* ---------- Data (starts empty; filled by the user's uploads and entries) ---------- */
-const SEED = { transactions: [], documents: [], bank: [], journals: [], vehicles: [], accounts: Ledger.DEFAULT_ACCOUNTS, taxCodes: Ledger.DEFAULT_TAX_CODES };
+const today = () => new Date().toLocaleDateString('en-CA');
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+const SEED = { transactions: [], documents: [], bank: [], journals: [], vehicles: [], customers: [], suppliers: [], bills: [], invoices: [], salesOrders: [], employees: [], payRuns: [], reconciliations: [], accounts: Ledger.DEFAULT_ACCOUNTS, taxCodes: Ledger.DEFAULT_TAX_CODES };
 /* ---------- Storage adapter ----------
    The whole app talks to `repo` only. Today it is backed by localStorage.
    To go live, replace `repo` with a Supabase-backed object that has the same
@@ -15,8 +17,11 @@ const repo = (window.TUROBOOK_REPO) || localRepo;   // config.js may supply a Su
 const store = repo;
 const profile = Object.assign({}, DEFAULT_PROFILE, repo.profile());
 let data = Object.assign(structuredClone(SEED), store.load());
-const today = () => new Date().toLocaleDateString('en-CA');
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+/* Records need ids and the accounts the engine posts to must exist (older saved data may predate them). */
+data.accounts.forEach((x) => { if (!x.id) x.id = uid(); });
+data.taxCodes.forEach((x) => { if (!x.id) x.id = uid(); });
+data.vehicles.forEach((x) => { if (!x.id) x.id = uid(); });
+Ledger.DEFAULT_ACCOUNTS.filter((d) => Ledger.SYSTEM_ACCOUNTS.includes(d.name) && !data.accounts.some((x) => x.name === d.name)).forEach((d) => data.accounts.push({ ...d, id: uid() }));
 const money = (n) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: profile.currency }).format(n);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (id) => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;

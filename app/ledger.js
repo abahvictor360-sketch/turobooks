@@ -5,7 +5,7 @@
 
   /* Default configuration (editable later on Chart of accounts / Tax codes pages). */
   const DEFAULT_ACCOUNTS = [
-    ['1000', 'Business bank account', 'Asset'], ['1100', 'Turo receivable', 'Asset'], ['1300', 'HST recoverable', 'Asset'], ['1500', 'Vehicles', 'Asset'],
+    ['1000', 'Business bank account', 'Asset'], ['1100', 'Turo receivable', 'Asset'], ['1200', 'Accounts receivable', 'Asset'], ['1300', 'HST recoverable', 'Asset'], ['1500', 'Vehicles', 'Asset'],
     ['2000', 'Accounts payable', 'Liability'], ['2100', 'Taxes payable', 'Liability'], ['3000', "Owner's equity", 'Equity'],
     ['4000', 'Rental revenue', 'Income'], ['4100', 'Reimbursements', 'Income'],
     ['5000', 'Turo platform fees', 'Expense'], ['5100', 'Vehicle maintenance', 'Expense'], ['5200', 'Vehicle insurance', 'Expense'],
@@ -97,6 +97,49 @@
       lines: [{ account: 'Business bank account', debit: amt, credit: 0, description: bank.desc || 'Deposit' }, { account: 'Turo receivable', debit: 0, credit: amt, description: `Settles ${tx.reference}` }], debit: amt, credit: amt };
   }
 
-  const api = { buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  /** Accounts the engine itself posts to. They can be renamed only by changing code, so the UI locks them. */
+  const SYSTEM_ACCOUNTS = ['Business bank account', 'Turo receivable', 'Accounts receivable', 'Accounts payable', 'Taxes payable', 'HST recoverable'];
+  const CREDIT_NORMAL = { Liability: 1, Equity: 1, Income: 1 };
+
+  /** Natural-sign balance per account name: debit-normal (Asset, Expense) = debit - credit; others = credit - debit. */
+  function accountBalances(journals, accounts, from, to) {
+    const type = new Map(accounts.map((a) => [a.name, a.type])), out = new Map();
+    journals.forEach((j) => {
+      if ((from && j.date < from) || (to && j.date > to)) return;
+      j.lines.forEach((l) => {
+        const sign = CREDIT_NORMAL[type.get(l.account)] ? l.credit - l.debit : l.debit - l.credit;
+        out.set(l.account, r2((out.get(l.account) || 0) + sign));
+      });
+    });
+    return out;
+  }
+
+  /** Full payment of a posted payable/receivable. kind: 'payable' (Dr AP, Cr bank) | 'receivable' (Dr bank, Cr AR). */
+  function buildPayment(kind, ref, date, amount, description) {
+    const amt = r2(amount);
+    if (!(amt > 0)) throw new Error('Enter a payment amount greater than zero.');
+    if (!date) throw new Error('Choose a payment date.');
+    const ap = kind === 'payable', other = ap ? 'Accounts payable' : 'Accounts receivable';
+    return { ref: 'PAY-' + ref, date, description: description || (ap ? 'Payment · ' : 'Receipt · ') + ref,
+      lines: [{ account: ap ? other : 'Business bank account', debit: amt, credit: 0, description: ref }, { account: ap ? 'Business bank account' : other, debit: 0, credit: amt, description: ref }], debit: amt, credit: amt };
+  }
+
+  /** A manual journal: >= 2 lines, each line debit XOR credit, totals equal. */
+  function buildManualJournal(ref, date, description, lines) {
+    if (!ref) throw new Error('Enter a journal reference.');
+    if (!date) throw new Error('Choose a journal date.');
+    const ls = lines.filter((l) => l.account || Number(l.debit) || Number(l.credit)).map((l) => ({ account: l.account, debit: r2(l.debit || 0), credit: r2(l.credit || 0), description: l.description || description || '' }));
+    if (ls.length < 2) throw new Error('A journal needs at least two lines.');
+    for (const l of ls) {
+      if (!l.account) throw new Error('Every line needs an account.');
+      if (l.debit < 0 || l.credit < 0) throw new Error('Amounts cannot be negative.');
+      if ((l.debit > 0) === (l.credit > 0)) throw new Error('Each line must have either a debit or a credit, not both or neither.');
+    }
+    const debit = r2(ls.reduce((a, l) => a + l.debit, 0)), credit = r2(ls.reduce((a, l) => a + l.credit, 0));
+    if (Math.abs(debit - credit) > 0.004) throw new Error(`The journal is out of balance by ${Math.abs(debit - credit).toFixed(2)}.`);
+    return { ref, date, description, lines: ls, debit, credit, source: 'Manual', manual: true };
+  }
+
+  const api = { SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);

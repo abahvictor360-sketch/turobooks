@@ -168,3 +168,9 @@ table.lines select{min-width:118px}.lines .li-name{min-width:150px}
 td.in{color:var(--color-success)}
 .dlg.narrow{width:min(520px,calc(100vw - 24px))}
 label.btn{cursor:pointer;position:relative}
+
+.checks{display:flex;gap:6px 14px;flex-wrap:wrap}
+.checks label{display:inline-flex;align-items:center;gap:8px;min-height:var(--target);font-size:13px;margin:0;color:var(--color-ink)}
+.checks input{width:18px;height:18px;min-height:0}
+.actions-cell{text-align:right;white-space:nowrap}
+.pill+.pill{margin-left:4px}
