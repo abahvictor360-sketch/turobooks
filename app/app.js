@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- Data (starts empty; filled by the user's uploads and entries) ---------- */
-const SEED = { transactions: [], documents: [], bank: [] };
+const SEED = { transactions: [], documents: [], bank: [], journals: [], vehicles: [], accounts: Ledger.DEFAULT_ACCOUNTS, taxCodes: Ledger.DEFAULT_TAX_CODES };
 /* ---------- Storage adapter ----------
    The whole app talks to `repo` only. Today it is backed by localStorage.
    To go live, replace `repo` with a Supabase-backed object that has the same
@@ -14,7 +14,7 @@ const localRepo = {
 const repo = (window.TUROBOOK_REPO) || localRepo;   // config.js may supply a Supabase repo
 const store = repo;
 const profile = Object.assign({}, DEFAULT_PROFILE, repo.profile());
-let data = Object.assign({ documents: [], bank: [] }, store.load());
+let data = Object.assign(structuredClone(SEED), store.load());
 const today = () => new Date().toLocaleDateString('en-CA');
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 const money = (n) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: profile.currency }).format(n);
@@ -63,7 +63,7 @@ function dashboard() {
   const revenue = posted.reduce((s, t) => s + t.revenue, 0);
   const expenses = posted.reduce((s, t) => s + t.fees, 0);
   const profit = revenue - expenses;
-  const pending = data.transactions.filter((t) => t.status !== 'Posted');
+  const pending = data.transactions.filter((t) => t.status === 'Pending review');
   const pct = (v) => (revenue ? Math.max(2, Math.round((v / revenue) * 100)) : 0);
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -96,7 +96,7 @@ function dashboard() {
   </div>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-attn"><h2 id="h-attn">Needs attention</h2>
     <div class="attn">${pending.length
-      ? pending.map((t) => `<div class="attn-item">${icon('alert')}<span><b>${esc(t.desc)}</b> (${money(t.revenue || t.fees)}) is waiting for review.</span><button class="btn btn-secondary" data-approve="${esc(t.id)}">Approve &amp; post</button></div>`).join('')
+      ? pending.map((t) => `<div class="attn-item">${icon('alert')}<span><b>${esc(t.desc)}</b> is waiting for review.</span><a class="btn btn-secondary" href="#/transactions">Review</a></div>`).join('')
       : `<div class="attn-item ok">${icon('check')}<span>Nothing needs your attention.</span></div>`}</div>
   </section>`;
 }
@@ -156,15 +156,21 @@ function parseCSV(t) {
   if (v || row.length) { row.push(v); out.push(row); }
   return out.filter((r) => r.some((x) => x.trim()));
 }
+/* One uploaded file -> a document record + a pending transaction (nothing posts until reviewed). */
+function registerUpload(f, transactionType) {
+  const doc = { id: uid(), name: f.name, type: docType(extOf(f.name)), date: today(), status: 'Uploaded' };
+  data.documents.push(doc);
+  data.transactions.push({ id: uid(), date: today(), reference: 'UPLOAD-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(),
+    desc: 'Uploaded transaction · ' + f.name, type: 'Upload', transactionType, source: f.name, documentId: doc.id,
+    revenue: 0, fees: 0, status: 'Pending review' });
+  return doc;
+}
 async function processFiles() {
   if (!staged.length) return toast('Choose one or more files first');
   let bankRows = 0;
   for (const f of staged) {
     const ext = extOf(f.name), type = docType(ext);
-    const doc = { id: uid(), name: f.name, type, date: today(), status: 'Uploaded' };
-    data.documents.push(doc);
-    data.transactions.push({ id: 'U-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), date: today(),
-      desc: 'Uploaded transaction · ' + f.name, type: 'Upload', revenue: 0, fees: 0, status: 'Pending review', documentId: doc.id });
+    const doc = registerUpload(f, 'turo');
     if (ext === 'csv') {
       const rows = parseCSV(await f.text());
       if (rows.length > 1) {
@@ -182,7 +188,7 @@ async function processFiles() {
   const n = staged.length; staged = []; store.save(data); route();
   toast(`${n} file${n > 1 ? 's' : ''} saved as pending review` + (bankRows ? ` · ${bankRows} bank rows imported` : ''));
 }
-const VIEWS = { dashboard, documents };
+const VIEWS = Object.assign({ dashboard, documents }, window.TB_VIEWS || {});
 
 /* ---------- Router ---------- */
 const view = document.getElementById('view');
@@ -215,19 +221,15 @@ document.getElementById('nav').addEventListener('click', (e) => {
 const toastEl = document.getElementById('toast'); let tt;
 function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(tt); tt = setTimeout(() => (toastEl.hidden = true), 2600); }
 view.addEventListener('click', (e) => {
-  const ap = e.target.closest('[data-approve]');
-  if (ap) {
-    const t = data.transactions.find((x) => x.id === ap.dataset.approve);
-    if (t) { t.status = 'Posted'; store.save(data); route(); toast('Posted to the general ledger'); }
-  }
+  (window.TB_HOOKS || []).forEach((h) => h.click && h.click(e));
   const us = e.target.closest('[data-unstage]'); if (us) { staged.splice(+us.dataset.unstage, 1); route(); }
   const dd = e.target.closest('[data-deldoc]'); if (dd) { data.documents = data.documents.filter((d) => d.id !== dd.dataset.deldoc); store.save(data); route(); toast('Removed from the document list'); }
   const act = e.target.closest('[data-action]');
   if (act && act.dataset.action === 'process') processFiles();
-  if (e.target.closest('[data-action="add-tx"]')) toast('Add transaction arrives with the Transactions page');
+  if (e.target.closest('[data-action="add-tx"]') && window.openNewTransaction) window.openNewTransaction();
 });
 
-view.addEventListener('change', (e) => { if (e.target.id === 'fileInput') stage(e.target.files); });
+view.addEventListener('change', (e) => { (window.TB_HOOKS || []).forEach((h) => h.change && h.change(e)); if (e.target.id === 'fileInput') stage(e.target.files); });
 view.addEventListener('dragover', (e) => { const d = e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
 view.addEventListener('dragleave', (e) => { const d = e.target.closest('#drop'); if (d) d.classList.remove('over'); });
 view.addEventListener('drop', (e) => { const d = e.target.closest('#drop'); if (d) { e.preventDefault(); stage(e.dataTransfer.files); } });
