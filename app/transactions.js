@@ -123,7 +123,7 @@
         ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : kind === 'sale' ? `<div class="field"><label for="f-customer">Customer</label><input id="f-customer" list="cust" value="${esc(t.customerName || '')}"><datalist id="cust">${data.customers.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></div>` : `<div class="field"><label for="f-supplier">Supplier</label><input id="f-supplier" list="supl" value="${esc(t.supplier || '')}"><datalist id="supl">${data.suppliers.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></div>`}
       </div>
       ${isT ? `<details class="turo" open><summary>Turo invoice details <span class="note">optional, used to cross-check the lines</span></summary>
-        <div class="fieldgrid">${TURO_FIELDS.map(([k, l]) => `<div class="field"><label>${l}</label><input data-turo="${k}" type="number" min="0" step="0.01" value="${t[k] ?? ''}"></div>`).join('')}</div>
+        <div class="fieldgrid">${TURO_FIELDS.map(([k, l]) => `<div class="field"><label for="turo-${k}">${l}</label><input id="turo-${k}" data-turo="${k}" type="number" min="0" step="0.01" value="${t[k] ?? ''}"></div>`).join('')}</div>
         <div id="checks" aria-live="polite"></div>
         <button type="button" class="btn btn-secondary btn-sm" data-apply-turo>Build line items from these figures</button>
       </details>` : '<div id="checks"></div>'}

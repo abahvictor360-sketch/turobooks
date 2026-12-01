@@ -75,6 +75,11 @@ function dashboard() {
   const profit = revenue - expenses;
   const pending = data.transactions.filter((t) => t.status === 'Pending review');
   const pct = (v) => (revenue ? Math.max(2, Math.round((v / revenue) * 100)) : 0);
+  const reviewLink = (t) => '#/' + ({ expense: 'expenses', sale: 'salestransactions' }[t.transactionType] || 'transactions');
+  const attention = pending.slice(0, 5).map((t) => `<div class="attn-item">${icon('alert')}<span><b>${esc(t.desc)}</b> is waiting for review.</span><a class="btn btn-secondary" href="${reviewLink(t)}">Review</a></div>`);
+  if (pending.length > 5) attention.push(`<div class="attn-item">${icon('alert')}<span>${pending.length - 5} more transactions are waiting for review.</span><a class="btn btn-secondary" href="#/transactions">Open</a></div>`);
+  const deposits = data.bank.filter((b) => !b.matched && b.amount > 0);
+  if (deposits.length) attention.push(`<div class="attn-item">${icon('alert')}<span><b>${deposits.length} bank deposit${deposits.length > 1 ? 's' : ''}</b> (${money(deposits.reduce((s, b) => s + b.amount, 0))}) not matched yet.</span><a class="btn btn-secondary" href="#/bank">Match</a></div>`);
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const rows = data.transactions.slice().sort((a, b) => b.date.localeCompare(a.date)).map((t) => {
@@ -105,14 +110,12 @@ function dashboard() {
     </section>
   </div>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-attn"><h2 id="h-attn">Needs attention</h2>
-    <div class="attn">${pending.length
-      ? pending.map((t) => `<div class="attn-item">${icon('alert')}<span><b>${esc(t.desc)}</b> is waiting for review.</span><a class="btn btn-secondary" href="#/transactions">Review</a></div>`).join('')
-      : `<div class="attn-item ok">${icon('check')}<span>Nothing needs your attention.</span></div>`}</div>
+    <div class="attn">${attention.length ? attention.join('') : `<div class="attn-item ok">${icon('check')}<span>Nothing needs your attention.</span></div>`}</div>
   </section>`;
 }
-function soon(id) {
-  return `<div class="pagehead"><div><h1>${esc(TITLES[id] || 'Page')}</h1></div></div>
-  <div class="panel soon"><h2>Coming next</h2><p class="sub-t" style="margin:8px auto 0">This screen is on the build list. We'll add it page by page, starting from the Dashboard.</p></div>`;
+function soon() {
+  return `<div class="pagehead"><div><h1>Page not found</h1></div></div>
+  <div class="panel soon"><h2>We couldn't find that page</h2><p class="sub-t" style="margin:8px auto 14px">Check the link, or head back to your dashboard.</p><a class="btn btn-primary" href="#/dashboard">Go to Dashboard</a></div>`;
 }
 
 /* Documents & imports */

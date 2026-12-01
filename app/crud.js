@@ -24,7 +24,7 @@
     <div class="pagehead"><div><h1>${def.title}</h1><p class="sub-t">${def.sub}</p></div>
       <div class="actions">${def.headExtra || ''}<button class="btn btn-primary" data-crud-add="${def.id}">${icon('plus')}${def.addLabel}</button></div></div>
     ${def.top ? def.top(items) : ''}
-    <section class="panel" aria-label="${def.title}">${rows
+    <section class="panel" aria-label="${def.title}"><h2 class="sr">${def.title} list</h2>${rows
       ? `<div class="tablewrap"><table><thead><tr>${def.columns.map((c) => `<th class="${c.num ? 'num' : ''}">${c.label}</th>`).join('')}<th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="empty">${icon(def.icon || 'list')}<h3>${def.empty.title}</h3><p>${def.empty.text}</p></div>`}</section>`;
   }
