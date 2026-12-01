@@ -34,12 +34,24 @@ node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.te
 `payroll.test.js` compares the port against the original MVP file when it is available.
 UI behaviour was verified end to end in a headless browser and audited with axe-core (WCAG 2 A/AA): no violations.
 
-## Connecting Supabase
-All persistence goes through `repo` in `app/app.js` (`load()`, `save(data)`, `profile()`, `saveProfile(p)`).
-Put your project URL and public anon key in `app/config.js` and supply a Supabase-backed `window.TUROBOOK_REPO`.
-`docs/supabase-schema.sql` is a draft schema with per-user Row Level Security (not applied anywhere).
+## Supabase
+The app is connected to the Supabase project **digibiz** (`mctrsqbupbptlrqjamid`), shared with another app; Turobook
+only uses the table `public.turobook_workspaces`.
+
+- **Sign-in:** email + password (Supabase Auth). The app shows a sign-in screen before loading any data.
+- **Storage:** one row per user (`owner` = `auth.uid()`), holding the books as JSON in `data` and business details in
+  `profile`. Row Level Security limits each user to their own row; the `anon` role has no access to the table.
+- **Wiring:** `app/config.js` holds the project URL and public anon key. `app/supabase-repo.js` signs the user in,
+  fetches their row, provides `window.TUROBOOK_REPO` (same `load`/`save`/`profile`/`saveProfile` interface as the local
+  adapter in `app/app.js`) and then loads the page scripts. Saves are sent in order; a failed save shows a banner
+  with Retry and the browser warns before closing with unsaved changes.
+- **First sign-in:** if the browser holds data from the local-only version, the app offers to copy it into the account.
+- **Offline / no account:** empty `supabaseUrl` in `config.js` and the app falls back to localStorage as before.
+- If two tabs edit the same books at once, the last save wins.
+
+`docs/supabase-schema.sql` is a draft of a fully normalized schema (not applied) for when per-table SQL reporting or
+shared accountant access is needed.
 
 ## Known limits
 - Receipt PDFs and images are not read automatically: no OCR or AI service is connected, so figures are typed in.
 - Payroll uses 2026 reference rates carried over from the original prototype. Verify against CRA T4127 / Revenu Québec before use.
-- Data lives in the browser until the account is connected.

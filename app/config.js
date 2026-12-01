@@ -1,8 +1,9 @@
-/* Supabase hookup (not connected yet).
-   When ready: add the supabase-js script tag before this file, fill in the two
-   values below (the anon key is public by design; Row Level Security protects data),
-   and set window.TUROBOOK_REPO to an object with load(), save(data), profile(). */
+/* Supabase connection.
+   The anon key is public by design: Row Level Security on `turobook_workspaces`
+   limits every signed-in user to their own row. Never put the service_role key here.
+   Leave both values empty to run without an account (data stays in this browser). */
 window.TUROBOOK_CONFIG = {
-  supabaseUrl: '',      // e.g. https://xxxx.supabase.co
-  supabaseAnonKey: '',  // public anon key
+  supabaseUrl: 'https://mctrsqbupbptlrqjamid.supabase.co',
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1jdHJzcWJ1cGJwdGxycWphbWlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzcxNzYsImV4cCI6MjExMTA1MzE3Nn0.D-5VIyBUnfY9U78vh2sCW__KaaL4WziBZ9330xZvntM',
+  table: 'turobook_workspaces',
 };
