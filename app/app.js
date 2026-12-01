@@ -5,12 +5,16 @@ const SEED = {
     { id: 'T-1001', date: '2026-11-24', desc: 'Turo trip · Tesla Model 3', type: 'Turo trip', revenue: 501.60, fees: 125.40, status: 'Posted' },
     { id: 'T-1002', date: '2026-11-27', desc: 'Car wash receipt', type: 'Expense', revenue: 0, fees: 24.00, status: 'Pending review' },
   ],
+  documents: [],
+  bank: [],
 };
 const store = {
   load() { try { return JSON.parse(localStorage.getItem('turobook')) || structuredClone(SEED); } catch { return structuredClone(SEED); } },
   save(d) { try { localStorage.setItem('turobook', JSON.stringify(d)); } catch { /* storage unavailable */ } },
 };
-let data = store.load();
+let data = Object.assign({ documents: [], bank: [] }, store.load());
+const today = () => new Date().toLocaleDateString('en-CA');
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 const money = (n) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(n);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (id) => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -99,7 +103,92 @@ function soon(id) {
   return `<div class="pagehead"><div><h1>${esc(TITLES[id] || 'Page')}</h1></div></div>
   <div class="panel soon"><h2>Coming next</h2><p class="sub-t" style="margin:8px auto 0">This screen is on the build list. We'll add it page by page, starting from the Dashboard.</p></div>`;
 }
-const VIEWS = { dashboard };
+
+/* Documents & imports */
+let staged = [];
+const ACCEPT = ['pdf', 'csv', 'xlsx', 'xls', 'jpg', 'jpeg', 'png'];
+const extOf = (n) => n.split('.').pop().toLowerCase();
+const docType = (e) => (e === 'pdf' ? 'PDF' : e === 'csv' ? 'CSV' : ['xlsx', 'xls'].includes(e) ? 'Excel' : 'Receipt image');
+const sizeOf = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+function docPill(st) {
+  const cls = /^(Imported|Extracted)$/.test(st) ? 'ok' : /needs|required/i.test(st) ? 'warn' : '';
+  return `<span class="pill ${cls}">${esc(st)}</span>`;
+}
+function documents() {
+  const list = staged.map((f, i) => `<li><span class="fname">${esc(f.name)}</span><span class="note">${docType(extOf(f.name))} · ${sizeOf(f.size)}</span>
+      <button class="btn-ghost" data-unstage="${i}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></li>`).join('');
+  const rows = data.documents.slice().reverse().map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.type)}</td><td>${esc(d.date)}</td><td>${docPill(d.status)}</td>
+      <td class="num"><button class="btn-ghost" data-deldoc="${esc(d.id)}" aria-label="Remove ${esc(d.name)} from the list">${icon('trash')}</button></td></tr>`).join('');
+  return `
+  <div class="pagehead"><div><h1>Documents &amp; imports</h1><p class="sub-t">Upload Turo receipts, expense documents and financial exports.</p></div></div>
+  <section class="panel" aria-labelledby="h-up"><h2 id="h-up" class="sr">Upload</h2>
+    <label class="drop" id="drop" for="fileInput">${icon('upload')}<strong>Drop files here or <u>browse</u></strong>
+      <span class="note">PDF, CSV, Excel, JPG or PNG · select one or more files</span>
+      <input id="fileInput" type="file" multiple accept=".pdf,.csv,.xlsx,.xls,.jpg,.jpeg,.png" class="sr"></label>
+    ${staged.length ? `<ul class="filelist" aria-label="Files ready to process">${list}</ul>` : ''}
+    <div class="actions" style="margin-top:14px">
+      <button class="btn btn-primary" data-action="process" ${staged.length ? '' : 'disabled'}>Process ${staged.length || ''} selected file${staged.length === 1 ? '' : 's'}</button>
+      <button class="btn btn-secondary" data-action="sample">Load sample Turo receipt</button></div>
+    <p class="callout">This prototype reads CSV files directly. PDF text extraction, Excel import and image OCR need an external parser, so those files are saved as pending entries for manual review. No AI service is connected.</p>
+  </section>
+  <section class="panel" style="margin-top:14px" aria-labelledby="h-docs"><h2 id="h-docs">Uploaded documents</h2>
+    ${rows ? `<div class="tablewrap"><table><thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+           : `<div class="empty">${icon('invoice')}<h3>No documents yet</h3><p>Drop a receipt above, or load the sample to see how it works.</p></div>`}
+  </section>`;
+}
+function stage(files) {
+  const ok = [...files].filter((f) => ACCEPT.includes(extOf(f.name)));
+  const skipped = files.length - ok.length;
+  staged = staged.concat(ok);
+  route();
+  if (skipped) toast(`${skipped} file${skipped > 1 ? 's' : ''} skipped: unsupported type`);
+}
+function parseCSV(t) {
+  const out = []; let row = [], v = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '"' && q && t[i + 1] === '"') { v += '"'; i++; }
+    else if (c === '"') q = !q;
+    else if (c === ',' && !q) { row.push(v); v = ''; }
+    else if ((c === '\n' || c === '\r') && !q) { if (c === '\r' && t[i + 1] === '\n') i++; row.push(v); out.push(row); row = []; v = ''; }
+    else v += c;
+  }
+  if (v || row.length) { row.push(v); out.push(row); }
+  return out.filter((r) => r.some((x) => x.trim()));
+}
+async function processFiles() {
+  if (!staged.length) return toast('Choose one or more files first');
+  let bankRows = 0;
+  for (const f of staged) {
+    const ext = extOf(f.name), type = docType(ext);
+    const doc = { id: uid(), name: f.name, type, date: today(), status: 'Uploaded' };
+    data.documents.push(doc);
+    data.transactions.push({ id: 'U-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), date: today(),
+      desc: 'Uploaded transaction · ' + f.name, type: 'Upload', revenue: 0, fees: 0, status: 'Pending review', documentId: doc.id });
+    if (ext === 'csv') {
+      const rows = parseCSV(await f.text());
+      if (rows.length > 1) {
+        const h = rows[0].map((x) => x.toLowerCase());
+        const di = h.findIndex((x) => /date/.test(x)), ei = h.findIndex((x) => /description|memo|details/.test(x)), ai = h.findIndex((x) => /amount|total|debit|credit/.test(x));
+        for (const r of rows.slice(1)) {
+          const amt = parseFloat((r[ai] || '').replace(/[$,]/g, ''));
+          if (Number.isFinite(amt) && amt !== 0) { data.bank.push({ id: uid(), date: r[di] || today(), desc: r[ei] || f.name, amount: amt, matched: false, source: f.name }); bankRows++; }
+        }
+        doc.status = 'Imported';
+      } else doc.status = 'Uploaded — no rows found';
+    } else if (ext === 'pdf') doc.status = 'Uploaded — extraction needs OCR/API';
+    else doc.status = 'Uploaded — OCR integration required';
+  }
+  const n = staged.length; staged = []; store.save(data); route();
+  toast(`${n} file${n > 1 ? 's' : ''} saved as pending review` + (bankRows ? ` · ${bankRows} bank rows imported` : ''));
+}
+function loadSample() {
+  if (data.transactions.some((t) => t.id === 'T-63534661')) return toast('The sample receipt is already loaded');
+  data.transactions.push({ id: 'T-63534661', date: today(), desc: 'Turo trip · reservation 63534661', type: 'Turo trip', revenue: 501.60, fees: 125.40, status: 'Pending review' });
+  data.documents.push({ id: uid(), name: 'Sample Turo Trip Receipt — 63534661.pdf', type: 'Turo receipt', date: today(), status: 'Extracted' });
+  store.save(data); route(); toast('Sample receipt added. Review it on the Dashboard');
+}
+const VIEWS = { dashboard, documents };
 
 /* ---------- Router ---------- */
 const view = document.getElementById('view');
@@ -137,8 +226,18 @@ view.addEventListener('click', (e) => {
     const t = data.transactions.find((x) => x.id === ap.dataset.approve);
     if (t) { t.status = 'Posted'; store.save(data); route(); toast('Posted to the general ledger'); }
   }
+  const us = e.target.closest('[data-unstage]'); if (us) { staged.splice(+us.dataset.unstage, 1); route(); }
+  const dd = e.target.closest('[data-deldoc]'); if (dd) { data.documents = data.documents.filter((d) => d.id !== dd.dataset.deldoc); store.save(data); route(); toast('Removed from the document list'); }
+  const act = e.target.closest('[data-action]');
+  if (act && act.dataset.action === 'process') processFiles();
+  if (act && act.dataset.action === 'sample') loadSample();
   if (e.target.closest('[data-action="add-tx"]')) toast('Add transaction arrives with the Transactions page');
 });
+
+view.addEventListener('change', (e) => { if (e.target.id === 'fileInput') stage(e.target.files); });
+view.addEventListener('dragover', (e) => { const d = e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
+view.addEventListener('dragleave', (e) => { const d = e.target.closest('#drop'); if (d) d.classList.remove('over'); });
+view.addEventListener('drop', (e) => { const d = e.target.closest('#drop'); if (d) { e.preventDefault(); stage(e.dataTransfer.files); } });
 
 renderNav();
 window.addEventListener('hashchange', route);
