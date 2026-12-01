@@ -1,7 +1,7 @@
 'use strict';
 /* Turobook admin console. Reads leads (landing sign-ups), businesses and an activity log through one adapter.
    Without window.TUROBOOK_ADMIN_REPO it runs in LOCAL PREVIEW: it only sees data stored in this browser, and it has no
-   sign-in. A production adapter must authenticate an admin (see docs/supabase-admin.sql) and must never ship the
+   sign-in. A production adapter must authenticate an admin (see docs/supabase.md) and must never ship the
    service-role key to the browser. */
 (function () {
   const M = window.AdminMetrics, PLANS = window.TUROBOOK_PLANS;
@@ -134,9 +134,9 @@
       <dt>Sign-in</dt><dd>${LOCAL ? '<span class="note">None. This preview is not protected.</span>' : 'Handled by the adapter.'}</dd>
       <dt>Leads</dt><dd>${S.leads.length}</dd><dt>Businesses</dt><dd>${S.biz.length}</dd><dt>Activity entries</dt><dd>${S.log.length}</dd></dl></section>
     <section class="panel" style="margin-top:14px" aria-labelledby="h-go"><h2 id="h-go">Before going live</h2><ol class="steps-list">
-      <li>Run <code>docs/supabase-admin.sql</code> in your Supabase project: it adds the <code>leads</code> table (public insert only) and an <code>admin_users</code> allow-list with admin-only read policies.</li>
-      <li>Add your project URL and public anon key to <code>app/config.js</code> so the landing page form writes real leads.</li>
-      <li>Write an adapter with the same methods as the local one that signs in an admin and reads through Row Level Security, then set <code>window.TUROBOOK_ADMIN_REPO</code>.</li>
+      <li>Run <code>docs/supabase-leads.sql</code> in your Supabase project: it adds the <code>turobook_leads</code> table (public insert only, admin-only read) that the landing page form posts to.</li>
+      <li>Accounts and read-only access to customers' books already live in the app's <b>Admin</b> page (admins only). This console is for leads, plans and revenue.</li>
+      <li>Write an adapter with the same methods as the local one that signs in an admin and reads <code>turobook_leads</code> through Row Level Security, then set <code>window.TUROBOOK_ADMIN_REPO</code>.</li>
       <li>Never put the service-role key in browser code. Host this page behind sign-in.</li></ol></section>
     <section class="panel" style="margin-top:14px" aria-labelledby="h-ex"><h2 id="h-ex">Export</h2><p class="sub-t" style="margin-bottom:12px">Download everything this console can see.</p><button class="btn btn-secondary" data-export-all>${icon('download')}Download admin data (JSON)</button></section>`;
   }

@@ -57,7 +57,7 @@
     <header class="topbar glass">
       <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar"><svg class="ic"><use href="#i-menu"/></svg></button>
       <span class="crumb" id="crumb">Dashboard</span>
-      <div class="user"><span class="uname" id="userName"></span><button class="btn btn-secondary btn-sm" id="signOut" hidden>Sign out</button><span class="avatar" id="avatar" aria-hidden="true"></span></div>
+      <div class="user"><span class="uname" id="userName"></span><span class="avatar" id="avatar" aria-hidden="true"></span></div>
     </header>
     <main class="content" id="view" tabindex="-1" aria-live="polite"></main>
   </div>
@@ -66,18 +66,9 @@
 <script src="ledger.js"></script>
 <script src="payroll.js"></script>
 <script src="reports.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="../auth.js"></script>
-<script src="transactions.js"></script>
-<script src="bank.js"></script>
-<script src="crud.js"></script>
-<script src="lists.js"></script>
-<script src="business.js"></script>
-<script src="gl.js"></script>
-<script src="reports-page.js"></script>
-<script src="recon.js"></script>
-<script src="payroll-page.js"></script>
-<script src="settings.js"></script>
-<script src="app.js"></script>
+<!-- Loads the page scripts (transactions.js … app.js) after sign-in; see supabase-repo.js -->
+<script src="supabase-repo.js"></script>
 </body>
 </html>

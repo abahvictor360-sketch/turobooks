@@ -35,20 +35,17 @@ paid or bank-matched entries are locked until you undo the payment or match.
 Design tokens: `design-system/turobook/` (light liquid-glass, one blue accent, Inter, WCAG AA).
 
 ## Sign-up and login
-`auth.js` talks to Supabase Auth over REST with the public anon key (sign up, password login, email confirmation, password reset, refresh,
-sign out). Sessions are kept in `localStorage`. When Supabase is configured (`app/config.js`), the app requires a session and shows a
-Sign out button. **When it is not configured, everything runs in preview mode:** no account is created or checked, no password is stored,
-and the pages say so. Password reset needs your domain in Supabase's redirect URLs (`docs/supabase-auth.sql` lists the dashboard settings and
-adds a trigger that creates the workspace profile from the sign-up form). The admin console has no sign-in yet (see below).
+`login.html`, `signup.html` and `reset.html` use `auth.js`, a thin layer over supabase-js (the same library and Supabase project as the app), so
+one sign-in gives one shared session. The app sends signed-out visitors to `login.html`, and a brand-new account's workspace is created with the
+business name typed on `signup.html`. **When `app/config.js` has no Supabase URL, everything runs in preview mode:** no account is created or
+checked, no password is stored, and the pages say so. Dashboard settings to check (redirect URLs, confirmation emails, CAPTCHA): `docs/supabase.md`.
 
 ## Leads and the admin console
-The landing page form POSTs to a `leads` table through Supabase's REST API using only the public anon key (insert-only), or, when
-Supabase is not configured, keeps leads in this browser. **Until Supabase is configured, real visitors' sign-ups are not collected.**
+The landing page form POSTs to `turobook_leads` (public anon key, insert-only). **That table does not exist yet**, so the form currently tells
+visitors that email sign-ups are not open and links to the signup page. Create it with `docs/supabase-leads.sql` (reviewed, not applied).
 
-The admin console reads through one adapter. Without `window.TUROBOOK_ADMIN_REPO` it is a **local preview with no sign-in** that only sees
-this browser's data, and it says so on every page. Do not publish it without authentication. `docs/supabase-admin.sql` (draft, not
-applied) adds the `leads` table, an `admin_users` allow-list, admin-only RLS and an `admin_businesses()` function so no service-role key
-is ever needed in the browser.
+The in-app **Admin** page (below) is the real, connected admin. `admin/index.html` is a separate **local-preview console** for leads, plans and
+revenue: it has no sign-in, only sees this browser's data, and says so on every page. Do not publish it without authentication.
 
 ## Tests
 ```
@@ -57,12 +54,32 @@ node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.te
 `payroll.test.js` compares the port against the original MVP file when it is available.
 UI behaviour was verified end to end in a headless browser and audited with axe-core (WCAG 2 A/AA): no violations.
 
-## Connecting Supabase
-All persistence goes through `repo` in `app/app.js` (`load()`, `save(data)`, `profile()`, `saveProfile(p)`).
-Put your project URL and public anon key in `app/config.js` and supply a Supabase-backed `window.TUROBOOK_REPO`.
-`docs/supabase-schema.sql` is a draft schema with per-user Row Level Security (not applied anywhere).
+## Supabase
+The app is connected to the Supabase project **digibiz** (`mctrsqbupbptlrqjamid`), shared with another app; Turobook
+only uses the table `public.turobook_workspaces`.
+
+- **Sign-in:** email + password (Supabase Auth) through `login.html`. Signed-out visitors are redirected there before any data loads.
+- **Storage:** one row per user (`owner` = `auth.uid()`), holding the books as JSON in `data` and business details in
+  `profile`. Row Level Security limits each user to their own row; the `anon` role has no access to the table.
+- **Wiring:** `app/config.js` holds the project URL and public anon key. `app/supabase-repo.js` signs the user in,
+  fetches their row, provides `window.TUROBOOK_REPO` (same `load`/`save`/`profile`/`saveProfile` interface as the local
+  adapter in `app/app.js`) and then loads the page scripts. Saves are sent in order; a failed save shows a banner
+  with Retry and the browser warns before closing with unsaved changes.
+- **First sign-in:** if the browser holds data from the local-only version, the app offers to copy it into the account.
+- **Offline / no account:** empty `supabaseUrl` in `config.js` and the app falls back to localStorage as before.
+- If two tabs edit the same books at once, the last save wins.
+
+### Admin
+Admins are listed by email in `public.turobook_admins` (not readable through the API). Currently: `abahvictor760@gmail.com`.
+An admin gets an **Admin** page listing every Turobook account (email, business, sign-up, last sign-in, last saved,
+record counts) and can open any account's books **read-only** (`?viewAs=<user id>`; a banner shows and nothing is saved).
+The database enforces this: `turobook_is_admin()` requires the email to be confirmed, `turobook_admin_users()` refuses
+non-admins, and admins have a SELECT-only policy on other users' rows.
+To add an admin: `insert into public.turobook_admins (email) values ('person@example.com');` (lowercase) in the SQL editor.
+
+See `docs/supabase.md` for how the pieces fit together. `docs/drafts/` holds an unapplied sketch of a fully normalized schema, for
+if per-table SQL reporting or shared accountant access is ever needed.
 
 ## Known limits
 - Receipt PDFs and images are not read automatically: no OCR or AI service is connected, so figures are typed in.
 - Payroll uses 2026 reference rates carried over from the original prototype. Verify against CRA T4127 / Revenu Québec before use.
-- Data lives in the browser until the account is connected.

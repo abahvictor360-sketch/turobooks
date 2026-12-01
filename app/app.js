@@ -1,6 +1,4 @@
 'use strict';
-/* When Supabase is configured the app needs a session; otherwise it runs in preview mode. */
-if (window.Auth) Auth.guard('../login.html', 'app/index.html');
 /* ---------- Data (starts empty; filled by the user's uploads and entries) ---------- */
 const today = () => new Date().toLocaleDateString('en-CA');
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
@@ -12,7 +10,7 @@ const SEED = { transactions: [], documents: [], bank: [], journals: [], vehicles
 /* ---------- Storage adapter ----------
    The whole app talks to `repo` only. Today it is backed by localStorage.
    To go live, replace `repo` with a Supabase-backed object that has the same
-   three methods (see docs/supabase-schema.sql and config.js). */
+   three methods (see docs/supabase.md and config.js). */
 const DEFAULT_PROFILE = { businessName: 'Your business', ownerName: '', currency: 'CAD', country: 'Canada' };
 const localRepo = {
   load() { try { return JSON.parse(localStorage.getItem('turobook.v2')) || structuredClone(SEED); } catch { return structuredClone(SEED); } },
@@ -56,7 +54,7 @@ const NAV = [
   { id: 'reports', label: 'Financial reports', icon: 'chart' },
   { id: 'reconciliation', label: 'Bank reconciliation', icon: 'bank' },
 ];
-const ADMIN = [{ id: 'settings', label: 'Settings', icon: 'gear' }];
+const ADMIN = [{ id: 'settings', label: 'Settings', icon: 'gear' }, ...(window.TB_ADMIN_NAV || [])];   // admin.js adds the Admin page for admins
 const TITLES = {};
 const link = (i, sub) => { TITLES[i.id] = i.label; return `<a href="#/${i.id}" data-id="${i.id}">${sub ? '' : icon(i.icon)}<span>${i.label}</span></a>`; };
 function renderNav() {
@@ -258,10 +256,6 @@ function applyProfile() {
   document.getElementById('avatar').textContent = (profile.businessName.trim()[0] || 'T').toUpperCase();
 }
 applyProfile();
-if (window.Auth && Auth.configured() && Auth.session()) {
-  const so = document.getElementById('signOut'); so.hidden = false;
-  so.addEventListener('click', async () => { so.disabled = true; await Auth.signOut(); location.href = '../login.html'; });
-}
 renderNav();
 window.addEventListener('hashchange', route);
 route();
