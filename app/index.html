@@ -57,7 +57,7 @@
     <header class="topbar glass">
       <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar"><svg class="ic"><use href="#i-menu"/></svg></button>
       <span class="crumb" id="crumb">Dashboard</span>
-      <div class="user"><span class="uname" id="userName"></span><span class="avatar" id="avatar" aria-hidden="true"></span></div>
+      <div class="user"><span class="uname" id="userName"></span><button class="btn btn-secondary btn-sm" id="signOut" hidden>Sign out</button><span class="avatar" id="avatar" aria-hidden="true"></span></div>
     </header>
     <main class="content" id="view" tabindex="-1" aria-live="polite"></main>
   </div>
@@ -67,6 +67,7 @@
 <script src="payroll.js"></script>
 <script src="reports.js"></script>
 <script src="config.js"></script>
+<script src="../auth.js"></script>
 <script src="transactions.js"></script>
 <script src="bank.js"></script>
 <script src="crud.js"></script>

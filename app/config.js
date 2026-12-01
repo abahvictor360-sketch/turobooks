@@ -1,8 +1,8 @@
 /* Supabase hookup (not connected yet).
-   When ready: add the supabase-js script tag before this file, fill in the two
-   values below (the anon key is public by design; Row Level Security protects data),
-   and set window.TUROBOOK_REPO to an object with load(), save(data), profile(). */
-window.TUROBOOK_CONFIG = {
+   Fill in the two values below (the anon key is public by design; Row Level Security protects data), or define
+   window.TUROBOOK_CONFIG before this file loads (for example from your host) and it will be kept.
+   With these set: sign-up and login use Supabase Auth, the app requires a session, and the landing page form saves leads. */
+window.TUROBOOK_CONFIG = Object.assign({
   supabaseUrl: '',      // e.g. https://xxxx.supabase.co
   supabaseAnonKey: '',  // public anon key
-};
+}, window.TUROBOOK_CONFIG || {});

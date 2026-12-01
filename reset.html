@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choose a new password · Turobook</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232563eb%27/%3E%3Cpath d=%27M9 22V10h8a4 4 0 010 8h-4%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app/tokens.css">
+<link rel="stylesheet" href="auth.css">
+</head>
+<body data-page="reset">
+<a class="skip" href="#main">Skip to content</a>
+<div class="sky" aria-hidden="true"><i class="cloud c1"></i><i class="cloud c2"></i></div>
+<div class="wrap">
+  <header class="top"><a class="logo" href="index.html">Turobook</a><a class="back" href="login.html">← Back to log in</a></header>
+  <main class="stage" id="main" style="grid-template-columns:minmax(0,460px);justify-content:center">
+    <section class="card glass" aria-labelledby="t">
+      <div id="resetPanel" hidden>
+        <h2 id="t">Choose a new password</h2>
+        <p class="lead">Pick something you have not used before.</p>
+        <form id="resetForm" novalidate>
+          <div class="field"><label for="password">New password</label>
+            <div class="pw"><input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-h password-e"><button type="button" id="togglePw" aria-label="Show password" aria-pressed="false">Show</button></div>
+            <div class="meter" id="meter" data-s="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div id="password-h" class="hint">At least 8 characters, with a letter and a number.</div><div id="password-e" class="err-t" role="alert"></div></div>
+          <div id="formMsg" class="msg bad" role="alert" hidden></div>
+          <button class="btn btn-primary" type="submit" id="submit">Save new password</button>
+        </form>
+      </div>
+      <div id="badPanel" hidden>
+        <h2>This link will not work</h2>
+        <p class="lead" id="badText">The reset link is invalid or has expired.</p>
+        <p style="margin-top:18px"><a class="btn btn-primary" href="login.html">Back to log in</a></p>
+      </div>
+      <div id="donePanel" class="done" hidden aria-live="polite"></div>
+    </section>
+  </main>
+  <footer class="foot"><span>© 2026 Turobook</span><span><a href="pricing.html">Pricing</a></span></footer>
+</div>
+<script src="plans.js"></script>
+<script src="app/config.js"></script>
+<script src="auth.js"></script>
+<script src="auth-pages.js"></script>
+</body>
+</html>

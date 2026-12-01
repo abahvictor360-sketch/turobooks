@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pricing · Turobook</title>
+<meta name="description" content="Simple pricing for Turo hosts and rental fleets. Compare Starter, Host and Fleet plans for Turobook accounting.">
+<meta name="theme-color" content="#2563eb">
+<meta property="og:title" content="Turobook pricing">
+<meta property="og:description" content="Compare Starter, Host and Fleet plans.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232563eb%27/%3E%3Cpath d=%27M9 22V10h8a4 4 0 010 8h-4%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i></div>
+<div class="frame">
+  <header class="nav-wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="logo" href="index.html">Turobook</a>
+      <button class="menu-btn" aria-label="Toggle menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
+      <ul class="menu glass" id="menu">
+        <li><a href="index.html#product">Product</a></li>
+        <li><a href="index.html#how">How it works</a></li>
+        <li><a href="index.html#accounting">Accounting</a></li>
+        <li><a href="pricing.html" class="active" aria-current="page">Pricing</a></li>
+        <li><a href="index.html#faq">FAQ</a></li>
+      </ul>
+      <div class="nav-actions">
+        <a class="btn btn-outline" href="login.html">Log in</a>
+        <a class="btn btn-primary" href="signup.html">Start your free trial</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="page-hero">
+      <h1><span class="accent">Simple pricing</span> for every fleet size.</h1>
+      <p class="lede">Start free, then pick the plan that fits how many cars you run. Every plan includes the same double-entry accounting underneath.</p>
+    </section>
+
+    <section class="section tight" aria-labelledby="plans-h">
+      <h2 class="sr" id="plans-h">Plans</h2>
+      <div class="plans" id="plans"></div>
+      <p class="section-sub">Prices are in CAD per month. They are placeholders until launch, and what each plan includes may still change.</p>
+    </section>
+
+    <section class="section" id="compare" aria-labelledby="cmp-h">
+      <h2 id="cmp-h"><span class="dark">Compare</span> <span class="grey">what is included</span></h2>
+      <div class="matrix-wrap"><table class="matrix" id="matrix"></table></div>
+    </section>
+
+    <section class="section narrow" id="faq" aria-labelledby="faq-h">
+      <h2 id="faq-h"><span class="dark">Pricing</span> <span class="grey">questions</span></h2>
+      <div class="faq">
+        <details class="glass"><summary>Which plan should I choose?</summary><p>Start with Starter to try the books on your first cars. Most hosts will want Host for bank reconciliation, per-vehicle profit and unlimited receipts. Choose Fleet if you have staff to pay or several people using the books.</p></details>
+        <details class="glass"><summary>Is the pricing final?</summary><p>No. The prices and plan contents on this page are proposed and will be confirmed before launch. Nothing is charged today.</p></details>
+        <details class="glass"><summary>Does every plan use real accounting?</summary><p>Yes. Every plan builds balanced double-entry journals, keeps a general ledger and produces the same financial reports. The plans differ in volume and in the extra modules you can use.</p></details>
+        <details class="glass"><summary>How do I get started?</summary><p>Create an account, choose a plan and upload your first receipt. You can review everything before it reaches your books.</p></details>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="final-card">
+        <h2>Ready to see your numbers?</h2>
+        <p>Create your workspace and start with your first Turo receipt.</p>
+        <p style="margin:0"><a class="btn btn-white btn-lg" href="signup.html">Start your free trial</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <a class="logo" href="index.html">Turobook</a>
+    <ul><li><a href="index.html#product">Product</a></li><li><a href="index.html#accounting">Accounting</a></li><li><a href="pricing.html">Pricing</a></li><li><a href="login.html">Log in</a></li><li><a href="signup.html">Sign up</a></li></ul>
+    <small>© 2026 Turobook. Prototype. Not connected to Turo or a bank.</small>
+  </footer>
+</div>
+<script src="plans.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

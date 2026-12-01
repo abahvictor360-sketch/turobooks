@@ -1,4 +1,6 @@
 'use strict';
+/* When Supabase is configured the app needs a session; otherwise it runs in preview mode. */
+if (window.Auth) Auth.guard('../login.html', 'app/index.html');
 /* ---------- Data (starts empty; filled by the user's uploads and entries) ---------- */
 const today = () => new Date().toLocaleDateString('en-CA');
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
@@ -256,6 +258,10 @@ function applyProfile() {
   document.getElementById('avatar').textContent = (profile.businessName.trim()[0] || 'T').toUpperCase();
 }
 applyProfile();
+if (window.Auth && Auth.configured() && Auth.session()) {
+  const so = document.getElementById('signOut'); so.hidden = false;
+  so.addEventListener('click', async () => { so.disabled = true; await Auth.signOut(); location.href = '../login.html'; });
+}
 renderNav();
 window.addEventListener('hashchange', route);
 route();

@@ -1,0 +1,114 @@
+'use strict';
+/* Behaviour for login.html and signup.html. All real work happens in auth.js. */
+(function () {
+  const A = window.Auth, page = document.body.dataset.page, params = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+  const next = A.safeNext(params.get('next'));
+  const preview = !A.configured();
+
+  /* Already signed in: go straight to the app. */
+  const s = A.session(); if (!preview && page !== 'reset' && s && !A.expired(s, 0)) { location.replace(next); return; }
+
+  /* Keep the destination when moving between login and signup. */
+  const carry = (id) => { const a = $(id); if (a && params.get('next')) a.href += '?next=' + encodeURIComponent(next); };
+  carry('toSignup'); carry('toLogin');
+
+  const note = $('previewNote');
+  if (note && preview) {
+    note.hidden = false;
+    note.innerHTML = page === 'login'
+      ? 'Preview mode: accounts are not connected yet, so your email and password are not checked or stored. <a href="' + next + '">Continue to the app</a> to look around.'
+      : 'Preview mode: accounts are not connected yet. A workspace is created in this browser only, and your email and password are not stored.';
+  }
+
+  const setErr = (id, msg) => { const i = $(id), e = $(id + '-e'); if (!i || !e) return; e.textContent = msg || ''; if (msg) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); };
+  const show = (el, text, kind, html) => { el.className = 'msg ' + kind; if (html) el.innerHTML = html; else el.textContent = text; el.hidden = false; };
+  const busy = (btn, on, label) => { btn.disabled = on; btn.textContent = on ? 'Please wait…' : label; };
+
+  const toggle = $('togglePw');
+  if (toggle) toggle.addEventListener('click', () => { const p = $('password'), shown = p.type === 'text'; p.type = shown ? 'password' : 'text'; toggle.textContent = shown ? 'Show' : 'Hide'; toggle.setAttribute('aria-pressed', String(!shown)); toggle.setAttribute('aria-label', shown ? 'Show password' : 'Hide password'); });
+
+  /* ---------- Login ---------- */
+  if (page === 'login') {
+    const form = $('loginForm'), msg = $('formMsg'), submit = $('submit');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); msg.hidden = true;
+      const email = $('email').value, password = $('password').value; let bad = null;
+      setErr('email', A.validEmail(email) ? '' : 'Enter a valid email address.'); if (!A.validEmail(email)) bad = bad || 'email';
+      setErr('password', password ? '' : 'Enter your password.'); if (!password) bad = bad || 'password';
+      if (bad) { $(bad).focus(); return; }
+      busy(submit, true, 'Log in');
+      const r = await A.signIn({ email, password });
+      if (r.status === 'session') { location.href = next; return; }
+      busy(submit, false, 'Log in');
+      if (r.status === 'preview') show(msg, '', 'warn', 'Sign-in is not connected yet. <a href="' + next + '">Continue to the app</a> in preview mode.');
+      else show(msg, r.message, 'bad');
+    });
+    const login = $('loginPanel'), rec = $('recoverPanel');
+    $('showRecover').addEventListener('click', () => { login.hidden = true; rec.hidden = false; $('rEmail').value = $('email').value; $('rEmail').focus(); });
+    $('backToLogin').addEventListener('click', () => { rec.hidden = true; login.hidden = false; $('email').focus(); });
+    $('recoverForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); const m = $('recoverMsg'), email = $('rEmail').value; m.hidden = true;
+      if (!A.validEmail(email)) { setErr('rEmail', 'Enter a valid email address.'); $('rEmail').focus(); return; } setErr('rEmail', '');
+      busy($('rSubmit'), true, 'Send reset link');
+      const redirect = /^https?:$/.test(location.protocol) ? new URL('reset.html', location.href).href : undefined;
+      const r = await A.recover(email, redirect); busy($('rSubmit'), false, 'Send reset link');
+      if (r.status === 'sent') show(m, 'If an account exists for that email, a reset link is on its way. Check your inbox.', 'ok');
+      else if (r.status === 'preview') show(m, 'Password reset is not available in preview mode.', 'warn');
+      else show(m, r.message, 'bad');
+    });
+  }
+
+  /* ---------- Sign up ---------- */
+  if (page === 'signup') {
+    const dollar = String.fromCharCode(36), plans = window.TUROBOOK_PLANS || [], sel = $('plan');
+    sel.innerHTML = plans.map((p) => '<option value="' + p.id + '">' + p.name + ' · ' + (p.price ? dollar + p.price + ' / ' + p.unit : 'free') + '</option>').join('');
+    const want = params.get('plan'); if (plans.some((p) => p.id === want)) sel.value = want;
+
+    const pw = $('password'), meter = $('meter');
+    pw.addEventListener('input', () => { meter.dataset.s = A.passwordStrength(pw.value); if ($('password-e').textContent) setErr('password', A.passwordProblem(pw.value) || ''); });
+
+    const form = $('signupForm'), msg = $('formMsg'), submit = $('submit');
+    const done = (title, text, href, label) => {
+      $('signupPanel').hidden = true; const d = $('donePanel'); d.hidden = false;
+      d.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><h2 tabindex="-1"></h2><p></p>' + (href ? '<p><a class="btn btn-primary" href="' + href + '">' + label + '</a></p>' : '');
+      d.querySelector('h2').textContent = title; d.querySelector('p').textContent = text; d.querySelector('h2').focus();
+    };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); msg.hidden = true;
+      const f = { businessName: $('business').value.trim(), ownerName: $('owner').value.trim(), email: $('email').value, password: pw.value, plan: sel.value }; let bad = null;
+      setErr('business', f.businessName ? '' : 'Enter your business name.'); if (!f.businessName) bad = bad || 'business';
+      setErr('email', A.validEmail(f.email) ? '' : 'Enter a valid email address.'); if (!A.validEmail(f.email)) bad = bad || 'email';
+      const pp = A.passwordProblem(f.password); setErr('password', pp || ''); if (pp) bad = bad || 'password';
+      if (bad) { $(bad).focus(); return; }
+      busy(submit, true, 'Create account');
+      const r = await A.signUp(f);
+      if (r.status === 'session') { done('Your account is ready', 'Taking you to your workspace…', next, 'Open Turobook'); setTimeout(() => (location.href = next), 1200); return; }
+      busy(submit, false, 'Create account');
+      if (r.status === 'confirm') done('Check your email', 'We sent a confirmation link to ' + f.email.trim() + '. Open it to finish creating your account, then log in.', 'login.html', 'Go to log in');
+      else if (r.status === 'preview') done('Your workspace is ready', 'Preview mode: it lives in this browser only, and nothing was sent to a server.', next, 'Open Turobook');
+      else show(msg, r.message, 'bad');
+    });
+  }
+
+  /* ---------- Reset password (arrives from the emailed link) ---------- */
+  if (page === 'reset') {
+    const rec = A.recoveryFromHash(location.hash);
+    history.replaceState(null, '', location.pathname + location.search);   // keep the token out of the address bar and history
+    const bad = (text) => { $('badPanel').hidden = false; if (text) $('badText').textContent = text; };
+    if (preview) { $('badPanel').hidden = false; $('badText').textContent = 'Password reset is not available in preview mode.'; }
+    else if (!rec || !rec.token) bad(rec && rec.error ? rec.error + ' Request a new link from the log in page.' : 'Open the reset link from your email, or request a new one from the log in page.');
+    else {
+      $('resetPanel').hidden = false;
+      const pw = $('password'), meter = $('meter'), form = $('resetForm'), msg = $('formMsg'), submit = $('submit');
+      pw.addEventListener('input', () => { meter.dataset.s = A.passwordStrength(pw.value); if ($('password-e').textContent) setErr('password', A.passwordProblem(pw.value) || ''); });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); msg.hidden = true; const pp = A.passwordProblem(pw.value); setErr('password', pp || ''); if (pp) { pw.focus(); return; }
+        busy(submit, true, 'Save new password'); const r = await A.setPassword(rec.token, pw.value); busy(submit, false, 'Save new password');
+        if (r.status !== 'ok') { show(msg, r.message, 'bad'); return; }
+        $('resetPanel').hidden = true; const d = $('donePanel'); d.hidden = false;
+        d.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><h2 tabindex="-1">Password updated</h2><p>You can now log in with your new password.</p><p><a class="btn btn-primary" href="login.html">Go to log in</a></p>'; d.querySelector('h2').focus();
+      });
+    }
+  }
+})();

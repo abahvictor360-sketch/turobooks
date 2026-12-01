@@ -3,8 +3,10 @@
 Accounting for Turo hosts and small rental fleets. Upload receipts, review the extracted lines, post balanced
 double-entry journals, reconcile the bank and run financial reports.
 
-- **Landing page:** `index.html` (+ `styles.css`, `script.js`, shared `plans.js`). Pricing renders from `plans.js`; the sign-up form
-  saves leads (see *Leads and the admin console*).
+- **Landing page:** `index.html` (+ `styles.css`, `script.js`): product, accounting (with a worked journal and statements), modules, FAQ and a
+  lead form (see *Leads and the admin console*). The accounting examples are tested against the real engine (`tests/landing.test.js`).
+- **Pricing:** `pricing.html`. Plan cards and the comparison table render from `plans.js` (shared with signup and the admin console).
+- **Accounts:** `signup.html`, `login.html`, `reset.html` (see *Sign-up and login*).
 - **App:** `app/index.html` (static, no build step). Open the file, or serve the folder: `python3 -m http.server`.
 - **Admin console:** `admin/index.html`: leads, businesses, plans, MRR and an activity log for running Turobook itself.
 
@@ -27,8 +29,17 @@ paid or bank-matched entries are locked until you undo the payment or match.
 | `transactions.js`, `bank.js`, `business.js` | Turo/expense/sale registers and review dialog; bank import & matching; bills, invoices, orders, payments |
 | `gl.js`, `reports-page.js`, `recon.js`, `payroll-page.js`, `settings.js` | Remaining pages |
 | `admin/metrics.js`, `admin/admin.js` | Admin metrics (pure, tested) and console UI |
+| `auth.js`, `auth-pages.js`, `auth.css` | Supabase Auth client (tested with a fake network) and the login, signup and reset pages |
+| `plans.js` | Plan catalogue and feature matrix (pricing page, signup, admin) |
 
 Design tokens: `design-system/turobook/` (light liquid-glass, one blue accent, Inter, WCAG AA).
+
+## Sign-up and login
+`auth.js` talks to Supabase Auth over REST with the public anon key (sign up, password login, email confirmation, password reset, refresh,
+sign out). Sessions are kept in `localStorage`. When Supabase is configured (`app/config.js`), the app requires a session and shows a
+Sign out button. **When it is not configured, everything runs in preview mode:** no account is created or checked, no password is stored,
+and the pages say so. Password reset needs your domain in Supabase's redirect URLs (`docs/supabase-auth.sql` lists the dashboard settings and
+adds a trigger that creates the workspace profile from the sign-up form). The admin console has no sign-in yet (see below).
 
 ## Leads and the admin console
 The landing page form POSTs to a `leads` table through Supabase's REST API using only the public anon key (insert-only), or, when
@@ -41,7 +52,7 @@ is ever needed in the browser.
 
 ## Tests
 ```
-node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js
+node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js
 ```
 `payroll.test.js` compares the port against the original MVP file when it is available.
 UI behaviour was verified end to end in a headless browser and audited with axe-core (WCAG 2 A/AA): no violations.

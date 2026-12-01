@@ -200,3 +200,5 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--color-primary)}
 
 .bad-t{color:var(--color-danger)}
 @media(max-width:700px){.dlg .fieldgrid[style*="repeat(3"]{grid-template-columns:minmax(0,1fr)!important}}
+
+[hidden]{display:none!important}

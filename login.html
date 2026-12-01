@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log in · Turobook</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232563eb%27/%3E%3Cpath d=%27M9 22V10h8a4 4 0 010 8h-4%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app/tokens.css">
+<link rel="stylesheet" href="auth.css">
+</head>
+<body data-page="login">
+<a class="skip" href="#main">Skip to content</a>
+<div class="sky" aria-hidden="true"><i class="cloud c1"></i><i class="cloud c2"></i></div>
+<div class="wrap">
+  <header class="top"><a class="logo" href="index.html">Turobook</a><a class="back" href="index.html">← Back to home</a></header>
+  <main class="stage" id="main">
+    <section class="pitch" aria-label="Why Turobook">
+      <h1>Welcome back to <span>books that keep up</span> with your fleet.</h1>
+      <p>Pick up where you left off: review pending receipts, match deposits and check your numbers.</p>
+      <ul>
+        <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Nothing posts to your ledger until you review it</li>
+        <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Balanced double-entry journals for every transaction</li>
+        <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Reports that trace back to the original receipt</li>
+      </ul>
+    </section>
+    <section class="card glass" aria-labelledby="t">
+      <div id="loginPanel">
+        <h2 id="t">Log in</h2>
+        <p class="lead">Use the email and password you signed up with.</p>
+        <div id="previewNote" class="msg warn preview" hidden></div>
+        <form id="loginForm" novalidate>
+          <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required aria-describedby="email-e"><div id="email-e" class="err-t" role="alert"></div></div>
+          <div class="field"><label for="password">Password</label>
+            <div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-e"><button type="button" id="togglePw" aria-label="Show password" aria-pressed="false">Show</button></div>
+            <div id="password-e" class="err-t" role="alert"></div></div>
+          <div class="row"><span></span><button type="button" class="linkbtn" id="showRecover">Forgot your password?</button></div>
+          <div id="formMsg" class="msg bad" role="alert" hidden></div>
+          <button class="btn btn-primary" type="submit" id="submit">Log in</button>
+        </form>
+        <p class="alt">New to Turobook? <a href="signup.html" id="toSignup">Create an account</a></p>
+      </div>
+      <div id="recoverPanel" hidden>
+        <h2>Reset your password</h2>
+        <p class="lead">Enter your email and we will send you a link to choose a new password.</p>
+        <form id="recoverForm" novalidate>
+          <div class="field"><label for="rEmail">Email</label><input id="rEmail" type="email" autocomplete="email" inputmode="email" required aria-describedby="rEmail-e"><div id="rEmail-e" class="err-t" role="alert"></div></div>
+          <div id="recoverMsg" class="msg" role="status" hidden></div>
+          <button class="btn btn-primary" type="submit" id="rSubmit">Send reset link</button>
+          <button type="button" class="linkbtn" id="backToLogin" style="justify-self:center">Back to log in</button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <footer class="foot"><span>© 2026 Turobook</span><span><a href="pricing.html">Pricing</a></span></footer>
+</div>
+<script src="plans.js"></script>
+<script src="app/config.js"></script>
+<script src="auth.js"></script>
+<script src="auth-pages.js"></script>
+</body>
+</html>

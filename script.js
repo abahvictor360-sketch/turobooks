@@ -14,11 +14,11 @@ menu.addEventListener('click', (e) => {
 
 // Highlight nav link for the section in view
 const links = [...menu.querySelectorAll('a')];
-const map = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
+const map = new Map(links.filter((a) => a.getAttribute('href').startsWith('#')).map((a) => [a.getAttribute('href').slice(1), a]));
 const io = new IntersectionObserver((entries) => {
   entries.forEach((en) => {
     if (en.isIntersecting && map.has(en.target.id)) {
-      links.forEach((l) => l.classList.remove('active'));
+      links.filter((l) => l.getAttribute('href').startsWith('#')).forEach((l) => l.classList.remove('active'));
       map.get(en.target.id).classList.add('active');
     }
   });
@@ -35,19 +35,27 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   });
 }
 
-/* ---------- Pricing cards, rendered from plans.js (shared with the admin console) ---------- */
+/* ---------- Pricing cards and comparison, rendered from plans.js (shared with signup and the admin console) ---------- */
 (function () {
-  const box = document.getElementById('plans'); if (!box || !window.TUROBOOK_PLANS) return;
-  const dollar = String.fromCharCode(36);
-  box.innerHTML = window.TUROBOOK_PLANS.map((p) => `
+  const dollar = String.fromCharCode(36), plans = window.TUROBOOK_PLANS, box = document.getElementById('plans');
+  if (box && plans) {
+    box.innerHTML = plans.map((p) => `
     <article class="${p.popular ? 'card plan featured' : 'glass card plan'}">
       ${p.popular ? '<span class="badge">Most popular</span>' : ''}
       <h3>${p.name}</h3>
+      <p class="plan-blurb">${p.blurb || ''}</p>
       <p class="price">${dollar}${p.price}<span>/ ${p.unit}</span></p>
       <ul>${p.features.map((f) => `<li>${f}</li>`).join('')}</ul>
-      <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="#cta" data-plan="${p.id}">${p.cta}</a>
+      <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="signup.html?plan=${p.id}">${p.cta}</a>
     </article>`).join('');
-  box.addEventListener('click', (e) => { const a = e.target.closest('[data-plan]'); if (a) document.getElementById('lead-plan').value = a.dataset.plan; });
+  }
+  const table = document.getElementById('matrix'), matrix = window.TUROBOOK_MATRIX;
+  if (table && plans && matrix) {
+    const yes = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="sr">Included</span>', no = '<span aria-hidden="true">—</span><span class="sr">Not included</span>';
+    const cell = (v) => (v === true ? yes : v === false ? no : v);
+    table.innerHTML = `<caption class="sr">Features by plan</caption><thead><tr><th scope="col">Feature</th>${plans.map((p) => `<th scope="col">${p.name}<span class="mp">${dollar}${p.price}${p.price ? '/mo' : ''}</span></th>`).join('')}</tr></thead>
+      <tbody>${matrix.map(([label, v]) => (v === null ? `<tr class="grp"><th scope="colgroup" colspan="${plans.length + 1}">${label}</th></tr>` : `<tr><th scope="row">${label}</th>${plans.map((p) => `<td>${cell(v[p.id])}</td>`).join('')}</tr>`)).join('')}</tbody>`;
+  }
 })();
 
 /* ---------- Sign-up / lead capture ----------
