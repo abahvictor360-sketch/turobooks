@@ -8,8 +8,9 @@
   const LOCAL_KEY = 'turobook.v2';
   const cfg = window.TUROBOOK_CONFIG || {};
 
-  function loadPageScripts() {
-    return PAGE_SCRIPTS.reduce((p, src) => p.then(() => new Promise((resolve, reject) => {
+  function loadPageScripts(extra) {
+    const list = PAGE_SCRIPTS.slice(0, -1).concat(extra || [], PAGE_SCRIPTS.slice(-1));   // app.js last
+    return list.reduce((p, src) => p.then(() => new Promise((resolve, reject) => {
       const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('Could not load ' + src));
       document.body.appendChild(s);
     })), Promise.resolve());
@@ -106,6 +107,19 @@
     };
   }
 
+  /* Admin "view books": another user's row, read-only. RLS also forbids admins from writing it. */
+  function makeReadOnlyRepo(row, email) {
+    const bar = document.createElement('div'); bar.className = 'viewas'; bar.setAttribute('role', 'status');
+    bar.innerHTML = `Viewing the books of <b>${esc(email)}</b>. Read-only: changes are not saved. <a href="${location.pathname}#/admin">Back to my books</a>`;
+    document.body.insertBefore(bar, document.body.firstChild);
+    const blocked = () => {
+      bar.classList.add('flash'); setTimeout(() => bar.classList.remove('flash'), 1200);
+      return Promise.resolve();
+    };
+    return { load: () => row.data, profile: () => row.profile, save: blocked, saveProfile: blocked, readOnly: true,
+      async signOut() { await sb.auth.signOut(); location.href = location.pathname; } };
+  }
+
   let started = false;
   async function start(session) {
     if (started) return; started = true;
@@ -125,10 +139,26 @@
       const ins = await sb.from(TABLE).insert({ owner: userId, data: row.data, profile: row.profile });
       if (ins.error) { started = false; return fatal(ins.error.message); }
     }
-    window.TUROBOOK_REPO = makeRepo(userId, row);
+    const adm = await sb.rpc('turobook_is_admin');
+    const isAdmin = !adm.error && adm.data === true;
+    const viewAs = new URLSearchParams(location.search).get('viewAs');
+    if (viewAs && viewAs !== userId) {
+      if (!isAdmin) { started = false; return fatal('Only a Turobook admin can open another account\'s books.'); }
+      const other = await sb.from(TABLE).select('data, profile').eq('owner', viewAs).maybeSingle();
+      if (other.error || !other.data) { started = false; return fatal(other.error ? other.error.message : 'That account has no books.'); }
+      const list = await sb.rpc('turobook_admin_users');
+      const who = (!list.error && (list.data || []).find((u) => u.owner === viewAs)) || { email: viewAs };
+      window.TUROBOOK_REPO = makeReadOnlyRepo(other.data, who.email);
+    } else {
+      window.TUROBOOK_REPO = makeRepo(userId, row);
+    }
+    if (isAdmin) {
+      window.TUROBOOK_ADMIN = { userId, listUsers: () => sb.rpc('turobook_admin_users'),
+        viewUrl: (owner) => `${location.pathname}?viewAs=${encodeURIComponent(owner)}#/dashboard` };
+    }
     const auth = document.getElementById('auth'); if (auth) auth.remove();
     appEl.hidden = false;
-    try { await loadPageScripts(); } catch (e) { return fatal(e.message); }
+    try { await loadPageScripts(isAdmin ? ['admin.js'] : []); } catch (e) { return fatal(e.message); }
     decorateShell(session.user.email);
   }
 

@@ -49,6 +49,14 @@ only uses the table `public.turobook_workspaces`.
 - **Offline / no account:** empty `supabaseUrl` in `config.js` and the app falls back to localStorage as before.
 - If two tabs edit the same books at once, the last save wins.
 
+### Admin
+Admins are listed by email in `public.turobook_admins` (not readable through the API). Currently: `abahvictor760@gmail.com`.
+An admin gets an **Admin** page listing every Turobook account (email, business, sign-up, last sign-in, last saved,
+record counts) and can open any account's books **read-only** (`?viewAs=<user id>`; a banner shows and nothing is saved).
+The database enforces this: `turobook_is_admin()` requires the email to be confirmed, `turobook_admin_users()` refuses
+non-admins, and admins have a SELECT-only policy on other users' rows.
+To add an admin: `insert into public.turobook_admins (email) values ('person@example.com');` (lowercase) in the SQL editor.
+
 `docs/supabase-schema.sql` is a draft of a fully normalized schema (not applied) for when per-table SQL reporting or
 shared accountant access is needed.
 

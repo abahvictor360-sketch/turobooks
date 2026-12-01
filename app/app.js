@@ -54,7 +54,7 @@ const NAV = [
   { id: 'reports', label: 'Financial reports', icon: 'chart' },
   { id: 'reconciliation', label: 'Bank reconciliation', icon: 'bank' },
 ];
-const ADMIN = [{ id: 'settings', label: 'Settings', icon: 'gear' }];
+const ADMIN = [{ id: 'settings', label: 'Settings', icon: 'gear' }, ...(window.TB_ADMIN_NAV || [])];   // admin.js adds the Admin page for admins
 const TITLES = {};
 const link = (i, sub) => { TITLES[i.id] = i.label; return `<a href="#/${i.id}" data-id="${i.id}">${sub ? '' : icon(i.icon)}<span>${i.label}</span></a>`; };
 function renderNav() {

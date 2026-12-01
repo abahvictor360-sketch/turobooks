@@ -18,9 +18,9 @@
       <p class="sub-t" style="margin-bottom:12px">${n('transactions')} transactions · ${n('journals')} journals · ${n('bank')} bank rows · ${n('vehicles')} vehicles · ${n('customers')} customers · ${n('suppliers')} suppliers · ${n('employees')} employees</p>
       <div class="actions"><button class="btn btn-secondary" data-st-export>Download backup (JSON)</button>
         <label class="btn btn-secondary" for="st-import">Restore from backup<input id="st-import" type="file" accept="application/json,.json" class="sr"></label></div>
-      <p class="note" style="margin-top:10px">Data is stored in this browser until your account is connected. Download a backup before clearing browser data.</p></section>
+      <p class="note" style="margin-top:10px">Download a backup regularly and keep it somewhere safe.</p></section>
     <section class="panel danger-zone" style="margin-top:14px" aria-labelledby="h-reset"><h2 id="h-reset">Reset data</h2>
-      <p class="sub-t" style="margin-bottom:12px">Removes all transactions, journals, contacts and payroll from this browser. Your business profile and default accounts and tax codes are kept.</p>
+      <p class="sub-t" style="margin-bottom:12px">Removes all transactions, journals, contacts and payroll. Your business profile and default accounts and tax codes are kept.</p>
       <button class="btn btn-danger" data-st-reset>Reset all data…</button></section>`;
   }
 
