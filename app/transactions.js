@@ -11,7 +11,7 @@
   let upStaged = { turo: [], expense: [], sale: [] }, current = null, currentNew = false;
   const CFG = {
     turo: { title: 'Turo Transactions', sub: 'Upload and review Turo trip receipts, extracted earnings and fees, and approve accounting entries.', upTitle: 'Upload Turo trip receipt / invoice',
-      upHelp: 'PDF, JPG, PNG or WEBP. Each file creates a pending transaction. Nothing is posted to the general ledger until you review and post it.', pick: 'Choose Turo receipts',
+      upHelp: 'Turo trip receipt PDFs are read automatically: reservation, guest, vehicle, dates, earnings, fees and HST are filled in. Photos (JPG, PNG, WEBP) are saved for you to fill in. Nothing is posted to the general ledger until you review and post it.', pick: 'Choose Turo receipts',
       empty: 'No Turo transactions yet', emptyHelp: 'Upload a receipt above or add a transaction manually.', clearing: 'Turo receivable', due: ['Due from Turo', 'Owed to Turo'], icon: 'swap', upload: true },
     expense: { title: 'Other Expense Receipts', sub: 'Upload supplier invoices and expense receipts as pictures or PDFs. Review the details and accounting lines before posting to the general ledger.', upTitle: 'Upload expense invoice / receipt',
       upHelp: 'PDF, JPG, PNG or WEBP. Each upload is saved as a pending transaction. No journal entry is created until you review and post it.', pick: 'Choose invoices or receipts',
@@ -38,7 +38,9 @@
       const cells = kind === 'sale'
         ? `<td class="num">${posted ? money(t.net) : (total(t, 'income') ? money(total(t, 'income')) : '—')}</td>`
         : kind === 'turo'
-        ? `<td class="num">${posted ? money(t.revenue) : '—'}</td><td class="num">${posted ? money(t.fees) : '—'}</td><td class="num">${posted ? money(t.net) : '—'}</td>`
+        ? (posted || !t.tripTotal
+          ? `<td class="num">${posted ? money(t.revenue) : '—'}</td><td class="num">${posted ? money(t.fees) : '—'}</td><td class="num">${posted ? money(t.net) : '—'}</td>`
+          : `<td class="num">${money(t.tripTotal)}</td><td class="num">${money(t.fees || 0)}</td><td class="num">${money(t.hostEarnings || L.r2(t.tripTotal - (t.fees || 0) - (t.feeTax || 0)))}</td>`)
         : `<td class="num">${posted ? money(t.fees + (t.tax || 0)) : (total(t) ? money(total(t)) : '—')}</td>`;
       return `<tr><td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td>${esc(t.desc || '')}</td><td>${esc(kind === 'sale' ? (t.customerName || '—') : (t.source || '—'))}</td>${cells}<td>${pill(t.status)}${settled}</td><td class="actions-cell">${act}${payBtn}</td></tr>`;
     }).join('');
@@ -202,6 +204,20 @@
   window.openReviewById = (id) => { const t = data.transactions.find((x) => x.id === id); if (t) openReview(t, false); };
   window.openNewTransaction = (kind) => openReview({ id: uid(), date: today(), reference: '', desc: '', type: kind === 'expense' ? 'Expense' : 'Turo trip', transactionType: kind === 'expense' ? 'expense' : kind === 'sale' ? 'sale' : 'turo', status: 'Pending review', revenue: 0, fees: 0 }, true);
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { transactions: () => view('turo'), expenses: () => view('expense'), salestransactions: () => view('sale') });
+  async function upload(btn) {
+    const kind = btn.dataset.kind, files = upStaged[kind]; if (!files.length || btn.disabled) return;
+    btn.disabled = true; btn.textContent = 'Reading receipts…';
+    const results = [];
+    for (const f of files) {
+      const doc = registerUpload(f, kind);
+      if (kind === 'expense') { doc.status = 'Pending expense review'; results.push('manual'); }
+      else if (extOf(f.name) === 'pdf') results.push(await readTuroReceipt(f, doc));
+      else { doc.status = 'Uploaded — photos are not read automatically; enter the figures by hand'; results.push('manual'); }
+    }
+    upStaged[kind] = []; store.save(data); route();
+    toast(kind === 'expense' ? `${files.length} receipt${files.length > 1 ? 's' : ''} added for review` : receiptToast(results));
+  }
+
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
     change(e) {
       if (!e.target.id || !e.target.id.startsWith('upInput-')) return;
@@ -212,11 +228,7 @@
     click(e) {
       const q = (s) => e.target.closest(s);
       if (q('[data-upunstage]')) { const b = q('[data-upunstage]'); upStaged[b.dataset.kind].splice(+b.dataset.upunstage, 1); route(); }
-      if (q('[data-action="up-upload"]')) {
-        const kind = q('[data-action="up-upload"]').dataset.kind;
-        upStaged[kind].forEach((f) => { registerUpload(f, kind).status = kind === 'expense' ? 'Pending expense review' : (extOf(f.name) === 'pdf' ? 'Uploaded — extraction needs OCR/API' : 'Uploaded — OCR integration required'); });
-        const n = upStaged[kind].length; upStaged[kind] = []; store.save(data); route(); toast(`${n} receipt${n > 1 ? 's' : ''} added for review`);
-      }
+      if (q('[data-action="up-upload"]')) upload(q('[data-action="up-upload"]'));
       if (q('[data-review]')) { const t = data.transactions.find((x) => x.id === q('[data-review]').dataset.review); if (t) openReview(t, false); }
       if (q('[data-restore]')) { const t = data.transactions.find((x) => x.id === q('[data-restore]').dataset.restore); if (t) { t.status = 'Pending review'; store.save(data); route(); toast('Moved back to pending review'); } }
     },

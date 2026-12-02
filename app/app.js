@@ -142,7 +142,7 @@ function documents() {
     ${staged.length ? `<ul class="filelist" aria-label="Files ready to process">${list}</ul>` : ''}
     <div class="actions" style="margin-top:14px">
       <button class="btn btn-primary" data-action="process" ${staged.length ? '' : 'disabled'}>Process ${staged.length ? staged.length + ' ' : ''}selected file${staged.length === 1 ? '' : 's'}</button></div>
-    <p class="callout">This prototype reads CSV files directly. PDF text extraction, Excel import and image OCR need an external parser, so those files are saved as pending entries for manual review. No AI service is connected.</p>
+    <p class="callout">Turo trip receipt PDFs are read automatically and CSV bank files are imported. Photos, scanned PDFs and Excel files are saved as pending entries for you to fill in.</p>
   </section>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-docs"><h2 id="h-docs">Uploaded documents</h2>
     ${rows ? `<div class="tablewrap"><table><thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -177,11 +177,36 @@ function registerUpload(f, transactionType) {
   data.transactions.push({ id: uid(), date: today(), reference: (exp ? 'EXP-' : 'UPLOAD-') + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(),
     desc: (exp ? 'Expense receipt · ' : 'Uploaded transaction · ') + f.name, type: exp ? 'Expense' : 'Upload', transactionType, source: f.name, documentId: doc.id,
     revenue: 0, fees: 0, status: 'Pending review' });
+  doc.transactionId = data.transactions[data.transactions.length - 1].id;
   return doc;
+}
+/* Read a Turo trip receipt PDF into the pending transaction created for it. Returns a short result for the toast. */
+async function readTuroReceipt(f, doc) {
+  const t = data.transactions.find((x) => x.id === doc.transactionId);
+  let p = null;
+  try { p = window.TuroReceipt ? await TuroReceipt.fromFile(f) : null; }
+  catch (e) { doc.status = 'Uploaded — could not read the PDF; enter the figures by hand'; return 'failed'; }
+  if (!p || !t) { doc.status = 'Uploaded — not recognised as a Turo trip receipt; enter the figures by hand'; return 'manual'; }
+  const dup = p.reservationId && data.transactions.find((x) => x !== t && String(x.reference) === p.reservationId && x.status !== 'Rejected');
+  if (dup) {
+    data.transactions = data.transactions.filter((x) => x !== t); data.documents = data.documents.filter((x) => x !== doc);
+    return 'duplicate';
+  }
+  TuroReceipt.applyTo(t, p);
+  doc.status = `Extracted · reservation ${p.reservationId || '—'} · review to post`;
+  return 'read';
+}
+function receiptToast(results, extra) {
+  const c = (k) => results.filter((r) => r === k).length, parts = [];
+  if (c('read')) parts.push(`${c('read')} receipt${c('read') > 1 ? 's' : ''} read: figures filled in, review to post`);
+  if (c('duplicate')) parts.push(`${c('duplicate')} skipped: reservation already uploaded`);
+  if (c('manual') + c('failed')) parts.push(`${c('manual') + c('failed')} need${c('manual') + c('failed') > 1 ? '' : 's'} the figures typed in`);
+  return parts.concat(extra || []).join(' · ') || 'Nothing uploaded';
 }
 async function processFiles() {
   if (!staged.length) return toast('Choose one or more files first');
-  let bankRows = 0;
+  let bankRows = 0; const results = [];
+  const btn = view.querySelector('[data-action="process"]'); if (btn) { btn.disabled = true; btn.textContent = 'Reading files…'; }
   for (const f of staged) {
     const ext = extOf(f.name), type = docType(ext);
     const doc = registerUpload(f, 'turo');
@@ -196,11 +221,11 @@ async function processFiles() {
         }
         doc.status = 'Imported';
       } else doc.status = 'Uploaded — no rows found';
-    } else if (ext === 'pdf') doc.status = 'Uploaded — extraction needs OCR/API';
-    else doc.status = 'Uploaded — OCR integration required';
+    } else if (ext === 'pdf') results.push(await readTuroReceipt(f, doc));
+    else { doc.status = 'Uploaded — photos are not read automatically; enter the figures by hand'; results.push('manual'); }
   }
-  const n = staged.length; staged = []; store.save(data); route();
-  toast(`${n} file${n > 1 ? 's' : ''} saved as pending review` + (bankRows ? ` · ${bankRows} bank rows imported` : ''));
+  staged = []; store.save(data); route();
+  toast(receiptToast(results, bankRows ? [`${bankRows} bank rows imported`] : []));
 }
 const VIEWS = Object.assign({ dashboard, documents }, window.TB_VIEWS || {});
 

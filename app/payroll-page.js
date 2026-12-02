@@ -13,14 +13,27 @@
     id: 'employees', title: 'Employees', sub: 'Employee profiles, compensation and payroll settings.', addLabel: 'Add an employee', itemLabel: 'employee', icon: 'people', collection: 'employees',
     intro: 'Do not store full SINs or banking details here. Production payroll needs secured handling of sensitive employee data.',
     canDelete: (e) => (data.payRuns.some((r) => r.items.some((i) => i.employeeId === e.id)) ? 'This employee appears in a pay run. Set the status to Terminated or Not on payroll instead.' : null),
-    defaults: () => ({ type: 'Full-time', hoursPerWeek: 40, frequency: 'Biweekly', province: P.DEFAULT_PROVINCE, federalClaim: 16452, hireDate: today(), vacation: 4, status: 'Active' }),
+    defaults: () => ({ type: 'Full-time', hoursPerWeek: 40, frequency: 'Biweekly', province: P.DEFAULT_PROVINCE, federalClaim: P.FED_BASIC, provincialClaim: P.JURISDICTIONS[P.DEFAULT_PROVINCE].basic, hireDate: today(), vacation: 4, status: 'Active' }),
+    /* The provincial TD1 claim follows the province: choosing a province fills in its basic personal amount,
+       unless the claim was changed by hand to something other than the previous province's basic amount. */
+    onOpen(d, cur) {
+      const el = d.querySelector('#cf-provincialClaim'), prov = d.querySelector('#cf-province');
+      if (el && prov && el.value === '' && P.JURISDICTIONS[prov.value]) el.value = P.JURISDICTIONS[prov.value].basic;
+      if (prov) prov.dataset.prev = prov.value;
+    },
+    onFieldChange(d, key) {
+      if (key !== 'province') return;
+      const prov = d.querySelector('#cf-province'), el = d.querySelector('#cf-provincialClaim'), j = P.JURISDICTIONS[prov.value], prev = P.JURISDICTIONS[prov.dataset.prev];
+      if (el && j && (el.value === '' || (prev && Number(el.value) === prev.basic))) el.value = j.basic;
+      prov.dataset.prev = prov.value;
+    },
     columns: [{ label: 'Employee', get: (e) => `<b>${esc(e.name)}</b>${e.email ? `<div class="note">${esc(e.email)}</div>` : ''}` }, { label: 'Position', get: (e) => esc(e.position || '—') }, { label: 'Hourly rate', num: true, get: (e) => money(e.rate) }, { label: 'Hours / week', num: true, get: (e) => e.hoursPerWeek },
       { label: 'Pay frequency', get: (e) => esc(e.frequency) }, { label: 'Tax jurisdiction', get: (e) => esc(e.province) }, { label: 'Status', get: (e) => `<span class="pill ${P.eligible(e) ? 'ok' : ''}">${esc(e.status || 'Active')}</span><div class="note">${P.eligible(e) ? 'Included in new payroll' : 'Excluded from new payroll'}</div>` }],
     fields: [{ key: 'first', label: 'First name', required: true }, { key: 'last', label: 'Last name', required: true }, { key: 'email', label: 'Email', type: 'email' }, { key: 'position', label: 'Position' },
       { key: 'type', label: 'Employment type', type: 'select', options: ['Full-time', 'Part-time', 'Contract', 'Casual'] }, { key: 'rate', label: 'Hourly rate', type: 'number', min: 0.01, step: '0.01', required: true },
       { key: 'hoursPerWeek', label: 'Hours per week', type: 'number', min: 0.1, max: 168, step: '0.5', required: true }, { key: 'frequency', label: 'Pay frequency', type: 'select', options: ['Weekly', 'Biweekly', 'Semi-monthly', 'Monthly'] },
       { key: 'province', label: 'Province / territory of employment', type: 'select', options: Object.keys(P.JURISDICTIONS), full: true },
-      { key: 'federalClaim', label: 'Federal TD1 total claim amount', type: 'number', min: 0, step: '0.01' }, { key: 'provincialClaim', label: 'Provincial TD1 claim amount', type: 'number', min: 0, step: '0.01', help: 'Leave blank to use the province’s basic personal amount.' },
+      { key: 'federalClaim', label: 'Federal TD1 total claim amount', type: 'number', min: 0, step: '0.01' }, { key: 'provincialClaim', label: 'Provincial TD1 claim amount', type: 'number', min: 0, step: '0.01', help: 'Filled in with the province’s basic personal amount when you choose a province. Change it if the employee’s provincial TD1 claims a different amount.' },
       { key: 'extraTax', label: 'Additional tax per pay period', type: 'number', min: 0, step: '0.01' }, { key: 'hireDate', label: 'Hire date', type: 'date' }, { key: 'vacation', label: 'Vacation pay %', type: 'number', min: 0, max: 20, step: '0.1' },
       { key: 'status', label: 'Staff status', type: 'select', options: P.STATUSES, full: true }],
     normalize(e) { e.name = `${e.first} ${e.last}`.trim(); },

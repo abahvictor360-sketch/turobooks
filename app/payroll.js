@@ -83,6 +83,6 @@
     return { totals: t, journal: { ref, date, description: `Payroll run ${ref} (${start} to ${end})`, source: 'Payroll', lines, debit: dr, credit: cr } };
   }
 
-  const api = { TAX_YEAR, JURISDICTIONS, STATUSES, PAYROLL_ACCOUNTS, DEFAULT_PROVINCE, periods, eligible, defaultGross, estimateCPP, estimateEI, incomeTax, calcItem, totals, buildJournal, r2 };
+  const api = { TAX_YEAR, JURISDICTIONS, STATUSES, PAYROLL_ACCOUNTS, DEFAULT_PROVINCE, FED_BASIC, periods, eligible, defaultGross, estimateCPP, estimateEI, incomeTax, calcItem, totals, buildJournal, r2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Payroll = api;
 })(typeof window !== 'undefined' ? window : globalThis);

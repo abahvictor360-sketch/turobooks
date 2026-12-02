@@ -56,6 +56,8 @@
       <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" data-save>Save ${def.itemLabel}</button></div></form>`;
     document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
     const first = d.querySelector('input:not([disabled]),select:not([disabled])'); if (first) first.focus();
+    if (def.onFieldChange) d.addEventListener('change', (e) => { const k = (e.target.id || '').replace(/^cf-/, ''); if (k) def.onFieldChange(d, k, cur, editing); });
+    if (def.onOpen) def.onOpen(d, cur, editing);
     if (def.preview) { const upd = () => { d.querySelector('#cd-preview').innerHTML = def.preview(collect(d, def, cur, true).out); }; d.addEventListener('input', upd); d.addEventListener('change', upd); upd(); }
     d.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
