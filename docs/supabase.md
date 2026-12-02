@@ -21,7 +21,7 @@ Only the public anon key is used in the browser. Never put the `service_role` ke
 4. `reset.html` handles the password-reset email link; the link signs the person in so they can choose a new password.
 
 Settings to check in the Supabase dashboard (Authentication):
-* **URL configuration:** Site URL = your domain. Add `https://YOUR-DOMAIN/app/index.html` (email confirmation) and `https://YOUR-DOMAIN/reset.html` (password reset) to **Redirect URLs**.
+* **URL configuration:** Site URL = your domain. Add `https://YOUR-DOMAIN/app/index.html` (email confirmation) and `https://YOUR-DOMAIN/reset.html` (password reset) to **Redirect URLs**. These are the `.html` addresses the code sends; Vercel then shows the clean `/app` and `/reset`, keeping the sign-in token in the address.
 * **Email provider:** keep "Confirm email" on; minimum password length 8 (the form requires letters and a number).
 * **Attack protection:** enable CAPTCHA and keep default rate limits. Configure custom SMTP and brand the email templates before launch.
 

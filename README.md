@@ -7,8 +7,15 @@ double-entry journals, reconcile the bank and run financial reports.
   lead form (see *Leads and the admin console*). The accounting examples are tested against the real engine (`tests/landing.test.js`).
 - **Pricing:** `pricing.html`. Plan cards and the comparison table render from `plans.js` (shared with signup and the admin console).
 - **Accounts:** `signup.html`, `login.html`, `reset.html` (see *Sign-up and login*).
-- **App:** `app/index.html` (static, no build step). Open the file, or serve the folder: `python3 -m http.server`.
+- **App:** `app/index.html` (static, no build step), shown at `/app`. Serve the repository root over HTTP to run it locally, for example
+  `python3 -m http.server 8000` then open `http://localhost:8000/app/`. It no longer works when opened straight from disk (`file://`),
+  because its files use absolute paths so that `/app` and `/app/` both work.
 - **Admin console:** `admin/index.html`: leads, businesses, plans, MRR and an activity log for running Turobook itself.
+
+## Addresses (Vercel)
+`vercel.json` turns on clean URLs: `/pricing`, `/login`, `/signup`, `/reset` and `/app`. Links in the code still say `pricing.html`, `app/index.html` and so on
+(so the site also works from any plain static server); Vercel redirects those to the clean address, keeping the query string and `#` part.
+It also keeps `README.md`, `docs/`, `tests/`, `design-system/`, `admin/` and `.claude/` from being served, and adds basic security headers.
 
 ## What is in the app
 Dashboard · Documents & imports · Transactions (Turo trips, expense receipts, bank) · Bills & Expenses (bills, suppliers) ·
