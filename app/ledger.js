@@ -140,6 +140,24 @@
     return { ref, date, description, lines: ls, debit, credit, source: 'Manual', manual: true };
   }
 
-  const api = { SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  /** Can this pending Turo transaction be posted without opening it? Used by bulk posting. Strict on purpose: a receipt whose
+      figures do not agree with each other, or that has no reservation number or figures, is never posted unseen.
+      Returns { ok:true, lines, net, journal } or { ok:false, reason } (reason is written for the person reading it). */
+  function planTuroPosting(t, ctx) {
+    const journals = (ctx && ctx.journals) || [], taxCodes = (ctx && ctx.taxCodes) || [];
+    if (t.status !== 'Pending review') return { ok: false, reason: `Already ${String(t.status || 'processed').toLowerCase()}.` };
+    if (t.settledBy || t.paid) return { ok: false, reason: 'Matched to a deposit or paid: open it to change it.' };
+    if (!String(t.reference || '').trim()) return { ok: false, reason: 'No reservation number yet. Open it and enter one.' };
+    if (!t.date) return { ok: false, reason: 'No date yet. Open it and choose one.' };
+    if (journals.some((j) => j.ref === t.reference)) return { ok: false, reason: 'A journal already exists for this reservation number.' };
+    const raw = t.lineItems && t.lineItems.length ? t.lineItems : linesFromTuro(t);
+    if (!raw.length || !raw.some((x) => Number(x.amount) > 0)) return { ok: false, reason: 'No figures yet. Open it and enter them.' };
+    const warn = turoChecks(t);
+    if (warn.length) return { ok: false, reason: warn[0] };
+    let out; try { out = buildJournal(t.reference, t.date, t.desc, raw, taxCodes, 'Turo receivable'); } catch (e) { return { ok: false, reason: e.message }; }
+    return { ok: true, lines: raw, net: out.summary.clearing, journal: out.journal };
+  }
+
+  const api = { planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);

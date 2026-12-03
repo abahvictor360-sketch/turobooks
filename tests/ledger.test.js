@@ -73,4 +73,21 @@ t('manual journal validation', () => {
   assert.throws(() => L.buildManualJournal('M1', 'd', 'x', [{ account: 'Fuel', debit: 5, credit: 5 }, ok[1]]), /either a debit or a credit/);
   assert.throws(() => L.buildManualJournal('', 'd', 'x', ok), /reference/);
 });
+const TURO = (o) => ({ status: 'Pending review', reference: '63484884', date: '2026-11-27', desc: 'Turo trip', transactionType: 'turo', tripPrice: 165, salesDiscounts: 4.95, otherEarnings: 62.63, tripTotal: 222.68, fees: 68.27, feeTax: 10.24, hostEarnings: 144.17, ...o });
+t('bulk plan: a consistent parsed receipt is ready and clears to the stated earnings', () => {
+  const p = L.planTuroPosting(TURO(), { journals: [], taxCodes: T }); assert.ok(p.ok, p.reason); assert.strictEqual(p.net, 144.17); assert.strictEqual(p.journal.debit, p.journal.credit);
+});
+t('bulk plan: refuses what a person should look at first', () => {
+  const ctx = { journals: [{ ref: 'DUP' }], taxCodes: T }, why = (o) => L.planTuroPosting(TURO(o), ctx);
+  assert.match(why({ reference: '' }).reason, /reservation number/); assert.match(why({ reference: ' ' }).reason, /reservation number/); assert.match(why({ date: '' }).reason, /date/);
+  assert.match(why({ reference: 'DUP' }).reason, /already exists/); assert.match(why({ status: 'Posted' }).reason, /Already posted/); assert.match(why({ status: 'Rejected' }).reason, /Already rejected/);
+  assert.match(why({ settledBy: 'b1' }).reason, /Matched/); assert.match(why({ paid: true }).reason, /paid/);
+  assert.match(why({ tripPrice: 0, salesDiscounts: 0, otherEarnings: 0, tripTotal: 0, fees: 0, feeTax: 0, hostEarnings: 0 }).reason, /No figures/);
+  assert.match(why({ hostEarnings: 149.17 }).reason, /host earnings/i);     // stated earnings do not equal total - fees - tax
+  assert.match(why({ tripTotal: 200 }).reason, /trip total/i);                 // trip price, discounts and extras do not add up
+});
+t('bulk plan: saved line items (edited by hand) are used instead of the parsed figures', () => {
+  const p = L.planTuroPosting(TURO({ lineItems: [{ name: 'Trip', kind: 'income', account: 'Rental revenue', amount: 100, taxCode: 'NO-TAX', taxMode: 'none', rate: 0 }] }), { journals: [], taxCodes: T });
+  assert.ok(p.ok); assert.strictEqual(p.net, 100);
+});
 console.log(`\n${n} passed`);

@@ -5,7 +5,7 @@
    scripts load straight away and the app keeps using localStorage (see `localRepo` in app.js). */
 (function () {
   const SELF = document.currentScript && document.currentScript.src;   // page scripts load next to this file, whatever URL the page was opened at (/app or /app/)
-  const PAGE_SCRIPTS = ['transactions.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'settings.js', 'app.js'];
+  const PAGE_SCRIPTS = ['transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'settings.js', 'app.js'];
   const LOCAL_KEY = 'turobook.v2';
   const cfg = window.TUROBOOK_CONFIG || {};
 

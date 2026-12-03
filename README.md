@@ -88,6 +88,9 @@ See `docs/supabase.md` for how the pieces fit together. `docs/drafts/` holds an 
 if per-table SQL reporting or shared accountant access is ever needed.
 
 ## Known limits
+- **Bulk upload (Turo transactions only):** on Transactions → Turo you can choose many receipts, a whole folder, or drag them in (PDF, JPG, PNG, WebP; up to 200 files of 15 MB each).
+  Receipts are read one at a time and added as *Pending review*. Select rows to post or reject them together. Nothing is posted unseen if its stated
+  totals disagree, or it has no reservation number, date or figures; those are listed for review. Duplicate reservation numbers are skipped.
 - Turo trip receipt PDFs are read in the browser (`app/turo-receipt.js`, pdf.js from jsDelivr): reservation, guest, vehicle, dates, trip price,
   discounts, extras, Turo fees, HST and earnings. Photos, scanned PDFs without a text layer and other suppliers' invoices are not read
   (no OCR or AI service is connected), so their figures are typed in.

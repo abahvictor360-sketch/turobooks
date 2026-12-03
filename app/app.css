@@ -218,3 +218,20 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--color-primary)}
 .viewas{position:sticky;top:0;z-index:70;padding:10px 16px;background:#fff4d6;color:#6b4a00;border-bottom:1px solid #f0d58a;font-size:14px;text-align:center}
 .viewas a{color:inherit;font-weight:700;margin-left:6px}
 .viewas.flash{background:#ffe08a}
+
+/* Turo bulk upload */
+.bulk-drop{display:grid;justify-items:center;gap:12px;padding:22px 16px}
+.bulk-pick{display:grid;justify-items:center;gap:6px;cursor:pointer;text-align:center}
+.bulk-pick .ic{width:30px;height:30px;color:var(--color-primary)}
+.drop.over{background:var(--color-primary-soft);border-color:var(--color-primary)}
+.filelist.scroll{max-height:220px;overflow:auto}
+.bulk-staged{margin-top:14px}
+.bulk-progress{margin-top:14px;display:grid;gap:8px}
+progress{width:100%;height:12px;accent-color:var(--color-primary)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.bulk-report{margin-top:16px;padding:16px;border-radius:14px;background:rgba(238,244,255,.6);border:1px solid var(--color-line)}
+.bulk-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bulk-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 12px;border-radius:12px;background:var(--color-primary-soft)}
+th.chk,td.chk{width:44px;padding-left:12px;padding-right:0}
+td.chk input,th.chk input{width:20px;height:20px}
+details.tbl summary{cursor:pointer;color:var(--color-primary-strong);font-weight:600;min-height:36px;display:flex;align-items:center}

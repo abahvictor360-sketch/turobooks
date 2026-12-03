@@ -27,7 +27,9 @@
   /* ---------- Register ---------- */
   function view(kind) {
     const c = CFG[kind];
-    const list = data.transactions.filter((t) => kindOf(t) === kind).slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+    const everything = data.transactions.filter((t) => kindOf(t) === kind).slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+    const bulk = kind === 'turo' && window.TuroBulk;                       // bulk upload and bulk actions exist for Turo transactions only
+    const list = bulk ? TuroBulk.visible(everything) : everything;
     const rows = list.map((t) => {
       const posted = t.status === 'Posted';
       const act = t.status === 'Rejected'
@@ -42,14 +44,14 @@
           ? `<td class="num">${posted ? money(t.revenue) : '—'}</td><td class="num">${posted ? money(t.fees) : '—'}</td><td class="num">${posted ? money(t.net) : '—'}</td>`
           : `<td class="num">${money(t.tripTotal)}</td><td class="num">${money(t.fees || 0)}</td><td class="num">${money(t.hostEarnings || L.r2(t.tripTotal - (t.fees || 0) - (t.feeTax || 0)))}</td>`)
         : `<td class="num">${posted ? money(t.fees + (t.tax || 0)) : (total(t) ? money(total(t)) : '—')}</td>`;
-      return `<tr><td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td>${esc(t.desc || '')}</td><td>${esc(kind === 'sale' ? (t.customerName || '—') : (t.source || '—'))}</td>${cells}<td>${pill(t.status)}${settled}</td><td class="actions-cell">${act}${payBtn}</td></tr>`;
+      return `<tr>${bulk ? TuroBulk.rowCell(t) : ''}<td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td>${esc(t.desc || '')}</td><td>${esc(kind === 'sale' ? (t.customerName || '—') : (t.source || '—'))}</td>${cells}<td>${pill(t.status)}${settled}</td><td class="actions-cell">${act}${payBtn}</td></tr>`;
     }).join('');
     const head = kind === 'sale' ? '<th class="num">Amount</th>' : kind === 'turo' ? '<th class="num">Revenue</th><th class="num">Fees / costs</th><th class="num">Net</th>' : '<th class="num">Expense amount</th>';
     const files = upStaged[kind].map((f, i) => `<li><span class="fname">${esc(f.name)}</span><button class="btn-ghost" data-upunstage="${i}" data-kind="${kind}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></li>`).join('');
     return `
     <div class="pagehead"><div><h1>${c.title}</h1><p class="sub-t">${c.sub}</p></div>
       ${kind === 'sale' ? `<button class="btn btn-primary" data-crud-add="saleentry">${icon('plus')}New sales transaction</button>` : `<button class="btn btn-primary" data-action="add-tx" data-kind="${kind}">${icon('plus')}${kind === 'turo' ? 'Add transaction' : 'New expense transaction'}</button>`}</div>
-    ${!c.upload ? '' : `<section class="panel" aria-labelledby="h-up"><h2 id="h-up">${c.upTitle}</h2>
+    ${!c.upload ? '' : bulk ? TuroBulk.panel() : `<section class="panel" aria-labelledby="h-up"><h2 id="h-up">${c.upTitle}</h2>
       <p class="sub-t" style="margin:-6px 0 12px">${c.upHelp}</p>
       <label class="drop compact" for="upInput-${kind}">${icon('upload')}<strong>${c.pick}</strong><span class="note">You can select several files at once</span>
         <input id="upInput-${kind}" data-kind="${kind}" type="file" class="sr" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></label>
@@ -57,8 +59,9 @@
       <div class="actions" style="margin-top:12px"><button class="btn btn-primary" data-action="up-upload" data-kind="${kind}" ${upStaged[kind].length ? '' : 'disabled'}>Upload for review</button></div>
     </section>`}
     <section class="panel" style="margin-top:14px" aria-labelledby="h-reg"><h2 id="h-reg">${kind === 'turo' ? 'Register' : kind === 'sale' ? 'Sales register' : 'Expense receipt register'}</h2>
-      ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>${kind === 'sale' ? 'Customer' : 'Source'}</th>${head}<th>Status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
-             : `<div class="empty">${icon(c.icon)}<h3>${c.empty}</h3><p>${c.emptyHelp}</p></div>`}
+      ${bulk ? TuroBulk.beforeTable(everything, list) : ''}
+      ${rows ? `<div class="tablewrap"><table><thead><tr>${bulk ? TuroBulk.headCell(list) : ''}<th>Date</th><th>Reference</th><th>Description</th><th>${kind === 'sale' ? 'Customer' : 'Source'}</th>${head}<th>Status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+             : (bulk && everything.length ? `<div class="empty">${icon(c.icon)}<h3>Nothing matches this filter</h3><p>Choose another status above.</p></div>` : `<div class="empty">${icon(c.icon)}<h3>${c.empty}</h3><p>${c.emptyHelp}</p></div>`)}
     </section>`;
   }
 
@@ -178,17 +181,21 @@
     });
   }
 
-  function post(d, t, isNew) {
-    const raw = collect(d);
-    if (t.settledBy) return fail(d, 'This transaction is matched to a bank deposit. Unmatch it first to change amounts.');
-    if (t.paid) return fail(d, 'This transaction has a recorded payment. Undo the payment first to change amounts.');
-    if (!t.reference) return fail(d, 'Enter a reference before posting.');
-    if (!t.date) return fail(d, 'Choose a transaction date.');
+  /* Rules every posting must pass (one receipt or many). Returns a message, or null when fine. */
+  function validate(t) {
+    if (t.settledBy) return 'This transaction is matched to a bank deposit. Unmatch it first to change amounts.';
+    if (t.paid) return 'This transaction has a recorded payment. Undo the payment first to change amounts.';
+    if (!t.reference) return 'Enter a reference before posting.';
+    if (!t.date) return 'Choose a transaction date.';
     const prior = t._postedRef ? data.journals.find((j) => j.ref === t._postedRef) : undefined;
     const clash = data.journals.find((j) => j.ref === t.reference);
-    if (clash && clash !== prior) return fail(d, 'A journal entry already exists for this reference. Duplicate posting is blocked.');
-    let out;
-    try { out = L.buildJournal(t.reference, t.date, t.desc, raw, data.taxCodes, CFG[kindOf(t)].clearing); } catch (e) { return fail(d, e.message); }
+    if (clash && clash !== prior) return 'A journal entry already exists for this reference. Duplicate posting is blocked.';
+    return null;
+  }
+  /* Build the journal from `raw` lines and book it. Returns true when it replaced an earlier journal. Throws if the journal is invalid. */
+  function commit(t, raw, isNew) {
+    const prior = t._postedRef ? data.journals.find((j) => j.ref === t._postedRef) : undefined;
+    const out = L.buildJournal(t.reference, t.date, t.desc, raw, data.taxCodes, CFG[kindOf(t)].clearing);
     const { journal, lines, summary: s } = out;
     journal.source = { turo: 'Turo trip', expense: 'Expense', sale: 'Sale' }[kindOf(t)];
     Object.assign(t, { lineItems: lines.map(({ base, tax, total, ...x }) => x), status: 'Posted', transactionType: kindOf(t), type: kindOf(t) === 'expense' ? 'Expense' : kindOf(t) === 'sale' ? 'Sale' : (t.type === 'Upload' ? 'Turo trip' : (t.type || 'Turo trip')),
@@ -197,8 +204,15 @@
     if (prior) data.journals[data.journals.indexOf(prior)] = journal; else data.journals.push(journal);
     if (t.vehicle && !data.vehicles.some((v) => v.name === t.vehicle)) data.vehicles.push({ name: t.vehicle, year: '', status: 'Active' });
     if (isNew) data.transactions.push(t);
-    finish(d, prior ? 'Changes saved. The journal was updated, not duplicated.' : 'Posted to the general ledger');
+    return !!prior;
   }
+  function post(d, t, isNew) {
+    const raw = collect(d);
+    const err = validate(t); if (err) return fail(d, err);
+    let replaced; try { replaced = commit(t, raw, isNew); } catch (e) { return fail(d, e.message); }
+    finish(d, replaced ? 'Changes saved. The journal was updated, not duplicated.' : 'Posted to the general ledger');
+  }
+  window.TB_TX = { validate, commit };
 
   /* ---------- Hooks into the app router/events ---------- */
   window.openReviewById = (id) => { const t = data.transactions.find((x) => x.id === id); if (t) openReview(t, false); };

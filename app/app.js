@@ -281,6 +281,18 @@ function applyProfile() {
   document.getElementById('avatar').textContent = (profile.businessName.trim()[0] || 'T').toUpperCase();
 }
 applyProfile();
+/* Tables that can scroll sideways must be reachable and operable from the keyboard: make every table wrapper a labelled, focusable region. */
+function focusableScrollers() {
+  document.querySelectorAll('.tablewrap:not([tabindex])').forEach((el) => {
+    let h = el.previousElementSibling; while (h && !/^H[1-6]$/.test(h.tagName)) h = h.previousElementSibling;       // the heading just above this table
+    if (!h) { const box = el.closest('section,.panel,.dlg-body'); h = box && box.querySelector('h2,h3'); }
+    const base = `${(h ? h.textContent : 'Data').trim()} (table, scrolls sideways)`; let label = base, n = 1;
+    const taken = (l) => [...document.querySelectorAll('[role="region"][aria-label]')].some((x) => x !== el && x.getAttribute('aria-label') === l);
+    while (taken(label)) label = `${base} ${++n}`;
+    el.tabIndex = 0; el.setAttribute('role', 'region'); el.setAttribute('aria-label', label);
+  });
+}
+new MutationObserver(focusableScrollers).observe(document.body, { childList: true, subtree: true });
 renderNav();
 window.addEventListener('hashchange', route);
 route();
