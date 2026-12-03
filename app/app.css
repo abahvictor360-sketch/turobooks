@@ -235,3 +235,4 @@ progress{width:100%;height:12px;accent-color:var(--color-primary)}
 th.chk,td.chk{width:44px;padding-left:12px;padding-right:0}
 td.chk input,th.chk input{width:20px;height:20px}
 details.tbl summary{cursor:pointer;color:var(--color-primary-strong);font-weight:600;min-height:36px;display:flex;align-items:center}
+.dlg.dlg-sm{width:min(440px,calc(100vw - 24px))}
