@@ -5,7 +5,7 @@
    scripts load straight away and the app keeps using localStorage (see `localRepo` in app.js). */
 (function () {
   const SELF = document.currentScript && document.currentScript.src;   // page scripts load next to this file, whatever URL the page was opened at (/app or /app/)
-  const PAGE_SCRIPTS = ['transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'settings.js', 'app.js'];
+  const PAGE_SCRIPTS = ['transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'billing.js', 'settings.js', 'app.js'];
   const LOCAL_KEY = 'turobook.v2';
   const cfg = window.TUROBOOK_CONFIG || {};
 
@@ -92,6 +92,26 @@
   }
 
   let started = false;
+  /* What the account pays for comes from public.turobook_subscriptions, which only the Stripe webhook can write.
+     Turobook admins get everything on their own account so they can test. */
+  const LIVE = ['trialing', 'active', 'past_due'];
+  async function setupBilling(sb, userId, isAdmin) {
+    const read = async () => {
+      const { data: sub } = await sb.from('turobook_subscriptions').select('plan,status,billing_interval,trial_end,current_period_end,cancel_at_period_end,stripe_customer_id').eq('owner', userId).maybeSingle();
+      window.TUROBOOK_SUB = sub || null;
+      window.TUROBOOK_LIVE = !!(sub && sub.plan && LIVE.includes(sub.status));
+      window.TUROBOOK_PLAN_ID = isAdmin ? 'payroll' : window.TUROBOOK_LIVE ? sub.plan : 'accounting';
+    };
+    const go = async (fn, body) => {
+      const { data, error } = await sb.functions.invoke(fn, { body });
+      if (error) { let msg = ''; try { msg = (await error.context.json()).error; } catch { /* no body */ } throw new Error(msg || 'Something went wrong. Please try again.'); }
+      if (!data || !data.url) throw new Error('Billing is not available right now.');
+      location.href = data.url;
+    };
+    await read();
+    window.TUROBOOK_BILLING = { refresh: read, isAdmin, checkout: (plan, interval) => go('turobook-checkout', { plan, interval }), portal: () => go('turobook-portal', {}) };
+  }
+
   async function start(session) {
     if (started) return; started = true;
     screen('<p class="muted" role="status">Opening your books…</p>');
@@ -112,11 +132,11 @@
       const ins = await sb.from(TABLE).insert({ owner: userId, data: row.data, profile: row.profile });
       if (ins.error) { started = false; return fatal(ins.error.message); }
     }
-    /* app_metadata can only be written by the server (billing or an admin); user_metadata is what the person picked on signup. */
-    const um = session.user.user_metadata || {}, am = session.user.app_metadata || {};
-    window.TUROBOOK_PLAN_ID = am.plan || um.plan || 'accounting';
+    const um = session.user.user_metadata || {};
+    window.TUROBOOK_INTENDED_PLAN = um.plan || '';   // only a hint for which plan to offer first; it never grants access
     const adm = await sb.rpc('turobook_is_admin');
     const isAdmin = !adm.error && adm.data === true;
+    await setupBilling(sb, userId, isAdmin);
     const viewAs = new URLSearchParams(location.search).get('viewAs');
     if (viewAs && viewAs !== userId) {
       if (!isAdmin) { started = false; return fatal('Only a Turobook admin can open another account\'s books.'); }

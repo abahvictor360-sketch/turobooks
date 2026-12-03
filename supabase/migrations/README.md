@@ -8,6 +8,7 @@ app), copied from its migration history. File names match the recorded versions,
 | `20261201183341_turobook_workspaces` | One row per user holding their books as JSON; RLS: own row only |
 | `20261201183921_turobook_admin` | Admin list by email (confirmed email required), admin read-only policy, `turobook_admin_users()` |
 | `20261201192310_turobook_leads` | Landing-page leads: anonymous insert only; admins read/manage |
+| `20261203000000_turobook_billing` | **Not applied yet.** Stripe subscriptions table (read-only to users, written by the webhook), webhook helper functions, payroll write guard. See [`docs/billing.md`](../../docs/billing.md) |
 
 The project also has two migrations from the other app (`init_digibiz`, `wallet_and_billing`); they are not Turobook's and are not kept here.
 

@@ -13,6 +13,9 @@ This describes what the code in this repository actually does. The database itse
 
 Only the public anon key is used in the browser. Never put the `service_role` key in any file here.
 
+## Billing
+Subscriptions (Accounting, Accounting + Payroll) are Stripe-backed: see [`billing.md`](billing.md). Uses `turobook_subscriptions`, three Edge Functions and a payroll write guard.
+
 ## Sign-in flow
 1. A visitor opens `app/index.html`. With no session, `app/supabase-repo.js` sends them to `login.html?next=app/index.html`.
 2. `login.html` / `signup.html` call Supabase Auth. Sign-up passes `business_name`, `owner_name` and the chosen `plan` as user metadata.

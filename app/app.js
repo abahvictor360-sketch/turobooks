@@ -24,7 +24,7 @@ const repo = (window.TUROBOOK_REPO) || localRepo;   // config.js may supply a Su
 const store = repo;
 /* Which subscription this account is on. Payroll is a paid add-on: only the Accounting + Payroll plan includes it. */
 const PLAN_TOOLS = window.TUROBOOK_PLAN_TOOLS;
-const planId = () => PLAN_TOOLS.normalizePlan(window.TUROBOOK_PLAN_ID || (repo.plan && repo.plan()) || 'payroll');
+const planId = () => PLAN_TOOLS.normalizePlan(window.TUROBOOK_PLAN_ID || (repo.plan && repo.plan()) || 'payroll');   // Supabase mode sets TUROBOOK_PLAN_ID from the subscription table
 const hasPayroll = () => PLAN_TOOLS.planHas(planId(), 'payroll');
 const PAYROLL_IDS = ['payrolloverview', 'employees', 'payrolltaxes'];
 const profile = Object.assign({}, DEFAULT_PROFILE, repo.profile());
@@ -61,7 +61,7 @@ const NAV = [
   { id: 'reports', label: 'Financial reports', icon: 'chart' },
   { id: 'reconciliation', label: 'Bank reconciliation', icon: 'bank' },
 ];
-const ADMIN = [{ id: 'settings', label: 'Settings', icon: 'gear' }, ...(window.TB_ADMIN_NAV || [])];   // admin.js adds the Admin page for admins
+const ADMIN = [{ id: 'settings', label: 'Settings', icon: 'gear' }, { id: 'billing', label: 'Billing', icon: 'bill' }, ...(window.TB_ADMIN_NAV || [])];   // admin.js adds the Admin page for admins
 const TITLES = {};
 const link = (i, sub) => { TITLES[i.id] = i.label; return `<a href="#/${i.id}" data-id="${i.id}">${sub ? '' : icon(i.icon)}<span>${i.label}</span>${i.badge ? `<span class="pill nav-badge">${i.badge}</span>` : ''}</a>`; };
 PAYROLL_IDS.forEach((id) => { TITLES[id] = { payrolloverview: 'Payroll', employees: 'Employees', payrolltaxes: 'Payroll taxes' }[id]; });
@@ -87,6 +87,7 @@ function dashboard() {
   const reviewLink = (t) => '#/' + ({ expense: 'expenses', sale: 'salestransactions' }[t.transactionType] || 'transactions');
   const attention = pending.slice(0, 5).map((t) => `<div class="attn-item">${icon('alert')}<span><b>${esc(t.desc)}</b> is waiting for review.</span><a class="btn btn-secondary" href="${reviewLink(t)}">Review</a></div>`);
   if (pending.length > 5) attention.push(`<div class="attn-item">${icon('alert')}<span>${pending.length - 5} more transactions are waiting for review.</span><a class="btn btn-secondary" href="#/transactions">Open</a></div>`);
+  if (window.TUROBOOK_BILLING && !window.TUROBOOK_LIVE && !window.TUROBOOK_BILLING.isAdmin) attention.unshift(`<div class="attn-item">${icon('alert')}<span><b>Start your free trial.</b> Choose a plan to keep using Turobook.</span><a class="btn btn-secondary" href="#/billing">Choose a plan</a></div>`);
   const deposits = data.bank.filter((b) => !b.matched && b.amount > 0);
   if (deposits.length) attention.push(`<div class="attn-item">${icon('alert')}<span><b>${deposits.length} bank deposit${deposits.length > 1 ? 's' : ''}</b> (${money(deposits.reduce((s, b) => s + b.amount, 0))}) not matched yet.</span><a class="btn btn-secondary" href="#/bank">Match</a></div>`);
   const hour = new Date().getHours();
@@ -126,7 +127,7 @@ function payrollLocked() {
   return `<div class="pagehead"><div><h1>Payroll</h1><p class="sub-t">An add-on to your Turobook subscription.</p></div></div>
   <div class="panel soon"><h2>Payroll is not part of your plan</h2>
     <p class="sub-t" style="margin:8px auto 14px">You are on the <b>Accounting</b> plan. <b>Accounting + Payroll</b> adds employees, pay runs, and CPP, EI and income-tax estimates, with the payroll journals posted for you. Everything else in your books stays the same.</p>
-    <a class="btn btn-primary" href="/pricing">Compare plans</a> <a class="btn btn-secondary" href="#/dashboard">Back to dashboard</a></div>`;
+    <a class="btn btn-primary" href="#/billing">Add Payroll</a> <a class="btn btn-secondary" href="/pricing">Compare plans</a></div>`;
 }
 function soon() {
   return `<div class="pagehead"><div><h1>Page not found</h1></div></div>
@@ -248,7 +249,8 @@ const VIEWS = Object.assign({ dashboard, documents }, window.TB_VIEWS || {});
 const view = document.getElementById('view');
 function route() {
   const id = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
-  view.innerHTML = PAYROLL_IDS.includes(id) && !hasPayroll() ? payrollLocked() : (VIEWS[id] || (() => soon(id)))();
+  const gated = window.TUROBOOK_BILLING && (window.TUROBOOK_CONFIG || {}).requireSubscription && !window.TUROBOOK_LIVE && !window.TUROBOOK_BILLING.isAdmin && id !== 'billing' && id !== 'settings';
+  view.innerHTML = gated ? VIEWS.billing() : PAYROLL_IDS.includes(id) && !hasPayroll() ? payrollLocked() : (VIEWS[id] || (() => soon(id)))();
   document.getElementById('crumb').textContent = TITLES[id] || 'Dashboard';
   document.title = `${TITLES[id] || 'Dashboard'} · Turobook`;
   document.querySelectorAll('.nav a').forEach((a) => {
