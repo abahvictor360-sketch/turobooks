@@ -1,7 +1,7 @@
 # How Turobook uses Supabase
 
 This describes what the code in this repository actually does. The database itself lives in the Supabase project named in
-`app/config.js`; the SQL for the objects below is not stored in this repository.
+`app/config.js`; the SQL that created the objects below is in [`../supabase/migrations/`](../supabase/migrations/).
 
 ## What is connected
 | Piece | Where | Notes |
@@ -9,7 +9,7 @@ This describes what the code in this repository actually does. The database itse
 | Auth (email + password) | `login.html`, `signup.html`, `reset.html` → `auth.js` → supabase-js | One shared session in `localStorage`; the app reads the same one |
 | Workspace storage | `app/supabase-repo.js` | One row per user in `turobook_workspaces` (`owner`, `data`, `profile`, `updated_at`), saved on every change with a retry banner |
 | Admin accounts list and read-only "view books" | `app/admin.js` | Uses the functions `turobook_is_admin()` and `turobook_admin_users()`; the database refuses non-admins and never lets an admin write someone else's row |
-| Landing page lead form | `script.js` | POSTs to `turobook_leads` with the public anon key. **The table does not exist yet:** see below |
+| Landing page lead form | `script.js` | POSTs to `turobook_leads` with the public anon key (insert only; admins read) |
 
 Only the public anon key is used in the browser. Never put the `service_role` key in any file here.
 
@@ -26,8 +26,7 @@ Settings to check in the Supabase dashboard (Authentication):
 * **Attack protection:** enable CAPTCHA and keep default rate limits. Configure custom SMTP and brand the email templates before launch.
 
 ## What is still missing
-* **`turobook_leads` table.** Until it exists, the landing form shows "Email sign-ups are not open yet" with a link to create an account.
-  Create it with [`supabase-leads.sql`](supabase-leads.sql) (reviewed, not applied).
+* **Spam protection for the lead form.** `turobook_leads` accepts anonymous inserts by design; add CAPTCHA or a rate limit before a large launch.
 * **Admin console (`admin/`)** is a separate local-preview page for leads, plans and revenue. It has no sign-in and does not read Supabase yet.
   The account list and read-only book viewer that *are* connected live inside the app (Admin menu, for admins only).
 * **Subresource Integrity** for the supabase-js script tag (`app/index.html`, `login.html`, `signup.html`, `reset.html`): add an

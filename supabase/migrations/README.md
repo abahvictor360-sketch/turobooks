@@ -1,0 +1,16 @@
+# Applied migrations
+
+These are the exact statements applied to the Supabase project in `app/config.js` (project **digibiz**, shared with another
+app), copied from its migration history. File names match the recorded versions, so the Supabase CLI sees them as applied.
+
+| Version | What it does |
+|---|---|
+| `20261201183341_turobook_workspaces` | One row per user holding their books as JSON; RLS: own row only |
+| `20261201183921_turobook_admin` | Admin list by email (confirmed email required), admin read-only policy, `turobook_admin_users()` |
+| `20261201192310_turobook_leads` | Landing-page leads: anonymous insert only; admins read/manage |
+
+The project also has two migrations from the other app (`init_digibiz`, `wallet_and_billing`); they are not Turobook's and are not kept here.
+
+**Adding a change:** write a new file `YYYYMMDDHHMMSS_name.sql`, review it, then apply it (Supabase dashboard SQL editor,
+`supabase db push`, or the MCP `apply_migration` tool) and keep the file name in step with the recorded version.
+Prefix every object with `turobook_` and never modify the other app's objects (`profiles`, `handle_new_user`, `on_auth_user_created`, …).

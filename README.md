@@ -48,15 +48,15 @@ business name typed on `signup.html`. **When `app/config.js` has no Supabase URL
 checked, no password is stored, and the pages say so. Dashboard settings to check (redirect URLs, confirmation emails, CAPTCHA): `docs/supabase.md`.
 
 ## Leads and the admin console
-The landing page form POSTs to `turobook_leads` (public anon key, insert-only). **That table does not exist yet**, so the form currently tells
-visitors that email sign-ups are not open and links to the signup page. Create it with `docs/supabase-leads.sql` (reviewed, not applied).
+The landing page form POSTs to `turobook_leads` (public anon key, insert-only; only admins can read leads).
+The database changes are in `supabase/migrations/`.
 
 The in-app **Admin** page (below) is the real, connected admin. `admin/index.html` is a separate **local-preview console** for leads, plans and
 revenue: it has no sign-in, only sees this browser's data, and says so on every page. Do not publish it without authentication.
 
 ## Tests
 ```
-node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js
+node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js && node tests/turo-receipt.test.js
 ```
 `payroll.test.js` compares the port against the original MVP file when it is available.
 UI behaviour was verified end to end in a headless browser and audited with axe-core (WCAG 2 A/AA): no violations.
@@ -88,5 +88,7 @@ See `docs/supabase.md` for how the pieces fit together. `docs/drafts/` holds an 
 if per-table SQL reporting or shared accountant access is ever needed.
 
 ## Known limits
-- Receipt PDFs and images are not read automatically: no OCR or AI service is connected, so figures are typed in.
+- Turo trip receipt PDFs are read in the browser (`app/turo-receipt.js`, pdf.js from jsDelivr): reservation, guest, vehicle, dates, trip price,
+  discounts, extras, Turo fees, HST and earnings. Photos, scanned PDFs without a text layer and other suppliers' invoices are not read
+  (no OCR or AI service is connected), so their figures are typed in.
 - Payroll uses 2026 reference rates carried over from the original prototype. Verify against CRA T4127 / Revenu Québec before use.
