@@ -4,7 +4,7 @@
    sign-in. A production adapter must authenticate an admin (see docs/supabase.md) and must never ship the
    service-role key to the browser. */
 (function () {
-  const M = window.AdminMetrics, PLANS = window.TUROBOOK_PLANS;
+  const M = window.AdminMetrics, PLANS = window.TUROBOOK_PLANS, normPlan = window.TUROBOOK_PLAN_TOOLS.normalizePlan;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (n) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(n);
   const icon = (id) => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -30,7 +30,7 @@
       const dates = [...tx.map((t) => t.date), ...j.map((x) => x.date)].filter(Boolean).sort();
       const named = prof && prof.businessName && prof.businessName !== 'Your business';
       return [{ id: 'local', name: named ? prof.businessName : 'Workspace in this browser', contact: (prof && prof.ownerName) || '', country: (prof && prof.country) || '',
-        plan: meta.plan || 'starter', status: meta.status || 'Trial', notes: meta.notes || '', records: tx.length, journals: j.length, lastActivity: dates.length ? dates[dates.length - 1] : '' }];
+        plan: normPlan(meta.plan), status: meta.status || 'Trial', notes: meta.notes || '', records: tx.length, journals: j.length, lastActivity: dates.length ? dates[dates.length - 1] : '' }];
     },
     async updateBusiness(id, patch) { const m = read(K.biz, {}) || {}; m[id] = { ...(m[id] || {}), ...patch }; if (!write(K.biz, m)) throw new Error('storage'); },
     async activity() { return read(K.log, []); },
@@ -44,8 +44,8 @@
   const load = async () => {
     const [leads, biz, log] = await Promise.all([repo.leads(), repo.businesses(), repo.activity()]);
     /* tolerate incomplete records so one bad row never blanks the console */
-    S.leads = (leads || []).filter((l) => l && l.email).map((l) => ({ status: 'New', plan: 'starter', ...l, createdAt: l.createdAt || '' }));
-    S.biz = (biz || []).map((b) => ({ plan: 'starter', status: 'Trial', ...b }));
+    S.leads = (leads || []).filter((l) => l && l.email).map((l) => ({ status: 'New', ...l, plan: normPlan(l.plan), createdAt: l.createdAt || '' }));
+    S.biz = (biz || []).map((b) => ({ status: 'Trial', ...b, plan: normPlan(b.plan) }));
     S.log = log || [];
   };
   const view = document.getElementById('view');

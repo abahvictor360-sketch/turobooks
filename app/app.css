@@ -236,3 +236,4 @@ th.chk,td.chk{width:44px;padding-left:12px;padding-right:0}
 td.chk input,th.chk input{width:20px;height:20px}
 details.tbl summary{cursor:pointer;color:var(--color-primary-strong);font-weight:600;min-height:36px;display:flex;align-items:center}
 .dlg.dlg-sm{width:min(440px,calc(100vw - 24px))}
+.nav-badge{margin-left:auto;font-size:10px;padding:2px 7px}

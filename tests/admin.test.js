@@ -12,9 +12,9 @@ t('leads by day: fixed window, zero-filled, ordered', () => {
 });
 t('window crosses month boundaries correctly', () => { assert.strictEqual(M.addDays('2026-03-01', -1), '2026-02-28'); assert.strictEqual(M.addDays('2026-12-31', 1), '2027-01-01'); });
 t('MRR counts only Active priced plans; past due is revenue at risk', () => {
-  const b = [{ plan: 'host', status: 'Active' }, { plan: 'host', status: 'Active' }, { plan: 'fleet', status: 'Active' }, { plan: 'fleet', status: 'Past due' }, { plan: 'host', status: 'Trial' }, { plan: 'starter', status: 'Active' }, { plan: 'fleet', status: 'Cancelled' }];
-  const r = M.revenue(b, PLANS); assert.strictEqual(r.mrr, 29 * 2 + 79); assert.strictEqual(r.arr, (29 * 2 + 79) * 12); assert.strictEqual(r.atRisk, 79);
-  assert.strictEqual(r.byPlan.host.count, 3); assert.strictEqual(r.byPlan.host.mrr, 58); assert.strictEqual(r.statusCount.Active, 4); assert.strictEqual(r.arpa, r2(137 / 4));
+  const b = [{ plan: 'accounting', status: 'Active' }, { plan: 'accounting', status: 'Active' }, { plan: 'payroll', status: 'Active' }, { plan: 'payroll', status: 'Past due' }, { plan: 'accounting', status: 'Trial' }, { plan: 'payroll', status: 'Cancelled' }];
+  const r = M.revenue(b, PLANS); assert.strictEqual(r.mrr, 29 * 2 + 49); assert.strictEqual(r.arr, (29 * 2 + 49) * 12); assert.strictEqual(r.atRisk, 49);
+  assert.strictEqual(r.byPlan.accounting.count, 3); assert.strictEqual(r.byPlan.accounting.mrr, 58); assert.strictEqual(r.statusCount.Active, 3); assert.strictEqual(r.arpa, r2(107 / 3));
 });
 t('unknown plan ids never crash and earn nothing', () => { const r = M.revenue([{ plan: 'ghost', status: 'Active' }], PLANS); assert.strictEqual(r.mrr, 0); });
 t('recent counts leads inside the window only', () => { assert.strictEqual(M.recent(leads, 7, '2026-03-10'), 3); assert.strictEqual(M.recent(leads, 1, '2026-03-10'), 2); });

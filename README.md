@@ -88,6 +88,11 @@ See `docs/supabase.md` for how the pieces fit together. `docs/drafts/` holds an 
 if per-table SQL reporting or shared accountant access is ever needed.
 
 ## Known limits
+- **Two subscriptions:** *Accounting* (the books, no payroll) and *Accounting + Payroll* (adds the Payroll menu). Plans live in `plans.js`, which also feeds pricing, sign-up and the
+  admin console. The app reads the plan from the signed-in user's `app_metadata.plan` (set by billing or an admin), falling back to the `user_metadata.plan` chosen at sign-up.
+  Accounts on Accounting see a locked *Payroll* item that explains the add-on. Old ids map across: `fleet` is Accounting + Payroll; `starter` and `host` are Accounting.
+  **This is a screen-level gate only:** the payroll data is still readable by the account owner through the API. A billing integration and a server-side rule are needed to enforce it.
+  Prices are placeholders.
 - **Bulk upload (Turo transactions only):** on Transactions → Turo you can choose many receipts, a whole folder, or drag them in (PDF, JPG, PNG, WebP; up to 200 files of 15 MB each).
   Receipts are read one at a time and added as *Pending review*. Select rows to post or reject them together. Nothing is posted unseen if its stated
   totals disagree, or it has no reservation number, date or figures; those are listed for review. Duplicate reservation numbers are skipped.

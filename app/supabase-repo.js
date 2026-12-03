@@ -112,6 +112,9 @@
       const ins = await sb.from(TABLE).insert({ owner: userId, data: row.data, profile: row.profile });
       if (ins.error) { started = false; return fatal(ins.error.message); }
     }
+    /* app_metadata can only be written by the server (billing or an admin); user_metadata is what the person picked on signup. */
+    const um = session.user.user_metadata || {}, am = session.user.app_metadata || {};
+    window.TUROBOOK_PLAN_ID = am.plan || um.plan || 'accounting';
     const adm = await sb.rpc('turobook_is_admin');
     const isAdmin = !adm.error && adm.data === true;
     const viewAs = new URLSearchParams(location.search).get('viewAs');

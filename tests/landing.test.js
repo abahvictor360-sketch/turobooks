@@ -26,7 +26,7 @@ t('statement examples match the reports engine', () => {
 t('pricing is no longer on the landing page, and the pricing page has it', () => {
   assert.ok(!/id="plans"/.test(html) && !/class="price"/.test(html), 'landing must not contain plan cards');
   assert.ok(html.includes('href="pricing.html"'));
-  assert.ok(!/\$29|\$79/.test(html), 'no prices on the landing page');
+  assert.ok(!/\$29|\$49/.test(html), 'no prices on the landing page');
   const p = fs.readFileSync(path.join(__dirname, '..', 'pricing.html'), 'utf8'); assert.ok(p.includes('id="plans"') && p.includes('id="matrix"'));
 });
 t('plan matrix is complete and consistent with the plans', () => {
@@ -35,6 +35,13 @@ t('plan matrix is complete and consistent with the plans', () => {
   assert.ok(PLANS.filter((p) => p.popular).length === 1);
   // each feature bullet on a plan card should be reflected somewhere in the matrix text or be an "Everything in" line
   PLANS.forEach((p) => assert.ok(p.features.length >= 3 && p.cta));
+});
+t('two subscriptions: payroll is the paid add-on; retired plan ids map sensibly', () => {
+  const { normalizePlan, planHas } = require('../plans.js');
+  assert.deepStrictEqual(PLANS.map((p) => p.id), ['accounting', 'payroll']);
+  assert.ok(planHas('accounting', 'accounting') && !planHas('accounting', 'payroll') && planHas('payroll', 'payroll') && planHas('payroll', 'accounting'));
+  assert.ok(PLANS.find((p) => p.id === 'payroll').price > PLANS.find((p) => p.id === 'accounting').price);
+  assert.strictEqual(normalizePlan('fleet'), 'payroll'); assert.strictEqual(normalizePlan('host'), 'accounting'); assert.strictEqual(normalizePlan('starter'), 'accounting'); assert.strictEqual(normalizePlan(undefined), 'accounting'); assert.strictEqual(normalizePlan('ghost'), 'accounting');
 });
 t('landing copy makes no automatic-extraction claim', () => { assert.ok(!/reads every|read straight|auto-?extract|extracts every/i.test(html)); });
 console.log(`\n${n} passed`);

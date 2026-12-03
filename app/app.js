@@ -16,10 +16,17 @@ const localRepo = {
   load() { try { return JSON.parse(localStorage.getItem('turobook.v2')) || structuredClone(SEED); } catch { return structuredClone(SEED); } },
   save(d) { try { localStorage.setItem('turobook.v2', JSON.stringify(d)); } catch { /* storage unavailable */ } },
   profile() { try { return JSON.parse(localStorage.getItem('turobook.v2.profile')) || DEFAULT_PROFILE; } catch { return DEFAULT_PROFILE; } },
+  /* Preview mode: the plan an admin picked for this browser's workspace on the admin console; with none chosen, everything is on so it can be tried. */
+  plan() { try { return ((JSON.parse(localStorage.getItem('turobook.admin.biz')) || {}).local || {}).plan || ''; } catch { return ''; } },
   saveProfile(p) { try { localStorage.setItem('turobook.v2.profile', JSON.stringify(p)); } catch { /* storage unavailable */ } },
 };
 const repo = (window.TUROBOOK_REPO) || localRepo;   // config.js may supply a Supabase repo
 const store = repo;
+/* Which subscription this account is on. Payroll is a paid add-on: only the Accounting + Payroll plan includes it. */
+const PLAN_TOOLS = window.TUROBOOK_PLAN_TOOLS;
+const planId = () => PLAN_TOOLS.normalizePlan(window.TUROBOOK_PLAN_ID || (repo.plan && repo.plan()) || 'payroll');
+const hasPayroll = () => PLAN_TOOLS.planHas(planId(), 'payroll');
+const PAYROLL_IDS = ['payrolloverview', 'employees', 'payrolltaxes'];
 const profile = Object.assign({}, DEFAULT_PROFILE, repo.profile());
 let data = Object.assign(structuredClone(SEED), store.load());
 /* Records need ids and the accounts the engine posts to must exist (older saved data may predate them). */
@@ -56,9 +63,11 @@ const NAV = [
 ];
 const ADMIN = [{ id: 'settings', label: 'Settings', icon: 'gear' }, ...(window.TB_ADMIN_NAV || [])];   // admin.js adds the Admin page for admins
 const TITLES = {};
-const link = (i, sub) => { TITLES[i.id] = i.label; return `<a href="#/${i.id}" data-id="${i.id}">${sub ? '' : icon(i.icon)}<span>${i.label}</span></a>`; };
+const link = (i, sub) => { TITLES[i.id] = i.label; return `<a href="#/${i.id}" data-id="${i.id}">${sub ? '' : icon(i.icon)}<span>${i.label}</span>${i.badge ? `<span class="pill nav-badge">${i.badge}</span>` : ''}</a>`; };
+PAYROLL_IDS.forEach((id) => { TITLES[id] = { payrolloverview: 'Payroll', employees: 'Employees', payrolltaxes: 'Payroll taxes' }[id]; });
 function renderNav() {
-  const html = NAV.map((n) => n.group
+  const nav = hasPayroll() ? NAV : NAV.map((n) => (n.group === 'payroll' ? { id: 'payrolloverview', label: 'Payroll', icon: 'people', badge: 'Add-on' } : n));
+  const html = nav.map((n) => n.group
     ? `<div class="group ${n.open ? '' : 'collapsed'}" data-group="${n.group}">
          <button class="parent" aria-expanded="${!!n.open}">${icon(n.icon)}<span>${n.label}</span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
          <div class="sub">${n.items.map((i) => link(i, true)).join('')}</div></div>`
@@ -112,6 +121,12 @@ function dashboard() {
   <section class="panel" style="margin-top:14px" aria-labelledby="h-attn"><h2 id="h-attn">Needs attention</h2>
     <div class="attn">${attention.length ? attention.join('') : `<div class="attn-item ok">${icon('check')}<span>Nothing needs your attention.</span></div>`}</div>
   </section>`;
+}
+function payrollLocked() {
+  return `<div class="pagehead"><div><h1>Payroll</h1><p class="sub-t">An add-on to your Turobook subscription.</p></div></div>
+  <div class="panel soon"><h2>Payroll is not part of your plan</h2>
+    <p class="sub-t" style="margin:8px auto 14px">You are on the <b>Accounting</b> plan. <b>Accounting + Payroll</b> adds employees, pay runs, and CPP, EI and income-tax estimates, with the payroll journals posted for you. Everything else in your books stays the same.</p>
+    <a class="btn btn-primary" href="/pricing">Compare plans</a> <a class="btn btn-secondary" href="#/dashboard">Back to dashboard</a></div>`;
 }
 function soon() {
   return `<div class="pagehead"><div><h1>Page not found</h1></div></div>
@@ -233,7 +248,7 @@ const VIEWS = Object.assign({ dashboard, documents }, window.TB_VIEWS || {});
 const view = document.getElementById('view');
 function route() {
   const id = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
-  view.innerHTML = (VIEWS[id] || (() => soon(id)))();
+  view.innerHTML = PAYROLL_IDS.includes(id) && !hasPayroll() ? payrollLocked() : (VIEWS[id] || (() => soon(id)))();
   document.getElementById('crumb').textContent = TITLES[id] || 'Dashboard';
   document.title = `${TITLES[id] || 'Dashboard'} · Turobook`;
   document.querySelectorAll('.nav a').forEach((a) => {

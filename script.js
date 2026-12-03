@@ -67,12 +67,14 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const say = (t, ok) => { msg.textContent = t; msg.className = 'lead-msg ' + (ok ? 'ok' : 'bad'); };
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 
+  /* The leads table was created with the retired plan ids and still checks for them; send the nearest one until it is widened. */
+  const DB_PLAN = { accounting: 'host', payroll: 'fleet' };
   async function save(lead) {
     const cfg = window.TUROBOOK_CONFIG || {};
     if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
       const res = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/' + (cfg.leadsTable || 'turobook_leads'), { method: 'POST',
         headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify({ email: lead.email, name: lead.name || null, vehicles: lead.vehicles || null, plan: lead.plan, source: 'landing' }) });
+        body: JSON.stringify({ email: lead.email, name: lead.name || null, vehicles: lead.vehicles || null, plan: DB_PLAN[lead.plan] || lead.plan, source: 'landing' }) });
       if (res.status === 201) return 'created'; if (res.status === 409) return 'duplicate'; if ([401, 403, 404].includes(res.status)) return 'closed'; throw new Error('HTTP ' + res.status);
     }
     let list = []; try { list = JSON.parse(localStorage.getItem('turobook.leads')) || []; } catch { /* unreadable: start fresh */ }
