@@ -27,8 +27,9 @@
     ['Payroll journals posted to the ledger', { accounting: false, payroll: true }],
   ];
   /* Older accounts may carry the retired plan ids: Fleet included payroll, everything else did not. */
+  const ANNUAL_DISCOUNT = 0.2;   // placeholder: share taken off when paying for a year up front
   const LEGACY = { starter: 'accounting', host: 'accounting', fleet: 'payroll' };
   const normalizePlan = (id) => (PLANS.some((p) => p.id === id) ? id : LEGACY[id] || 'accounting');
   const planHas = (id, module) => (PLANS.find((p) => p.id === normalizePlan(id)) || PLANS[0]).modules.includes(module);
-  if (typeof module !== 'undefined' && module.exports) module.exports = { PLANS, MATRIX, normalizePlan, planHas }; else { root.TUROBOOK_PLANS = PLANS; root.TUROBOOK_MATRIX = MATRIX; root.TUROBOOK_PLAN_TOOLS = { normalizePlan, planHas }; }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { PLANS, MATRIX, ANNUAL_DISCOUNT, normalizePlan, planHas }; else { root.TUROBOOK_PLANS = PLANS; root.TUROBOOK_MATRIX = MATRIX; root.TUROBOOK_ANNUAL_DISCOUNT = ANNUAL_DISCOUNT; root.TUROBOOK_PLAN_TOOLS = { normalizePlan, planHas }; }
 })(typeof window !== 'undefined' ? window : globalThis);

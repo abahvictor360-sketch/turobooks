@@ -364,3 +364,18 @@ h2{font-size:clamp(28px,4vw,40px);line-height:1.12;letter-spacing:-1.2px;font-we
 
 /* Decorative hero ring removed */
 .hero::after{display:none}
+
+/* Pricing: billing toggle, two-up cards, add-on note */
+.billing-toggle{display:flex;width:max-content;margin:30px auto 0;padding:4px;gap:4px;border-radius:999px;background:rgba(255,255,255,.85);border:1px solid var(--line)}
+.billing-toggle button{border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--muted);padding:9px 20px;border-radius:999px;cursor:pointer}
+.billing-toggle button[aria-checked=true]{background:var(--blue);color:#fff}
+.billing-toggle button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.billing-toggle .save{font-size:11px;font-weight:700;margin-left:6px;padding:2px 7px;border-radius:20px;background:#dcfce7;color:#166534}
+.plans{grid-template-columns:repeat(2,minmax(0,1fr));max-width:860px;margin-left:auto;margin-right:auto;margin-top:28px}
+.plan .billing{margin:-8px 0 0!important;font-size:13px;color:var(--grey)}
+.plan.featured .billing{color:rgba(255,255,255,.85)}
+.plan .btn{align-self:stretch;text-align:center;justify-content:center}
+.plan .incl{margin:6px 0 0!important;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--ink)}
+.plan.featured .incl{color:#fff}
+.addon-note{text-align:center;margin:26px auto 0;font-size:15px;color:var(--muted)}
+@media(max-width:780px){.plans{grid-template-columns:1fr}}

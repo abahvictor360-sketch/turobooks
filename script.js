@@ -37,18 +37,29 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 /* ---------- Pricing cards and comparison, rendered from plans.js (shared with signup and the admin console) ---------- */
 (function () {
-  const dollar = String.fromCharCode(36), plans = window.TUROBOOK_PLANS, box = document.getElementById('plans');
-  if (box && plans) {
+  const dollar = String.fromCharCode(36), plans = window.TUROBOOK_PLANS, box = document.getElementById('plans'), SAVE = window.TUROBOOK_ANNUAL_DISCOUNT || 0;
+  const yearly = (p) => Math.round(p.price * 12 * (1 - SAVE)), perMonth = (p, annual) => (annual ? Math.round(yearly(p) / 12) : p.price);
+  const base = plans && plans[0];
+  function drawPlans(annual) {
+    if (!box || !plans) return;
     box.innerHTML = plans.map((p) => `
-    <article class="${p.popular ? 'card plan featured' : 'glass card plan'}">
+    <article class="${p.popular ? 'card plan featured' : 'glass card plan'}" aria-labelledby="pn-${p.id}">
       ${p.popular ? '<span class="badge">Most popular</span>' : ''}
-      <h3>${p.name}</h3>
+      <h3 id="pn-${p.id}">${p.name}</h3>
       <p class="plan-blurb">${p.blurb || ''}</p>
-      <p class="price">${dollar}${p.price}<span>/ ${p.unit}</span></p>
-      <ul>${p.features.map((f) => `<li>${f}</li>`).join('')}</ul>
+      <p class="price">${dollar}${perMonth(p, annual)}<span>/ month</span></p>
+      <p class="billing">${annual ? `Billed ${dollar}${yearly(p)} a year` : 'Billed monthly'}</p>
       <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="signup.html?plan=${p.id}">${p.cta}</a>
+      <p class="incl">${p === base ? 'Includes' : 'Everything in ' + base.name + ', plus'}</p>
+      <ul>${p.features.filter((f) => !/^Everything in/.test(f)).map((f) => `<li>${f}</li>`).join('')}</ul>
     </article>`).join('');
+    const add = document.getElementById('addon-price'); if (add && plans[1]) add.textContent = dollar + (perMonth(plans[1], annual) - perMonth(base, annual));
   }
+  drawPlans(false);
+  document.querySelectorAll('[data-billing]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-billing]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    drawPlans(b.dataset.billing === 'annual');
+  }));
   const table = document.getElementById('matrix'), matrix = window.TUROBOOK_MATRIX;
   if (table && plans && matrix) {
     const yes = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="sr">Included</span>', no = '<span aria-hidden="true">—</span><span class="sr">Not included</span>';

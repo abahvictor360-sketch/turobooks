@@ -43,13 +43,18 @@
 
     <section class="section tight" aria-labelledby="plans-h">
       <h2 class="sr" id="plans-h">Plans</h2>
+      <div class="billing-toggle" role="radiogroup" aria-label="Billing period">
+        <button type="button" role="radio" aria-checked="true" data-billing="monthly">Monthly</button>
+        <button type="button" role="radio" aria-checked="false" data-billing="annual">Yearly <span class="save">Save 20%</span></button>
+      </div>
       <div class="plans" id="plans"></div>
-      <p class="section-sub">Prices are in CAD per month. They are placeholders until launch, and what each plan includes may still change.</p>
+      <p class="addon-note">Already happy with Accounting? <b>Payroll is an add-on</b> you can switch on any time for <b id="addon-price">$20</b> more a month.</p>
+      <p class="section-sub">Prices are in CAD. They are placeholders until launch, and what each plan includes may still change.</p>
     </section>
 
     <section class="section" id="compare" aria-labelledby="cmp-h">
       <h2 id="cmp-h"><span class="dark">Compare</span> <span class="grey">what is included</span></h2>
-      <div class="matrix-wrap"><table class="matrix" id="matrix"></table></div>
+      <div class="matrix-wrap" tabindex="0" role="region" aria-label="Plan comparison"><table class="matrix" id="matrix"></table></div>
     </section>
 
     <section class="section narrow" id="faq" aria-labelledby="faq-h">
