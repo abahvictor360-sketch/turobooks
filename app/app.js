@@ -224,11 +224,12 @@ async function readExpenseReceipt(f, doc) {
   const t = data.transactions.find((x) => x.id === doc.transactionId);
   let p = null; window.lastReadError = ''; if (window.ExpenseReceipt) ExpenseReceipt.lastText = '';
   try { p = window.ExpenseReceipt ? await ExpenseReceipt.fromFile(f) : null; }
-  catch (e) { doc.status = `Uploaded — could not read the file (${e.message}); enter the figures by hand`; window.lastReadError = e.message; return 'failed'; }
+  catch (e) { window.lastReadError = e.message; if (t) t.readStatus = `Could not read the photo: ${e.message}`; doc.status = `Uploaded — could not read the file (${e.message}); enter the figures by hand`; return 'failed'; }
+  const note = (m) => { doc.status = m; if (t) t.readStatus = m; };
   if (!p || !t) {
     const seen = String(window.ExpenseReceipt && ExpenseReceipt.lastText || '').replace(/\s+/g, ' ').trim();
     if (t && seen) t.readText = seen.slice(0, 500);
-    doc.status = seen ? `Uploaded — a total could not be found in the text read from it (${seen.length} characters); enter the figures by hand` : 'Uploaded — no text could be read from it (is the photo sharp and the receipt flat?); enter the figures by hand';
+    note(seen ? `Uploaded — a total could not be found in the text read from it (${seen.length} characters); enter the figures by hand` : 'Uploaded — no text could be read from it (is the photo sharp and the receipt flat?); enter the figures by hand');
     return 'manual';
   }
   ExpenseReceipt.applyTo(t, p, { accounts: data.accounts, taxCodes: data.taxCodes });

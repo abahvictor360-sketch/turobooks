@@ -153,7 +153,8 @@
   async function prepare(file, crop = true) {
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), box = (crop && paperBox(bmp)) || { x: 0, y: 0, r: 1, b: 1 };
     const sx = box.x * bmp.width, sy = box.y * bmp.height, sw = (box.r - box.x) * bmp.width, sh = (box.b - box.y) * bmp.height;
-    const max = 3000, k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+    const phone = /Android|iPhone|iPad|Mobile/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '') || (typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 4);
+    const max = phone ? 2000 : 3000, k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
     const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.35)'; g.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height); bmp.close && bmp.close();
     return c;
   }
