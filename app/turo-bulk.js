@@ -70,6 +70,7 @@
       if (S.cancel) break;
       S.progress.i = done; S.progress.name = f.name; updateProgress();
       const doc = registerUpload(f, 'turo'); let outcome;
+      if (!doc) { rows.push({ name: f.name, outcome: 'posted', id: null, reference: '', guest: '', net: 0, ready: false, why: 'A file with this name is already posted' }); done++; S.staged = S.staged.filter((x) => x !== f); continue; }
       try {
         outcome = await readTuroReceipt(f, doc);
       } catch { doc.status = 'Uploaded — could not be read; enter the figures by hand'; outcome = 'failed'; }
@@ -80,7 +81,7 @@
       if (done % 10 === 0) await persist();                       // do not lose a long upload if the tab closes
       await new Promise((r) => setTimeout(r, 0));                // let the page breathe between files
     }
-    S.running = false; S.report = { total: files.length, done, stopped: S.cancel && done < files.length, rows };
+    S.running = false; S.report = { total: files.length, done, stopped: S.cancel && done < files.length, rows, replaced: window.uploadsReplaced || 0 }; window.uploadsReplaced = 0;
     await persist(); route(); toast(summary(S.report));
   }
   const count = (rows, k) => rows.filter((r) => r.outcome === k).length;
@@ -90,13 +91,15 @@
     if (check) parts.push(`${check} to check`);
     if (manual) parts.push(`${manual} need${manual === 1 ? 's' : ''} the figures typed in`);
     if (dup) parts.push(`${dup} duplicate${dup === 1 ? '' : 's'} skipped`);
+    if (count(rows, 'posted')) parts.push(`${count(rows, 'posted')} skipped: file name already posted`);
+    if (rep.replaced) parts.push(`${rep.replaced} earlier upload${rep.replaced === 1 ? '' : 's'} with the same name replaced`);
     return (rep.stopped ? `Stopped after ${rep.done} of ${rep.total}. ` : '') + (parts.join(' · ') || 'Nothing uploaded');
   }
 
   /* ---------- Upload panel ---------- */
   function reportHtml() {
     const rep = S.report, rows = rep.rows, ready = rows.filter((r) => r.ready).length, check = count(rows, 'read') - ready, manual = count(rows, 'manual'), failed = count(rows, 'failed'), dup = count(rows, 'duplicate');
-    const label = { read: 'Read', manual: 'Added: figures needed', failed: 'Added: could not be read', duplicate: 'Skipped: already in the register' };
+    const label = { read: 'Read', manual: 'Added: figures needed', failed: 'Added: could not be read', duplicate: 'Skipped: already in the register', posted: 'Skipped: a file with this name is already posted' };
     const body = rows.map((r) => `<tr><td>${esc(r.name)}</td><td><span class="pill ${r.ready ? 'ok' : r.outcome === 'duplicate' ? '' : r.outcome === 'failed' ? 'bad' : 'warn'}">${r.ready ? 'Ready to post' : esc(label[r.outcome])}</span>${r.why ? `<div class="note">${esc(r.why)}</div>` : ''}</td>
       <td>${esc(r.reference || '—')}</td><td>${esc(r.guest || '—')}</td><td class="num">${r.outcome === 'read' ? money(r.net) : '—'}</td></tr>`).join('');
     return `<div class="bulk-report" role="region" aria-labelledby="bulk-rep-h"><div class="split"><h3 id="bulk-rep-h" style="margin:0">Upload results</h3><button type="button" class="linkbtn" data-bulk-dismiss>Dismiss</button></div>

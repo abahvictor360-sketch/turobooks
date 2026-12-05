@@ -19,6 +19,8 @@
     sale: { title: 'Sales Transactions', sub: 'Record customer sales and send them for accounting review.', empty: 'No sales transactions yet', emptyHelp: 'Record a sale to start. It is saved as pending review until you post it.',
       clearing: 'Accounts receivable', due: ['Receivable from customer', 'Credit owed to customer'], icon: 'invoice', upload: false },
   };
+  /* Delete is offered for uploaded entries that are not posted: a wrong file or a duplicate can simply go. */
+  const delBtn = (t) => (t.documentId && t.status !== 'Posted' ? ` <button class="btn btn-ghost btn-sm" data-deltx="${esc(t.id)}" aria-label="Delete upload ${esc(t.source || t.reference || '')}" title="Delete this upload">${icon('trash')}</button>` : '');
   const kindOf = (t) => (t.transactionType === 'expense' ? 'expense' : t.transactionType === 'sale' ? 'sale' : 'turo');
   const total = (t, k) => L.r2((t.lineItems || []).filter((x) => x.kind === (k || 'expense')).reduce((a, x) => a + L.calculateLine(x).total, 0));
   const num = (v) => Number(v) || 0;
@@ -32,9 +34,9 @@
     const list = bulk ? TuroBulk.visible(everything) : everything;
     const rows = list.map((t) => {
       const posted = t.status === 'Posted';
-      const act = t.status === 'Rejected'
+      const act = (t.status === 'Rejected'
         ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>`
-        : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${posted ? 'Edit' : 'Review'}</button>`;
+        : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${posted ? 'Edit' : 'Review'}</button>`) + delBtn(t);
       const settled = t.settledBy ? ' <span class="pill ok">Matched</span>' : t.paid ? ' <span class="pill ok">Paid</span>' : '';
       const payBtn = posted && kind !== 'turo' ? (t.paid ? ` <button class="btn btn-secondary btn-sm" data-undopay="${esc(t.id)}">Undo payment</button>` : ` <button class="btn btn-secondary btn-sm" data-pay="${esc(t.id)}">${kind === 'sale' ? 'Record receipt' : 'Record payment'}</button>`) : '';
       const cells = kind === 'sale'
@@ -273,7 +275,8 @@
     const sum = (rows) => L.r2(rows.reduce((a, t) => a + amt(t), 0));
     const rows = all.map((t) => {
       const accts = [...new Set((t.lineItems || []).filter((x) => x.kind === 'expense').map((x) => x.account).filter(Boolean))].join(', ');
-      const act = t.status === 'Rejected' ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>` : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${t.status === 'Posted' ? 'Edit' : 'Review'}</button>`;
+      let act = t.status === 'Rejected' ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>` : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${t.status === 'Posted' ? 'Edit' : 'Review'}</button>`;
+      act += delBtn(t);
       return `<tr><td>${esc(t.date)}</td><td>${esc(t.supplier || '—')}</td><td class="desc-cell" title="${esc(t.desc || '')}">${esc(t.desc || '')}</td><td>${esc(accts || '—')}</td><td class="num">${amt(t) ? money(amt(t)) : '—'}</td><td>${pill(t.status)}${t.paid ? ' <span class="pill ok">Paid</span>' : ''}</td><td>${act}</td></tr>`;
     }).join('');
     return `<div class="pagehead"><div><h1>Expenses</h1><p class="sub-t">Every expense receipt you have added, pending and posted.</p></div>
@@ -294,7 +297,7 @@
     const results = [];
     for (const [i, f] of files.entries()) {
       if (kind === 'expense' && files.length > 1) btn.textContent = `Reading ${i + 1} of ${files.length}…`;
-      const doc = registerUpload(f, kind);
+      const doc = registerUpload(f, kind); if (!doc) { results.push('posted'); continue; }
       if (kind === 'expense') results.push(await readExpenseReceipt(f, doc));
       else results.push(await readTuroReceipt(f, doc));
     }
@@ -314,6 +317,7 @@
       if (q('[data-upunstage]')) { const b = q('[data-upunstage]'); upStaged[b.dataset.kind].splice(+b.dataset.upunstage, 1); route(); }
       if (q('[data-action="up-upload"]')) upload(q('[data-action="up-upload"]'));
       if (q('[data-review]')) { const t = data.transactions.find((x) => x.id === q('[data-review]').dataset.review); if (t) openReview(t, false); }
+      if (q('[data-deltx]')) { const t = data.transactions.find((x) => x.id === q('[data-deltx]').dataset.deltx), d = t && data.documents.find((x) => x.id === t.documentId); if (t && confirm(`Delete this upload (${t.source || t.reference}) and its pending entry? This cannot be undone.`)) { if (d) removeUpload(d); else data.transactions = data.transactions.filter((x) => x !== t); store.save(data); route(); toast('Upload deleted'); } }
       if (q('[data-restore]')) { const t = data.transactions.find((x) => x.id === q('[data-restore]').dataset.restore); if (t) { t.status = 'Pending review'; store.save(data); route(); toast('Moved back to pending review'); } }
     },
   });

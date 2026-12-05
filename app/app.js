@@ -152,7 +152,7 @@ function documents() {
   const list = staged.map((f, i) => `<li><span class="fname">${esc(f.name)}</span><span class="note">${docType(extOf(f.name))} · ${sizeOf(f.size)}</span>
       <button class="btn-ghost" data-unstage="${i}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></li>`).join('');
   const rows = data.documents.slice().reverse().map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.type)}</td><td>${esc(d.date)}</td><td>${docPill(d.status)}</td>
-      <td class="num"><button class="btn-ghost" data-deldoc="${esc(d.id)}" aria-label="Remove ${esc(d.name)} from the list">${icon('trash')}</button></td></tr>`).join('');
+      <td class="num"><button class="btn-ghost" data-deldoc="${esc(d.id)}" aria-label="Delete ${esc(d.name)}" title="Delete this upload">${icon('trash')}</button></td></tr>`).join('');
   return `
   <div class="pagehead"><div><h1>Documents &amp; imports</h1><p class="sub-t">Upload Turo receipts, expense documents and financial exports.</p></div></div>
   <section class="panel" aria-labelledby="h-up"><h2 id="h-up" class="sr">Upload</h2>
@@ -189,8 +189,24 @@ function parseCSV(t) {
   if (v || row.length) { row.push(v); out.push(row); }
   return out.filter((r) => r.some((x) => x.trim()));
 }
-/* One uploaded file -> a document record + a pending transaction (nothing posts until reviewed). */
+/* Delete an upload that is not needed: its entry in the document list, its pending or rejected transaction, and any bank rows imported from it
+   that are not matched yet. A posted transaction is never touched here (reject it from Review first); only its list entry goes. */
+function removeUpload(doc) {
+  const t = doc.transactionId && data.transactions.find((x) => x.id === doc.transactionId);
+  const posted = !!(t && t.status === 'Posted');
+  if (t && !posted) data.transactions = data.transactions.filter((x) => x !== t);
+  if (doc.status === 'Imported') data.bank = data.bank.filter((b) => !(b.source === doc.name && !b.matched));   // rows from a CSV import that nothing has matched yet
+  data.documents = data.documents.filter((d) => d !== doc);
+  return { posted };
+}
+const sameName = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+/* One uploaded file -> a document record + a pending transaction (nothing posts until reviewed).
+   Uploading a file name that is already there replaces the earlier upload; if the earlier one is already posted it is kept and the new file is refused (returns null). */
 function registerUpload(f, transactionType) {
+  window.uploadsReplaced = window.uploadsReplaced || 0;
+  const earlier = data.documents.filter((d) => sameName(d.name, f.name));
+  if (earlier.some((d) => { const t = d.transactionId && data.transactions.find((x) => x.id === d.transactionId); return t && t.status === 'Posted'; })) return null;
+  earlier.forEach((d) => { removeUpload(d); window.uploadsReplaced++; });
   const exp = transactionType === 'expense';
   const doc = { id: uid(), name: f.name, type: exp ? (extOf(f.name) === 'pdf' ? 'PDF invoice/receipt' : 'Image invoice/receipt') : docType(extOf(f.name)), date: today(), status: 'Uploaded' };
   data.documents.push(doc);
@@ -241,6 +257,8 @@ function receiptToast(results, extra) {
   const c = (k) => results.filter((r) => r === k).length, parts = [];
   if (c('read')) parts.push(`${c('read')} receipt${c('read') > 1 ? 's' : ''} read: figures filled in, review to post`);
   if (c('duplicate')) parts.push(`${c('duplicate')} skipped: reservation already uploaded`);
+  if (c('posted')) parts.push(`${c('posted')} skipped: a file with that name is already posted`);
+  if (window.uploadsReplaced) { parts.push(`${window.uploadsReplaced} earlier upload${window.uploadsReplaced > 1 ? 's' : ''} with the same name replaced`); window.uploadsReplaced = 0; }
   if (c('manual') + c('failed')) parts.push(`${c('manual') + c('failed')} need${c('manual') + c('failed') > 1 ? '' : 's'} the figures typed in${window.lastReadError ? ` (${window.lastReadError})` : ''}`);
   return parts.concat(extra || []).join(' · ') || 'Nothing uploaded';
 }
@@ -250,7 +268,7 @@ async function processFiles() {
   const btn = view.querySelector('[data-action="process"]'); if (btn) { btn.disabled = true; btn.textContent = 'Reading files…'; }
   for (const f of staged) {
     const ext = extOf(f.name), type = docType(ext);
-    const doc = registerUpload(f, 'turo');
+    const doc = registerUpload(f, 'turo'); if (!doc) { results.push('posted'); continue; }
     if (ext === 'csv') {
       const rows = parseCSV(await f.text());
       if (rows.length > 1) {
@@ -307,7 +325,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const m 
 view.addEventListener('click', (e) => {
   (window.TB_HOOKS || []).forEach((h) => h.click && h.click(e));
   const us = e.target.closest('[data-unstage]'); if (us) { staged.splice(+us.dataset.unstage, 1); route(); }
-  const dd = e.target.closest('[data-deldoc]'); if (dd) { data.documents = data.documents.filter((d) => d.id !== dd.dataset.deldoc); store.save(data); route(); toast('Removed from the document list'); }
+  const dd = e.target.closest('[data-deldoc]'); if (dd) { const d = data.documents.find((x) => x.id === dd.dataset.deldoc); if (d && confirm(`Delete "${d.name}" and its pending entry? This cannot be undone.`)) { const r = removeUpload(d); store.save(data); route(); toast(r.posted ? 'Removed from the document list. Its posted entry is kept; reject it from Review to remove it.' : 'Upload deleted'); } }
   const act = e.target.closest('[data-action]');
   if (act && act.dataset.action === 'process') processFiles();
   const add = e.target.closest('[data-action="add-tx"]');
