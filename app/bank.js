@@ -5,6 +5,11 @@
   let filter = 'all';
   const FILTERS = [['all', 'All'], ['unmatched', 'Unmatched'], ['matched', 'Matched']];
 
+  const BANKACC = 'Business bank account';
+  const catOptions = (sel) => `<option value="">Choose account…</option>${L.ACCOUNT_KINDS.map(([g]) => { const list = data.accounts.filter((a) => a.type === g && a.name !== BANKACC); return list.length ? `<optgroup label="${esc(g)}">${list.map((a) => `<option value="${esc(a.name)}" ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}<option value="__new">+ Add new account…</option>`;
+  /* Suggest the account used last time for the same description. */
+  const suggest = (b) => { const p = data.bank.filter((x) => x.category && x.desc === b.desc).pop(); return p ? p.category : ''; };
+
   function view() {
     const all = data.bank, shown = all.filter((b) => filter === 'all' || (filter === 'matched') === !!b.matched)
       .slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -12,14 +17,14 @@
     const rows = shown.map((b) => {
       const tx = b.matchedTo && data.transactions.find((t) => t.id === b.matchedTo);
       const action = b.matched
-        ? `<button class="btn btn-secondary btn-sm" data-unmatch="${esc(b.id)}">Unmatch</button>`
-        : (b.amount > 0 ? `<button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match</button>` : '') + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button>`;
+        ? `<button class="btn btn-secondary btn-sm" data-unmatch="${esc(b.id)}">${b.category ? 'Undo posting' : 'Unmatch'}</button>`
+        : `<select class="bank-cat" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b))}</select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` + (b.amount > 0 ? ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match Turo</button>` : '') + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button>`;
       return `<tr><td>${esc(b.date)}</td><td>${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
-        <td>${b.matched ? `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : ''}</span>` : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
+        <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : ''}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
     }).join('');
     return `
-    <div class="pagehead"><div><h1>Bank Transactions</h1><p class="sub-t">Import and review bank activity, then match deposits to Turo receivables.</p></div>
-      <label class="btn btn-primary" for="bankInput">${icon('upload')}Import CSV<input id="bankInput" type="file" accept=".csv" class="sr"></label></div>
+    <div class="pagehead"><div><h1>Bank Transactions</h1><p class="sub-t">Import bank activity, then post each row to any account (asset, liability, equity, income or expense), or match deposits to Turo receivables.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" data-postall>Post all with an account chosen</button><label class="btn btn-primary" for="bankInput">${icon('upload')}Import CSV<input id="bankInput" type="file" accept=".csv" class="sr"></label></div></div>
     <div class="grid stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="panel stat"><div class="label">Imported rows</div><div class="value">${all.length}</div></div>
       <div class="panel stat"><div class="label">Deposits to match</div><div class="value">${unmatched.length}</div><div class="note ${unmatched.length ? 'warn' : 'ok'}">${money(unmatched.reduce((a, b) => a + b.amount, 0))}</div></div>
@@ -29,7 +34,7 @@
       <div class="seg" role="group" aria-label="Filter">${FILTERS.map(([k, l]) => `<button type="button" data-bankfilter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div></div>
       ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th>Match status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
              : `<div class="empty">${icon('bank')}<h3>${all.length ? 'Nothing in this filter' : 'No bank transactions yet'}</h3><p>${all.length ? 'Try another filter.' : 'Import a bank CSV with Date, Description and Amount columns.'}</p></div>`}
-      <p class="note" style="margin-top:12px">Matching is available for deposits. A match records the deposit against Turo receivable in the general ledger.</p>
+      <p class="note" style="margin-top:12px">Pick an account for a row and select Post: deposits go to Dr bank / Cr that account, payments to Dr that account / Cr bank. The account is remembered for the same description next time. Use Match Turo to settle a Turo receivable.</p>
     </section>`;
   }
 
@@ -81,7 +86,14 @@
     });
   }
 
+  function postRow(bank, account) {
+    const j = L.buildBankCategorize(bank, account, BANKACC);
+    if (data.journals.some((x) => x.ref === j.ref)) throw new Error('This row is already posted.');
+    j.source = 'Bank posting'; data.journals.push(j); bank.matched = true; bank.category = account; return j;
+  }
+
   function unmatch(bank) {
+    if (bank.category) { data.journals = data.journals.filter((j) => j.ref !== 'BANK-' + bank.id); bank.matched = false; delete bank.category; store.save(data); route(); toast('Posting reversed'); return; }
     const tx = data.transactions.find((t) => t.id === bank.matchedTo);
     if (tx) { data.journals = data.journals.filter((j) => j.ref !== 'BANK-' + tx.reference); delete tx.settledBy; }
     bank.matched = false; delete bank.matchedTo; store.save(data); route(); toast('Unmatched. The bank journal was reversed');
@@ -89,10 +101,28 @@
 
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { bank: view });
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
-    change(e) { if (e.target.id === 'bankInput' && e.target.files[0]) importCSV(e.target.files[0]); },
+    change(e) {
+      if (e.target.id === 'bankInput' && e.target.files[0]) importCSV(e.target.files[0]);
+      if (e.target.matches && e.target.matches('[data-bankcat]') && e.target.value === '__new') {
+        const sel = e.target; sel.value = '';
+        window.addAccountInline('asset', (acc) => { if (acc) { sel.innerHTML = catOptions(acc.name); sel.value = acc.name; } }, { all: true });
+      }
+    },
     click(e) {
       const q = (s) => e.target.closest(s), find = (id) => data.bank.find((b) => b.id === id);
       if (q('[data-bankfilter]')) { filter = q('[data-bankfilter]').dataset.bankfilter; route(); }
+      if (q('[data-post]')) {
+        const b = find(q('[data-post]').dataset.post), sel = document.querySelector(`[data-bankcat="${b.id}"]`);
+        if (!sel || !sel.value || sel.value === '__new') return toast('Choose an account for this row first');
+        try { postRow(b, sel.value); } catch (err) { return toast(err.message); }
+        store.save(data); route(); toast('Posted to the general ledger');
+      }
+      if (q('[data-postall]')) {
+        let n = 0, bad = 0;
+        document.querySelectorAll('[data-bankcat]').forEach((sel) => { if (!sel.value || sel.value === '__new') return; const b = find(sel.dataset.bankcat); if (!b || b.matched) return; try { postRow(b, sel.value); n++; } catch (err) { bad++; } });
+        if (!n && !bad) return toast('Choose an account on the rows you want to post');
+        store.save(data); route(); toast(`${n} row${n === 1 ? '' : 's'} posted` + (bad ? ` · ${bad} skipped` : ''));
+      }
       if (q('[data-match]')) openMatch(find(q('[data-match]').dataset.match));
       if (q('[data-unmatch]')) unmatch(find(q('[data-unmatch]').dataset.unmatch));
       if (q('[data-rmbank]') && confirm('Remove this bank row?')) { data.bank = data.bank.filter((b) => b.id !== q('[data-rmbank]').dataset.rmbank); store.save(data); route(); toast('Row removed'); }

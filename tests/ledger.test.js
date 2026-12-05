@@ -99,4 +99,13 @@ t('bulk plan: saved line items (edited by hand) are used instead of the parsed f
   const p = L.planTuroPosting(TURO({ lineItems: [{ name: 'Trip', kind: 'income', account: 'Rental revenue', amount: 100, taxCode: 'NO-TAX', taxMode: 'none', rate: 0 }] }), { journals: [], taxCodes: T });
   assert.ok(p.ok); assert.strictEqual(p.net, 100);
 });
+t('bank row posts to any account: deposit and payment, balanced', () => {
+  const dep = L.buildBankCategorize({ id: 'b1', date: '2026-01-02', amount: 500, desc: 'Owner top-up' }, "Owner's equity");
+  assert.deepStrictEqual(dep.lines.map((l) => [l.account, l.debit, l.credit]), [['Business bank account', 500, 0], ["Owner's equity", 0, 500]]);
+  const pay = L.buildBankCategorize({ id: 'b2', date: '2026-01-03', amount: -80.5, desc: 'Fuel' }, 'Fuel');
+  assert.deepStrictEqual(pay.lines.map((l) => [l.account, l.debit, l.credit]), [['Fuel', 80.5, 0], ['Business bank account', 0, 80.5]]);
+  assert.strictEqual(pay.debit, pay.credit);
+  assert.throws(() => L.buildBankCategorize({ id: 'b3', date: 'x', amount: 5 }, ''), /Choose/);
+  assert.throws(() => L.buildBankCategorize({ id: 'b3', date: 'x', amount: 5 }, 'Business bank account'), /different/);
+});
 console.log(`\n${n} passed`);

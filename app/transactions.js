@@ -110,9 +110,9 @@
   }
   function addAccountInline(kind, done, opts = {}) {
     let type = L.KIND_TYPE[kind], codes = usesCodes(), code = codes ? L.nextAccountCode(data.accounts, type) : '';
-    const kinds = opts.chooser ? L.ACCOUNT_KINDS.filter(([g]) => g === 'Asset' || g === 'Liability') : L.ACCOUNT_KINDS.filter(([g]) => g === type);
+    const kinds = opts.all ? L.ACCOUNT_KINDS : opts.chooser ? L.ACCOUNT_KINDS.filter(([g]) => g === 'Asset' || g === 'Liability') : L.ACCOUNT_KINDS.filter(([g]) => g === type);
     const m = document.createElement('dialog'); m.className = 'dlg dlg-sm'; m.setAttribute('aria-labelledby', 'na-title');
-    m.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="na-title">${opts.chooser ? 'New account to pay from' : `New ${esc(type.toLowerCase())} account`}</h2><button type="button" class="btn-ghost" data-na-cancel aria-label="Close">${icon('x')}</button></div>
+    m.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="na-title">${opts.all ? 'New account' : opts.chooser ? 'New account to pay from' : `New ${esc(type.toLowerCase())} account`}</h2><button type="button" class="btn-ghost" data-na-cancel aria-label="Close">${icon('x')}</button></div>
       <div class="field full" style="margin-bottom:10px"><label for="na-kind">Account type</label><select id="na-kind">${kinds.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>
       <p class="note" style="margin-bottom:10px" id="na-note">Added to your chart of accounts as type <b>${esc(type)}</b>.</p>
       <div class="fieldgrid">${codes ? `<div class="field"><label for="na-code">Account code (optional)</label><input id="na-code" value="${esc(code)}"></div>` : ''}
@@ -293,6 +293,7 @@
   window.TB_TX = { validate, commit };
 
   /* ---------- Hooks into the app router/events ---------- */
+  window.addAccountInline = addAccountInline;
   window.openReviewById = (id) => { const t = data.transactions.find((x) => x.id === id); if (t) openReview(t, false); };
   window.openNewTransaction = (kind) => openReview({ id: uid(), date: today(), reference: '', desc: '', type: kind === 'expense' ? 'Expense' : 'Turo trip', transactionType: kind === 'expense' ? 'expense' : kind === 'sale' ? 'sale' : 'turo', status: 'Pending review', revenue: 0, fees: 0 }, true);
   /* Bills & Expenses → Expenses: every expense in one list (the receipts page above is where files are uploaded). */

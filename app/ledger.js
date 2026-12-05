@@ -116,6 +116,18 @@
       lines: [{ account: 'Business bank account', debit: amt, credit: 0, description: bank.desc || 'Deposit' }, { account: 'Turo receivable', debit: 0, credit: amt, description: `Settles ${tx.reference}` }], debit: amt, credit: amt };
   }
 
+  /** Post an imported bank row to any account. Deposit: Dr bank / Cr account. Withdrawal: Dr account / Cr bank. */
+  function buildBankCategorize(bank, account, bankAccount, description) {
+    const amt = r2(Math.abs(bank.amount));
+    if (!account) throw new Error('Choose the account this belongs to.');
+    if (!(amt > 0)) throw new Error('The bank row has no amount.');
+    const bk = bankAccount || 'Business bank account';
+    if (account === bk) throw new Error('Choose a different account from the bank account itself.');
+    const dep = bank.amount > 0, d = description || bank.desc || (dep ? 'Deposit' : 'Payment');
+    const bankLine = { account: bk, debit: dep ? amt : 0, credit: dep ? 0 : amt, description: d }, other = { account, debit: dep ? 0 : amt, credit: dep ? amt : 0, description: d };
+    return { ref: 'BANK-' + bank.id, date: bank.date, description: `Bank ${dep ? 'deposit' : 'payment'} · ${d}`, lines: dep ? [bankLine, other] : [other, bankLine], debit: amt, credit: amt };
+  }
+
   /** Accounts the engine itself posts to. They can be renamed only by changing code, so the UI locks them. */
   const SYSTEM_ACCOUNTS = ['Business bank account', 'Turo receivable', 'Accounts receivable', 'Accounts payable', 'Taxes payable', 'HST recoverable'];
   const CREDIT_NORMAL = { Liability: 1, Equity: 1, Income: 1 };
@@ -188,6 +200,6 @@
     return String(n);
   }
   const accountLabel = (a, useCodes) => (useCodes !== false && a.code ? `${a.code} · ${a.name}` : a.name);
-  const api = { nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  const api = { buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);
