@@ -49,7 +49,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       <p class="plan-blurb">${p.blurb || ''}</p>
       <p class="price">${dollar}${perMonth(p, annual)}<span>/ month</span></p>
       <p class="billing">${annual ? `Billed ${dollar}${yearly(p)} a year` : 'Billed monthly'}</p>
-      <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="signup.html?plan=${p.id}">${p.cta}</a>
+      <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="signup.html?plan=${p.id}${annual ? '&interval=yearly' : ''}">${p.cta}</a>
       <p class="incl">${p === base ? 'Includes' : 'Everything in ' + base.name + ', plus'}</p>
       <ul>${p.features.filter((f) => !/^Everything in/.test(f)).map((f) => `<li>${f}</li>`).join('')}</ul>
     </article>`).join('');

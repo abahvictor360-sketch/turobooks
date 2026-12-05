@@ -138,6 +138,7 @@
       if (ins.error) { started = false; return fatal(ins.error.message); }
     }
     const um = session.user.user_metadata || {};
+    window.TUROBOOK_INTENDED_INTERVAL = um.interval === 'yearly' ? 'yearly' : 'monthly';
     window.TUROBOOK_INTENDED_PLAN = um.plan || '';   // only a hint for which plan to offer first; it never grants access
     const adm = await sb.rpc('turobook_is_admin');
     const isAdmin = !adm.error && adm.data === true;

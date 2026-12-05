@@ -76,7 +76,7 @@
     };
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); msg.hidden = true;
-      const f = { businessName: $('business').value.trim(), ownerName: $('owner').value.trim(), email: $('email').value, password: pw.value, plan: sel.value }; let bad = null;
+      const f = { businessName: $('business').value.trim(), ownerName: $('owner').value.trim(), email: $('email').value, password: pw.value, plan: sel.value, interval: params.get('interval') === 'yearly' ? 'yearly' : 'monthly' }; let bad = null;
       setErr('business', f.businessName ? '' : 'Enter your business name.'); if (!f.businessName) bad = bad || 'business';
       setErr('email', A.validEmail(f.email) ? '' : 'Enter a valid email address.'); if (!A.validEmail(f.email)) bad = bad || 'email';
       const pp = A.passwordProblem(f.password); setErr('password', pp || ''); if (pp) bad = bad || 'password';

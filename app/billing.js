@@ -4,7 +4,7 @@
    Stripe webhook (see supabase-repo.js); this page only starts those flows. Needs app.js globals at call time: esc, icon, route, renderNav, toast. */
 (function () {
   const PLANS = window.TUROBOOK_PLANS || [], SAVE = window.TUROBOOK_ANNUAL_DISCOUNT || 0, D = String.fromCharCode(36);
-  const S = { interval: 'monthly', busy: false, error: '', waiting: false };
+  const S = { interval: window.TUROBOOK_INTENDED_INTERVAL === 'yearly' ? 'yearly' : 'monthly', busy: false, error: '', waiting: false };
   const yearly = (p) => Math.round(p.price * 12 * (1 - SAVE));
   const perMonth = (p) => (S.interval === 'yearly' ? Math.round(yearly(p) / 12) : p.price);
   const nameOf = (id) => (PLANS.find((p) => p.id === id) || { name: id }).name;

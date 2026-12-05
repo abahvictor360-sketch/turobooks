@@ -71,7 +71,7 @@
   async function signUp(f) {
     if (!configured()) { localProfile({ currency: 'CAD', country: 'Canada', ...readProfile(), businessName: f.businessName, ownerName: f.ownerName || '' }); return { status: 'preview' }; }
     const c = sb(); if (!c) return { status: 'error', message: NOT_LOADED };
-    const options = { data: { business_name: f.businessName, owner_name: f.ownerName || '', plan: f.plan || 'accounting' } };
+    const options = { data: { business_name: f.businessName, owner_name: f.ownerName || '', plan: f.plan || 'accounting', interval: f.interval === 'yearly' ? 'yearly' : 'monthly' } };
     if (httpish()) options.emailRedirectTo = new URL('app/index.html', W.location.href).href;
     let r; try { r = await c.auth.signUp({ email: f.email.trim().toLowerCase(), password: f.password, options }); } catch (e) { return { status: 'error', message: friendly({ status: 0 }) }; }
     if (r.error) return { status: 'error', message: friendly(r.error) };

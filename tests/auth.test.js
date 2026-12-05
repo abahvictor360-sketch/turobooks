@@ -48,7 +48,7 @@ const err = (status, code, message) => ({ error: { status, code, message } });
   await t('sign up: sends metadata and the app as the confirmation redirect', async () => {
     const w = world(CFG, { signUp: { data: { session: SESSION, user: SESSION.user }, error: null } });
     assert.strictEqual((await w.A.signUp({ email: ' Reece@Example.com ', password: 'Secret123', businessName: 'Abbeygrate Car Rental', ownerName: 'Reece', plan: 'accounting' })).status, 'session');
-    assert.deepStrictEqual(w.calls[0].args[0], { email: 'reece@example.com', password: 'Secret123', options: { data: { business_name: 'Abbeygrate Car Rental', owner_name: 'Reece', plan: 'accounting' }, emailRedirectTo: 'https://turobook.example/app/index.html' } });
+    assert.deepStrictEqual(w.calls[0].args[0], { email: 'reece@example.com', password: 'Secret123', options: { data: { business_name: 'Abbeygrate Car Rental', owner_name: 'Reece', plan: 'accounting', interval: 'monthly' }, emailRedirectTo: 'https://turobook.example/app/index.html' } });
   });
   await t('sign up needing email confirmation, existing email, rate limit, offline', async () => {
     assert.strictEqual((await world(CFG, { signUp: { data: { session: null, user: { id: 'u2' } }, error: null } }).A.signUp({ email: 'a@b.co', password: 'Secret123', businessName: 'X' })).status, 'confirm');
