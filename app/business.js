@@ -7,7 +7,7 @@
   const names = (list, label) => [['', `— Select ${label} —`], ...list.filter((x) => x.status !== 'Inactive').map((x) => [x.name, x.name])];
   const accts = (type) => data.accounts.filter((a) => a.type === type).map((a) => [a.name, `${a.code} · ${a.name}`]);
   const codes = (type) => data.taxCodes.filter((c) => c.active !== false && (c.appliesTo || []).includes(type)).map((c) => [c.code, `${c.code} · ${c.name} (${Number(c.rate).toFixed(2)}%)`]);
-  const MODES = [['none', 'No tax'], ['exclusive', 'Tax added to amount'], ['inclusive', 'Tax included in amount']];
+  const MODES = [['none', 'No tax'], ['exclusive', 'Tax excluded from amount'], ['inclusive', 'Tax included in amount']];
   const rateOf = (code) => (data.taxCodes.find((c) => c.code === code) || {}).rate || 0;
   const line = (name, kind, account, out) => ({ name, kind, account, amount: out.entered, taxCode: out.taxCode, taxMode: out.taxMode, rate: rateOf(out.taxCode) });
   const calc = (out) => L.calculateLine(line('x', 'income', 'x', out));

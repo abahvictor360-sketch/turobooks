@@ -72,7 +72,7 @@
     canDelete: (c) => (c.code === 'NO-TAX' ? 'NO-TAX is required by the system.' : tcUsed(c) ? 'This code is used on transactions. Mark it Inactive instead.' : null), label: (c) => c.code,
     defaults: () => ({ treatment: 'exclusive', appliesTo: ['Income', 'Expense', 'Asset', 'Liability'], outputTaxAccount: 'Taxes payable', inputTaxAccount: 'HST recoverable', active: true, rate: 0 }),
     columns: [{ label: 'Code', get: (c) => `<b>${esc(c.code)}</b>` }, { label: 'Description', get: (c) => esc(c.name) }, { label: 'Rate', num: true, get: (c) => Number(c.rate).toFixed(2) + '%' },
-      { label: 'Default treatment', get: (c) => esc({ exclusive: 'Tax added', inclusive: 'Tax included', none: 'No tax' }[c.treatment] || c.treatment) }, { label: 'Available for', get: (c) => esc((c.appliesTo || []).join(', ')) },
+      { label: 'Default treatment', get: (c) => esc({ exclusive: 'Tax excluded', inclusive: 'Tax included', none: 'No tax' }[c.treatment] || c.treatment) }, { label: 'Available for', get: (c) => esc((c.appliesTo || []).join(', ')) },
       { label: 'Output account', get: (c) => esc(c.outputTaxAccount) }, { label: 'Input account', get: (c) => esc(c.inputTaxAccount) }, { label: 'Status', get: (c) => status(c.active === false ? 'Inactive' : 'Active') }],
     fields: [{ key: 'code', label: 'Tax code', required: true, lockOnEdit: true, placeholder: 'e.g. HST15' }, { key: 'name', label: 'Description', required: true, placeholder: 'e.g. HST 15%' },
       { key: 'rate', label: 'Rate (%)', type: 'number', min: 0, step: '0.01', required: true }, { key: 'treatment', label: 'Default tax treatment', type: 'select', options: [['exclusive', 'Add tax (exclusive)'], ['inclusive', 'Tax included (inclusive)'], ['none', 'No tax']] },

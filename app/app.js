@@ -158,7 +158,7 @@ function documents() {
     ${staged.length ? `<ul class="filelist" aria-label="Files ready to process">${list}</ul>` : ''}
     <div class="actions" style="margin-top:14px">
       <button class="btn btn-primary" data-action="process" ${staged.length ? '' : 'disabled'}>Process ${staged.length ? staged.length + ' ' : ''}selected file${staged.length === 1 ? '' : 's'}</button></div>
-    <p class="callout">Turo trip receipt PDFs are read automatically and CSV bank files are imported. Photos, scanned PDFs and Excel files are saved as pending entries for you to fill in.</p>
+    <p class="callout">Turo trip receipt PDFs are read automatically and CSV bank files are imported. Other photos, scanned PDFs and Excel files are saved as pending entries for you to fill in. Expense receipts are read on the Other Expense Receipts page.</p>
   </section>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-docs"><h2 id="h-docs">Uploaded documents</h2>
     ${rows ? `<div class="tablewrap"><table><thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -210,6 +210,18 @@ async function readTuroReceipt(f, doc) {
   }
   TuroReceipt.applyTo(t, p);
   doc.status = `Extracted · reservation ${p.reservationId || '—'} · review to post`;
+  return 'read';
+}
+/* Read an expense receipt (PDF text, or OCR of a photo) into the pending transaction created for it. Returns 'read', 'manual' or 'failed'. */
+async function readExpenseReceipt(f, doc) {
+  const t = data.transactions.find((x) => x.id === doc.transactionId);
+  let p = null;
+  try { p = window.ExpenseReceipt ? await ExpenseReceipt.fromFile(f) : null; }
+  catch (e) { doc.status = `Uploaded — could not read the file (${e.message}); enter the figures by hand`; return 'failed'; }
+  if (!p || !t) { doc.status = 'Uploaded — no total found on it; enter the figures by hand'; return 'manual'; }
+  ExpenseReceipt.applyTo(t, p, { accounts: data.accounts, taxCodes: data.taxCodes });
+  const dup = data.transactions.some((x) => x !== t && x.transactionType === 'expense' && x.status !== 'Rejected' && x.date === t.date && x.receiptTotal === p.total && (x.supplier || '') === (t.supplier || ''));
+  doc.status = `Read from ${p.via === 'photo' ? 'a photo, check every figure' : 'the PDF'} · ${t.supplier || 'supplier not found'} · ${money(p.total)}${dup ? ' · possible duplicate of an earlier receipt' : ''}`;
   return 'read';
 }
 function receiptToast(results, extra) {

@@ -4,7 +4,7 @@
 (function () {
   const L = window.Ledger;
   const KINDS = [['income', 'Income'], ['expense', 'Expense'], ['asset', 'Asset'], ['liability', 'Liability']];
-  const MODES = [['none', 'No tax'], ['exclusive', 'Tax added'], ['inclusive', 'Tax included']];
+  const MODES = [['none', 'No tax'], ['exclusive', 'Tax excluded'], ['inclusive', 'Tax included']];
   const TURO_FIELDS = [['tripPrice', 'Trip price'], ['salesDiscounts', 'Sales discounts'], ['otherEarnings', 'Other earnings / adjustments'], ['tripTotal', 'Trip total (as stated by Turo)'],
     ['fees', 'Turo fees'], ['feeTax', 'HST on Turo fees'], ['hostEarnings', 'Host earnings (as stated by Turo)']];
   const UP_ACCEPT = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
@@ -14,7 +14,7 @@
       upHelp: 'Turo trip receipt PDFs are read automatically: reservation, guest, vehicle, dates, earnings, fees and HST are filled in. Photos (JPG, PNG, WEBP) are saved for you to fill in. Nothing is posted to the general ledger until you review and post it.', pick: 'Choose Turo receipts',
       empty: 'No Turo transactions yet', emptyHelp: 'Upload a receipt above or add a transaction manually.', clearing: 'Turo receivable', due: ['Due from Turo', 'Owed to Turo'], icon: 'swap', upload: true },
     expense: { title: 'Other Expense Receipts', sub: 'Upload supplier invoices and expense receipts as pictures or PDFs. Review the details and accounting lines before posting to the general ledger.', upTitle: 'Upload expense invoice / receipt',
-      upHelp: 'PDF, JPG, PNG or WEBP. Each upload is saved as a pending transaction. No journal entry is created until you review and post it.', pick: 'Choose invoices or receipts',
+      upHelp: 'PDF, JPG, PNG or WEBP. Photos and PDFs are read for you: supplier, date, total, tax and a suggested account are filled in (photos are read on this device and the first one takes a few seconds longer). Check every figure: each upload is saved as a pending transaction and nothing is posted until you review and post it.', pick: 'Choose invoices or receipts',
       empty: 'No expense receipts yet', emptyHelp: 'Upload a receipt above or enter an expense manually.', clearing: 'Accounts payable', due: ['Supplier credit', 'Payable to supplier'], icon: 'bill', upload: true },
     sale: { title: 'Sales Transactions', sub: 'Record customer sales and send them for accounting review.', empty: 'No sales transactions yet', emptyHelp: 'Record a sale to start. It is saved as pending review until you post it.',
       clearing: 'Accounts receivable', due: ['Receivable from customer', 'Credit owed to customer'], icon: 'invoice', upload: false },
@@ -256,14 +256,15 @@
     const kind = btn.dataset.kind, files = upStaged[kind]; if (!files.length || btn.disabled) return;
     btn.disabled = true; btn.textContent = 'Reading receipts…';
     const results = [];
-    for (const f of files) {
+    for (const [i, f] of files.entries()) {
+      if (kind === 'expense' && files.length > 1) btn.textContent = `Reading ${i + 1} of ${files.length}…`;
       const doc = registerUpload(f, kind);
-      if (kind === 'expense') { doc.status = 'Pending expense review'; results.push('manual'); }
+      if (kind === 'expense') results.push(await readExpenseReceipt(f, doc));
       else if (extOf(f.name) === 'pdf') results.push(await readTuroReceipt(f, doc));
       else { doc.status = 'Uploaded — photos are not read automatically; enter the figures by hand'; results.push('manual'); }
     }
     upStaged[kind] = []; store.save(data); route();
-    toast(kind === 'expense' ? `${files.length} receipt${files.length > 1 ? 's' : ''} added for review` : receiptToast(results));
+    toast(receiptToast(results));
   }
 
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
