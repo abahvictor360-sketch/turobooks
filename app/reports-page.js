@@ -56,20 +56,29 @@
 
   function view() {
     return `<div class="pagehead"><div><h1>Financial reports</h1><p class="sub-t">Select a report, set the reporting period and drill down to the originating source.</p></div><button class="btn btn-secondary" data-rep-export>Export report CSV</button></div>
-    <section class="panel" aria-label="Report options" style="margin-bottom:14px"><div class="fieldgrid filt" style="grid-template-columns:${type === 'balance' ? '2fr 1fr auto' : '2fr 1fr 1fr auto'}">
+    <section class="panel" aria-label="Report options" style="margin-bottom:14px"><div class="fieldgrid filt" style="grid-template-columns:${type === 'balance' ? '2fr 1fr auto' : '2fr 1fr 1fr auto'};align-items:end">
       <div class="field"><label for="rep-type">Report type</label><select id="rep-type">${Object.entries(NAMES).map(([k, n]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       ${type === 'balance' ? '' : `<div class="field"><label for="rep-from">From date</label><input id="rep-from" type="date" value="${from}"></div>`}
       <div class="field"><label for="rep-to">${type === 'balance' ? 'As of date' : 'To date'}</label><input id="rep-to" type="date" value="${to}"></div>
-      <div class="field"><label>&nbsp;</label><button class="btn btn-secondary" data-rep-clear>Clear dates</button></div></div></section>
+      <div class="field"><label>&nbsp;</label><div class="actions"><button class="btn btn-primary" data-rep-refresh>Refresh</button><button class="btn btn-secondary" data-rep-clear>Clear dates</button></div></div></div></section>
     <section class="panel" aria-live="polite"><h2 style="margin:0">${NAMES[type]}</h2><p class="note" style="margin:2px 0 12px">${period()}</p>${stack.length ? drillView(stack[stack.length - 1]) : root()}</section>
     <p class="note" style="margin-top:12px">Reports use posted ledger data. Verify presentation and tax treatment before relying on them for filing or statutory reporting.</p>`;
   }
 
+  /* Changing a date refreshes the report as you go (after a short pause, once the date is complete), and the page keeps focus where you were typing. */
+  const readDates = () => { const f = document.getElementById('rep-from'), t = document.getElementById('rep-to'); if (f) from = f.value; if (t) to = t.value; stack = []; };
+  const redraw = (keep) => { route(); if (keep) setTimeout(() => { const el = document.getElementById(keep); if (el) el.focus(); }, 250); };
+  let tmr;
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches || !e.target.matches('#rep-from, #rep-to') || !e.target.value) return;          // an unfinished date reads as empty: wait for the rest
+    const id = e.target.id; clearTimeout(tmr); tmr = setTimeout(() => { if (document.getElementById(id)) { readDates(); redraw(id); } }, 450);
+  });
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { reports: view });
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
-    change(e) { if (e.target.id === 'rep-type') { type = e.target.value; stack = []; route(); } if (e.target.id === 'rep-from') { from = e.target.value; stack = []; route(); } if (e.target.id === 'rep-to') { to = e.target.value; stack = []; route(); } },
+    change(e) { if (e.target.id === 'rep-type') { type = e.target.value; stack = []; route(); } if (e.target.id === 'rep-from' || e.target.id === 'rep-to') { clearTimeout(tmr); const keep = document.activeElement === e.target ? e.target.id : ''; readDates(); redraw(keep); } },
     click(e) {
       const q = (s) => e.target.closest(s);
+      if (q('[data-rep-refresh]')) { readDates(); route(); toast('Report refreshed'); }
       if (q('[data-rep-clear]')) { from = to = ''; stack = []; route(); }
       if (q('[data-rep-back]')) { stack.pop(); route(); }
       const dr = q('[data-drill-type]'); if (dr) { stack.push({ type: dr.dataset.drillType, key: dr.dataset.drillKey }); route(); }
