@@ -31,7 +31,7 @@
     const cur = defaultPaidFrom(t), opt = (a) => `<option value="${esc(a.name)}" ${a.name === cur ? 'selected' : ''}>${esc(acctLabel(a))}</option>`;
     const banks = paidOptions().filter((a) => a.type === 'Asset'), other = paidOptions().filter((a) => a.type !== 'Asset');
     return (isBill(t) ? '<option value="">Not paid yet: owed to the supplier (Accounts payable)</option>' : '<option value="">— Select bank account —</option>') + banks.map(opt).join('')
-      + (other.length ? `<optgroup label="Credit card, loan or owner">${other.map(opt).join('')}</optgroup>` : '') + '<option value="__newbank">+ Add new bank account…</option>';
+      + (other.length ? `<optgroup label="Credit card, loan or owner">${other.map(opt).join('')}</optgroup>` : '') + '<option value="__newbank">+ Add bank account or credit card…</option>';
   }
   const clearingOf = (t, chosen) => (kindOf(t) === 'expense' && (chosen !== undefined ? chosen : t.paidFrom) ? (chosen !== undefined ? chosen : t.paidFrom) : CFG[kindOf(t)].clearing);
   const kindOf = (t) => (t.transactionType === 'expense' ? 'expense' : t.transactionType === 'sale' ? 'sale' : 'turo');
@@ -108,17 +108,23 @@
     if (cur && !list.includes(cur)) list.unshift(cur);
     return `<option value="">— ${L0.none} —</option>${list.map((n) => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__newlinked">+ Add new ${LABEL[L0.coll]}…</option>`;
   }
-  function addAccountInline(kind, done) {
-    const type = L.KIND_TYPE[kind], codes = usesCodes(), code = codes ? L.nextAccountCode(data.accounts, type) : '';
+  function addAccountInline(kind, done, opts = {}) {
+    let type = L.KIND_TYPE[kind], codes = usesCodes(), code = codes ? L.nextAccountCode(data.accounts, type) : '';
     const m = document.createElement('dialog'); m.className = 'dlg dlg-sm'; m.setAttribute('aria-labelledby', 'na-title');
-    m.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="na-title">New ${esc(type.toLowerCase())} account</h2><button type="button" class="btn-ghost" data-na-cancel aria-label="Close">${icon('x')}</button></div>
-      <p class="note" style="margin-bottom:10px">Added to your chart of accounts as type <b>${esc(type)}</b>.</p>
+    m.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="na-title">${opts.chooser ? 'New account to pay from' : `New ${esc(type.toLowerCase())} account`}</h2><button type="button" class="btn-ghost" data-na-cancel aria-label="Close">${icon('x')}</button></div>
+      ${opts.chooser ? `<div class="field full" style="margin-bottom:10px"><label for="na-kind">What is it?</label><select id="na-kind"><option value="asset">Bank or cash account</option><option value="liability">Credit card or loan (other current liability)</option></select></div>` : ''}
+      <p class="note" style="margin-bottom:10px" id="na-note">Added to your chart of accounts as type <b>${esc(type)}</b>.</p>
       <div class="fieldgrid">${codes ? `<div class="field"><label for="na-code">Account code (optional)</label><input id="na-code" value="${esc(code)}"></div>` : ''}
       <div class="field ${codes ? '' : 'full'}"><label for="na-name">Account name</label><input id="na-name" autocomplete="off"></div></div>
       <p class="err" id="na-err" role="alert" hidden></p>
       <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-na-cancel>Cancel</button><button type="button" class="btn btn-primary" data-na-save>Add account</button></div></form>`;
     document.body.appendChild(m); m.showModal(); m.querySelector('#na-name').focus();
     let saved = null;
+    const kindSel = m.querySelector('#na-kind');
+    if (kindSel) kindSel.addEventListener('change', () => {                       // a credit card is a liability, not an asset
+      type = L.KIND_TYPE[kindSel.value]; m.querySelector('#na-note').innerHTML = `Added to your chart of accounts as type <b>${esc(type)}</b>${type === 'Liability' ? ' (other current liabilities)' : ''}.`;
+      const ci = m.querySelector('#na-code'); if (ci) ci.value = L.nextAccountCode(data.accounts, type);
+    });
     const save = () => {
       const c = codes ? m.querySelector('#na-code').value.trim() : '', n = m.querySelector('#na-name').value.trim(), e = m.querySelector('#na-err');
       const bad = !n ? 'Enter an account name.' : c && data.accounts.some((a) => String(a.code) === c) ? 'That account code already exists.' : data.accounts.some((a) => a.name.toLowerCase() === n.toLowerCase()) ? 'That account name already exists.' : '';
@@ -213,7 +219,7 @@
     d.addEventListener('change', (e) => {
       if (e.target.id === 'f-paid' && e.target.value === '__newbank') {
         const sel = e.target, prev = sel.dataset.prev || '';
-        addAccountInline('asset', (acc) => { current.paidFrom = acc ? acc.name : prev; sel.innerHTML = paidHtml(current); sel.value = current.paidFrom; sel.dataset.prev = current.paidFrom; refresh(d); sel.focus(); });
+        addAccountInline('asset', (acc) => { current.paidFrom = acc ? acc.name : prev; sel.innerHTML = paidHtml(current); sel.value = current.paidFrom; sel.dataset.prev = current.paidFrom; refresh(d); sel.focus(); }, { chooser: true });
         return;
       }
       if (LINKED[e.target.id] && e.target.value === '__newlinked') {
