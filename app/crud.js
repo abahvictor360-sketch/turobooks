@@ -19,13 +19,14 @@
 
   function view(def) {
     const items = data[def.collection] || [];
-    const rows = items.map((r) => `<tr>${def.columns.map((c) => `<td class="${c.num ? 'num' : ''}">${c.get(r)}</td>`).join('')}<td class="actions-cell">${def.actions ? def.actions(r) + ' ' : ''}${def.canEdit && !def.canEdit(r) ? '' : `<button class="btn btn-secondary btn-sm" data-crud-edit="${def.id}" data-rec="${esc(r.id)}">Edit</button>`}${def.canDelete ? ` <button class="btn-ghost" data-crud-del="${def.id}" data-rec="${esc(r.id)}" aria-label="Delete ${esc(def.label ? def.label(r) : r.name || r.code)}">${icon('trash')}</button>` : ''}</td></tr>`).join('');
+    const columns = typeof def.columns === 'function' ? def.columns() : def.columns;
+    const rows = items.map((r) => `<tr>${columns.map((c) => `<td class="${c.num ? 'num' : ''}">${c.get(r)}</td>`).join('')}<td class="actions-cell">${def.actions ? def.actions(r) + ' ' : ''}${def.canEdit && !def.canEdit(r) ? '' : `<button class="btn btn-secondary btn-sm" data-crud-edit="${def.id}" data-rec="${esc(r.id)}">Edit</button>`}${def.canDelete ? ` <button class="btn-ghost" data-crud-del="${def.id}" data-rec="${esc(r.id)}" aria-label="Delete ${esc(def.label ? def.label(r) : r.name || r.code)}">${icon('trash')}</button>` : ''}</td></tr>`).join('');
     return `
     <div class="pagehead"><div><h1>${def.title}</h1><p class="sub-t">${def.sub}</p></div>
       <div class="actions">${def.headExtra || ''}<button class="btn btn-primary" data-crud-add="${def.id}">${icon('plus')}${def.addLabel}</button></div></div>
     ${def.top ? def.top(items) : ''}
     <section class="panel" aria-label="${def.title}"><h2 class="sr">${def.title} list</h2>${rows
-      ? `<div class="tablewrap"><table><thead><tr>${def.columns.map((c) => `<th class="${c.num ? 'num' : ''}">${c.label}</th>`).join('')}<th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ? `<div class="tablewrap"><table><thead><tr>${columns.map((c) => `<th class="${c.num ? 'num' : ''}">${c.label}</th>`).join('')}<th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="empty">${icon(def.icon || 'list')}<h3>${def.empty.title}</h3><p>${def.empty.text}</p></div>`}</section>`;
   }
 

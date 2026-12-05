@@ -5,7 +5,7 @@
   const txOf = (id) => data.transactions.find((t) => t.id === id);
   const refId = (p) => p + '-' + Date.now().toString(36).toUpperCase().slice(-6);
   const names = (list, label) => [['', `— Select ${label} —`], ...list.filter((x) => x.status !== 'Inactive').map((x) => [x.name, x.name])];
-  const accts = (type) => data.accounts.filter((a) => a.type === type).map((a) => [a.name, `${a.code} · ${a.name}`]);
+  const accts = (type) => data.accounts.filter((a) => a.type === type).map((a) => [a.name, acctLabel(a)]);
   const codes = (type) => data.taxCodes.filter((c) => c.active !== false && (c.appliesTo || []).includes(type)).map((c) => [c.code, `${c.code} · ${c.name} (${Number(c.rate).toFixed(2)}%)`]);
   const MODES = [['none', 'No tax'], ['exclusive', 'Tax excluded from amount'], ['inclusive', 'Tax included in amount']];
   const rateOf = (code) => (data.taxCodes.find((c) => c.code === code) || {}).rate || 0;

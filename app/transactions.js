@@ -77,7 +77,7 @@
     return `<tr class="li">
       <td><input class="li-name" aria-label="Line item" value="${esc(x.name || '')}" placeholder="e.g. Trip earnings"></td>
       <td><select class="li-kind" aria-label="Type">${opts(KINDS, kind)}</select></td>
-      <td><select class="li-account" aria-label="Account">${opts(accs.map((a) => [a.name, `${a.code} · ${a.name}`]), acc)}<option value="__new">+ Add new account…</option></select></td>
+      <td><select class="li-account" aria-label="Account">${opts(accs.map((a) => [a.name, acctLabel(a)]), acc)}<option value="__new">+ Add new account…</option></select></td>
       <td><input class="li-amount num-in" aria-label="Amount" type="number" min="0" step="0.01" value="${x.amount ?? ''}"></td>
       <td><select class="li-code" aria-label="Tax code">${opts(codes.map((c) => [c.code, c.code]), code)}</select></td>
       <td><select class="li-mode" aria-label="Tax treatment">${opts(MODES, x.taxMode || 'none')}</select></td>
@@ -86,20 +86,19 @@
   }
   /* Create an account without leaving the review: a small dialog on top, then the new account is selected on that line. */
   function addAccountInline(kind, done) {
-    const type = L.KIND_TYPE[kind], same = data.accounts.filter((a) => a.type === type).map((a) => parseInt(a.code, 10)).filter((n) => !isNaN(n));
-    let code = same.length ? Math.max(...same) + 1 : ''; while (data.accounts.some((a) => String(a.code) === String(code)) && code !== '') code++;
+    const type = L.KIND_TYPE[kind], codes = usesCodes(), code = codes ? L.nextAccountCode(data.accounts, type) : '';
     const m = document.createElement('dialog'); m.className = 'dlg dlg-sm'; m.setAttribute('aria-labelledby', 'na-title');
     m.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="na-title">New ${esc(type.toLowerCase())} account</h2><button type="button" class="btn-ghost" data-na-cancel aria-label="Close">${icon('x')}</button></div>
       <p class="note" style="margin-bottom:10px">Added to your chart of accounts as type <b>${esc(type)}</b>.</p>
-      <div class="fieldgrid"><div class="field"><label for="na-code">Account code</label><input id="na-code" value="${esc(String(code))}"></div>
-      <div class="field"><label for="na-name">Account name</label><input id="na-name" autocomplete="off"></div></div>
+      <div class="fieldgrid">${codes ? `<div class="field"><label for="na-code">Account code (optional)</label><input id="na-code" value="${esc(code)}"></div>` : ''}
+      <div class="field ${codes ? '' : 'full'}"><label for="na-name">Account name</label><input id="na-name" autocomplete="off"></div></div>
       <p class="err" id="na-err" role="alert" hidden></p>
       <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-na-cancel>Cancel</button><button type="button" class="btn btn-primary" data-na-save>Add account</button></div></form>`;
     document.body.appendChild(m); m.showModal(); m.querySelector('#na-name').focus();
     let saved = null;
     const save = () => {
-      const c = m.querySelector('#na-code').value.trim(), n = m.querySelector('#na-name').value.trim(), e = m.querySelector('#na-err');
-      const bad = !c ? 'Enter an account code.' : !n ? 'Enter an account name.' : data.accounts.some((a) => String(a.code) === c) ? 'That account code already exists.' : data.accounts.some((a) => a.name.toLowerCase() === n.toLowerCase()) ? 'That account name already exists.' : '';
+      const c = codes ? m.querySelector('#na-code').value.trim() : '', n = m.querySelector('#na-name').value.trim(), e = m.querySelector('#na-err');
+      const bad = !n ? 'Enter an account name.' : c && data.accounts.some((a) => String(a.code) === c) ? 'That account code already exists.' : data.accounts.some((a) => a.name.toLowerCase() === n.toLowerCase()) ? 'That account name already exists.' : '';
       if (bad) { e.textContent = bad; e.hidden = false; return; }
       saved = { id: uid(), code: c, name: n, type }; data.accounts.push(saved); store.save(data); m.close();
     };

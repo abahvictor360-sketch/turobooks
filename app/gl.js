@@ -37,7 +37,7 @@
   }
 
   function lineRow(x = {}) {
-    return `<tr class="jl"><td><select class="jl-acc" aria-label="Account"><option value="">— Account —</option>${data.accounts.map((a) => `<option value="${esc(a.name)}" ${a.name === x.account ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}</select></td>
+    return `<tr class="jl"><td><select class="jl-acc" aria-label="Account"><option value="">— Account —</option>${data.accounts.map((a) => `<option value="${esc(a.name)}" ${a.name === x.account ? 'selected' : ''}>${esc(acctLabel(a))}</option>`).join('')}</select></td>
       <td><input class="jl-desc" aria-label="Line description" value="${esc(x.description || '')}"></td>
       <td><input class="jl-dr num-in" aria-label="Debit" type="number" min="0" step="0.01" value="${x.debit || ''}"></td><td><input class="jl-cr num-in" aria-label="Credit" type="number" min="0" step="0.01" value="${x.credit || ''}"></td>
       <td><button type="button" class="btn-ghost" data-rm aria-label="Remove line">${icon('trash')}</button></td></tr>`;

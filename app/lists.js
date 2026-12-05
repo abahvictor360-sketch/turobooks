@@ -57,11 +57,20 @@
     id: 'accounts', title: 'Chart of accounts', sub: 'Your accounting categories and account codes.', addLabel: 'Add account', itemLabel: 'account', icon: 'list', collection: 'accounts',
     intro: 'Accounts with posted activity keep their name and type so history stays accurate.',
     canDelete: (a) => (L.SYSTEM_ACCOUNTS.includes(a.name) ? 'This account is used by the system and cannot be deleted.' : accUsed(a) ? 'This account has activity and cannot be deleted.' : null),
-    columns: [{ label: 'Code', get: (a) => esc(a.code) }, { label: 'Account name', get: (a) => `<b>${esc(a.name)}</b>${L.SYSTEM_ACCOUNTS.includes(a.name) ? ' <span class="pill">System</span>' : ''}` }, { label: 'Type', get: (a) => esc(a.type) },
+    columns: () => [...(usesCodes() ? [{ label: 'Code', get: (a) => esc(a.code || '') }] : []), { label: 'Account name', get: (a) => `<b>${esc(a.name)}</b>${L.SYSTEM_ACCOUNTS.includes(a.name) ? ' <span class="pill">System</span>' : ''}` }, { label: 'Type', get: (a) => esc(a.type) },
       { label: 'Balance', num: true, get: (a) => money(L.accountBalances(data.journals, data.accounts).get(a.name) || 0) }],
-    fields: [{ key: 'code', label: 'Account code', required: true }, { key: 'name', label: 'Account name', required: true, lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) },
+    top: () => `<div class="panel codes-row"><label class="codes-toggle"><input type="checkbox" data-acct-codes ${usesCodes() ? 'checked' : ''}> <b>Use account codes</b></label>
+      <span class="note">${usesCodes() ? 'New accounts get the next free code for you to accept or change. You can also leave the code blank.' : 'Accounts are listed by name only. Codes you entered earlier are kept and return if you turn this back on.'}</span></div>`,
+    defaults: () => ({ type: 'Asset', code: usesCodes() ? L.nextAccountCode(data.accounts, 'Asset') : '' }),
+    fields: [{ key: 'code', label: 'Account code (optional)', showIf: () => usesCodes(), help: 'Suggested for you. Change it, or clear it to add the account without a code.' },
+      { key: 'name', label: 'Account name', required: true, lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) },
       { key: 'type', label: 'Account type', type: 'select', options: ['Asset', 'Liability', 'Equity', 'Income', 'Expense'], default: 'Asset', lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) }],
-    validate(a, old) { const o = data.accounts.filter((x) => !old || x.id !== old.id); if (o.some((x) => x.code === a.code)) return 'That account code already exists.'; if (o.some((x) => x.name.toLowerCase() === a.name.toLowerCase())) return 'That account name already exists.'; },
+    onFieldChange(d, k, cur, editing) {   // a new account's suggested code follows the type until the person types their own
+      if (k !== 'type' || editing) return;
+      const code = d.querySelector('#cf-code'); if (!code) return;
+      if (code.value.trim() === '' || code.value === d.dataset.sugg || code.value === cur.code) { code.value = L.nextAccountCode(data.accounts, d.querySelector('#cf-type').value); d.dataset.sugg = code.value; }
+    },
+    validate(a, old) { const o = data.accounts.filter((x) => !old || x.id !== old.id); if (a.code && o.some((x) => String(x.code) === String(a.code))) return 'That account code already exists.'; if (o.some((x) => x.name.toLowerCase() === a.name.toLowerCase())) return 'That account name already exists.'; },
     empty: { title: 'No accounts', text: 'Add your first account.' },
   });
 
@@ -82,5 +91,8 @@
       { key: 'active', label: 'Status', type: 'select', options: [['true', 'Active'], ['false', 'Inactive']], default: 'true' }],
     validate(c, old) { c.code = c.code.toUpperCase().replace(/\s+/g, '-'); if (!old && data.taxCodes.some((x) => x.code === c.code)) return 'That tax code already exists.'; if (c.rate > 100) return 'Rate cannot exceed 100%.'; },
     normalize(c) { c.active = String(c.active) !== 'false'; },
+  });
+  (window.TB_HOOKS = window.TB_HOOKS || []).push({
+    change(e) { if (e.target.matches && e.target.matches('[data-acct-codes]')) { data.settings.useAccountCodes = e.target.checked; store.save(data); route(); toast(e.target.checked ? 'Account codes on' : 'Account codes off'); } },
   });
 })();

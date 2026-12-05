@@ -29,6 +29,9 @@ const hasPayroll = () => PLAN_TOOLS.planHas(planId(), 'payroll');
 const PAYROLL_IDS = ['payrolloverview', 'employees', 'payrolltaxes'];
 const profile = Object.assign({}, DEFAULT_PROFILE, repo.profile());
 let data = Object.assign(structuredClone(SEED), store.load());
+data.settings = Object.assign({ useAccountCodes: true }, data.settings);   // workspace preferences
+const usesCodes = () => data.settings.useAccountCodes !== false;
+const acctLabel = (a) => Ledger.accountLabel(a, usesCodes());
 /* Records need ids and the accounts the engine posts to must exist (older saved data may predate them). */
 data.accounts.forEach((x) => { if (!x.id) x.id = uid(); });
 data.taxCodes.forEach((x) => { if (!x.id) x.id = uid(); });

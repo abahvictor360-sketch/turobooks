@@ -74,6 +74,12 @@ t('manual journal validation', () => {
   assert.throws(() => L.buildManualJournal('', 'd', 'x', ok), /reference/);
 });
 const TURO = (o) => ({ status: 'Pending review', reference: '63484884', date: '2026-11-27', desc: 'Turo trip', transactionType: 'turo', tripPrice: 165, salesDiscounts: 4.95, otherEarnings: 62.63, tripTotal: 222.68, fees: 68.27, feeTax: 10.24, hostEarnings: 144.17, ...o });
+t('account codes: next free code follows the type range and never collides; labels drop the code when off or blank', () => {
+  const acc = [{ code: '1000', type: 'Asset' }, { code: '1500', type: 'Asset' }, { code: '5000', type: 'Expense' }, { code: '', name: 'No code', type: 'Asset' }];
+  assert.strictEqual(L.nextAccountCode(acc, 'Asset'), '1510'); assert.strictEqual(L.nextAccountCode(acc, 'Expense'), '5010'); assert.strictEqual(L.nextAccountCode(acc, 'Income'), '4010'); assert.strictEqual(L.nextAccountCode([], 'Equity'), '3010');
+  assert.strictEqual(L.nextAccountCode([{ code: '4010', type: 'Expense' }], 'Income'), '4020', 'a code taken by another type is skipped');
+  assert.strictEqual(L.accountLabel({ code: '4000', name: 'Rental' }, true), '4000 · Rental'); assert.strictEqual(L.accountLabel({ code: '4000', name: 'Rental' }, false), 'Rental'); assert.strictEqual(L.accountLabel({ name: 'Rental' }, true), 'Rental');
+});
 t('bulk plan: a consistent parsed receipt is ready and clears to the stated earnings', () => {
   const p = L.planTuroPosting(TURO(), { journals: [], taxCodes: T }); assert.ok(p.ok, p.reason); assert.strictEqual(p.net, 144.17); assert.strictEqual(p.journal.debit, p.journal.credit);
 });

@@ -159,6 +159,16 @@
     return { ok: true, lines: raw, net: out.summary.clearing, journal: out.journal };
   }
 
-  const api = { planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  /* Account codes are optional. nextAccountCode suggests the next free code in the type's range so nobody has to remember the last one. */
+  const CODE_BASE = { Asset: 1000, Liability: 2000, Equity: 3000, Income: 4000, Expense: 5000 };
+  function nextAccountCode(accounts, type) {
+    const taken = new Set(accounts.map((a) => String(a.code || '')));
+    const same = accounts.filter((a) => a.type === type).map((a) => parseInt(a.code, 10)).filter((n) => Number.isFinite(n));
+    let n = same.length ? Math.floor(Math.max(...same) / 10) * 10 + 10 : (CODE_BASE[type] || 9000) + 10;
+    while (taken.has(String(n))) n += 10;
+    return String(n);
+  }
+  const accountLabel = (a, useCodes) => (useCodes !== false && a.code ? `${a.code} · ${a.name}` : a.name);
+  const api = { nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);
