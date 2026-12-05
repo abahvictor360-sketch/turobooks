@@ -6,9 +6,9 @@
   const FILTERS = [['all', 'All'], ['unmatched', 'Unmatched'], ['matched', 'Matched']];
 
   const BANKACC = 'Business bank account';
-  let impAcct = BANKACC;   // the bank or card account the next import belongs to
+  let impAcct = '';   // the bank or card account the next import belongs to; blank until chosen so nothing defaults to one account
   const bankOf = (b) => b.account || BANKACC;
-  const acctOpts = () => { const l = L.bankAccounts(data.accounts); if (!l.some((a) => a.name === impAcct)) impAcct = (l[0] || { name: BANKACC }).name; return l.map((a) => `<option value="${esc(a.name)}" ${a.name === impAcct ? 'selected' : ''}>${esc(a.name)}</option>`).join(''); };
+  const acctOpts = () => `<option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === impAcct ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}`;
   const catOptions = (sel, bank) => `<option value="">Choose account…</option>${L.ACCOUNT_KINDS.map(([g]) => { const list = data.accounts.filter((a) => a.type === g && a.name !== (bank || BANKACC)); return list.length ? `<optgroup label="${esc(g)}">${list.map((a) => `<option value="${esc(a.name)}" ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}<option value="__new">+ Add new account…</option>`;
   /* Suggest the account used last time for the same description. */
   const suggest = (b) => { const p = data.bank.filter((x) => x.category && x.desc === b.desc).pop(); return p ? p.category : ''; };
@@ -34,7 +34,7 @@
     }).join('');
     return `
     <div class="pagehead"><div><h1>Bank Transactions</h1><p class="sub-t">Import bank activity, then post each row to any account (asset, liability, equity, income or expense), or match deposits to Turo receivables.</p></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note" for="imp-acct">Import into</label><select id="imp-acct">${acctOpts()}</select><button class="btn btn-secondary" data-postall>Post all with an account chosen</button><label class="btn btn-primary" for="bankInput">${icon('upload')}Import CSV<input id="bankInput" type="file" accept=".csv" class="sr"></label></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note" for="imp-acct">Import into <span aria-hidden="true">*</span></label><select id="imp-acct">${acctOpts()}</select><button class="btn btn-secondary" data-postall>Post all with an account chosen</button><label class="btn btn-primary" for="bankInput">${icon('upload')}Import CSV<input id="bankInput" type="file" accept=".csv" class="sr"></label></div></div>
     <div class="grid stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="panel stat"><div class="label">Imported rows</div><div class="value">${all.length}</div></div>
       <div class="panel stat"><div class="label">Deposits to match</div><div class="value">${unmatched.length}</div><div class="note ${unmatched.length ? 'warn' : 'ok'}">${money(unmatched.reduce((a, b) => a + b.amount, 0))}</div></div>
@@ -49,6 +49,7 @@
   }
 
   async function importCSV(file) {
+    if (!impAcct) return toast('Choose the bank account first, then import the file');
     const rows = parseCSV(await file.text());
     if (rows.length < 2) return toast('No bank rows found in that file');
     const h = rows[0].map((x) => x.toLowerCase().trim());
@@ -63,7 +64,7 @@
       data.bank.push(rec); added++;
     }
     if (added) data.documents.push({ id: uid(), name: file.name, type: 'CSV', date: today(), status: 'Imported' });
-    store.save(data); route();
+    impAcct = ''; store.save(data); route();
     toast(`${added} row${added === 1 ? '' : 's'} imported` + (dup ? ` · ${dup} duplicate${dup > 1 ? 's' : ''} skipped` : '') + (bad ? ` · ${bad} unreadable` : ''));
   }
 
@@ -114,6 +115,7 @@
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
     change(e) {
       if (e.target.id === 'imp-acct') impAcct = e.target.value;
+      if (e.target.id === 'bankInput' && !impAcct) { e.target.value = ''; return toast('Choose the bank account first, then import the file'); }
       if (e.target.id === 'bankInput' && e.target.files[0]) importCSV(e.target.files[0]);
       if (e.target.matches && e.target.matches('[data-bankcat]') && e.target.value === '__new') {
         const sel = e.target; sel.value = '';
@@ -121,6 +123,7 @@
       }
     },
     click(e) {
+      if (e.target.closest('label[for="bankInput"]') && !impAcct) { e.preventDefault(); toast('Choose the bank account first (Import into), then import the file'); const sel = document.getElementById('imp-acct'); if (sel) sel.focus(); return; }
       const q = (s) => e.target.closest(s), find = (id) => data.bank.find((b) => b.id === id);
       if (q('[data-bankfilter]')) { filter = q('[data-bankfilter]').dataset.bankfilter; route(); }
       if (q('[data-post]')) {
