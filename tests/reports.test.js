@@ -17,7 +17,7 @@ t('balance sheet balances (assets = liabilities + equity incl. net income)', () 
 });
 t('balance sheet is as-of: earlier date excludes later activity', () => {
   const b = R.balanceSheet(J, A, '2026-01-31'); assert.ok(b.balanced);
-  assert.strictEqual(b.rows.find((r) => r.label === 'Net Income').amount, 400); // 500 - 100 (fees); fee tax is an asset
+  assert.strictEqual(b.rows.find((r) => r.label === 'Profit for the year').amount, 400); // 500 - 100 (fees); fee tax is an asset
 });
 t('profit & loss for a period', () => {
   const p = R.profitLoss(J, A, '2026-02-01', '2026-02-28'); assert.strictEqual(p.net, 100); // +200 revenue - 100 fuel
@@ -58,5 +58,21 @@ t('balance sheet: Liabilities > Current Liabilities > Accounts Payable, Credit C
   assert.strictEqual(at('Total Current Liabilities').amount, 400); assert.strictEqual(at('Total Liabilities').amount, 400);
   assert.strictEqual(at('Scotia Line of Credit').lvl, 4); assert.strictEqual(at('Taxes payable').lvl, 3); assert.strictEqual(at('Current Liabilities').lvl, 2);
   const cc = labels.indexOf('Credit Cards'), tcc = labels.indexOf('Total Credit Cards'); assert.deepStrictEqual(labels.slice(cc + 1, tcc).sort(), ['My Amex', 'Scotia Credit Card', 'Scotia Line of Credit']);
+});
+
+t('balance sheet follows the full report layout: cash, receivables, property/plant/equipment, loans, retained earnings and profit for the year', () => {
+  const A2 = [...L.DEFAULT_ACCOUNTS, { name: 'Savings account', type: 'Asset' }, { name: 'Prepaid expenses', type: 'Asset' }, { name: 'Office Laptop', type: 'Asset', subtype: 'Office equipment' }, { name: 'Car Finance Loan', type: 'Liability' }, { name: 'Opening Balance Equity', type: 'Equity' }];
+  const J2 = [
+    { ref: 'o', date: '2025-06-01', lines: [{ account: 'Business bank account', debit: 1000, credit: 0 }, { account: 'Opening Balance Equity', debit: 0, credit: 1000 }] },
+    { ref: 'p', date: '2025-07-01', lines: [{ account: 'Business bank account', debit: 300, credit: 0 }, { account: 'Rental revenue', debit: 0, credit: 300 }] },
+    { ref: 'q', date: '2026-02-01', lines: [{ account: 'Business bank account', debit: 200, credit: 0 }, { account: 'Rental revenue', debit: 0, credit: 200 }] },
+    { ref: 'r', date: '2026-02-02', lines: [{ account: 'Vehicles', debit: 5000, credit: 0 }, { account: 'Car Finance Loan', debit: 0, credit: 5000 }] },
+    { ref: 's', date: '2026-02-03', lines: [{ account: 'Office Laptop', debit: 800, credit: 0 }, { account: 'Business bank account', debit: 0, credit: 800 }] }];
+  const b = R.balanceSheet(J2, A2, '2026-03-31'), at = (l) => b.rows.find((r) => r.label === l), labels = b.rows.map((r) => r.label);
+  assert.ok(b.balanced);
+  let last = -1; for (const l of ['Assets', 'Current Assets', 'Cash and Cash Equivalent', 'Total Cash and Cash Equivalent', 'Accounts Receivable (A/R)', 'Total Current Assets', 'Non-current Assets', 'Property, plant and equipment', 'Motor Vehicles', 'Total Motor Vehicles', 'Office Equipment', 'Total Property, plant and equipment', 'Total Non-current Assets', 'Total Assets', 'Liabilities and Equity', 'Liabilities', 'Current Liabilities', 'Total Current Liabilities', 'Non-current Liabilities', 'Loans', 'Total Loans', 'Total Non-current Liabilities', 'Total Liabilities', 'Equity', 'Retained Earnings', 'Profit for the year', 'Total Equity', 'Total Liabilities and Equity']) { const i = labels.indexOf(l); assert.ok(i > last, l + ' missing or out of order'); last = i; }
+  assert.strictEqual(at('Total Cash and Cash Equivalent').amount, 700); assert.strictEqual(at('Total Motor Vehicles').amount, 5000); assert.strictEqual(at('Total Office Equipment').amount, 800); assert.strictEqual(at('Total Loans').amount, 5000);
+  assert.strictEqual(at('Retained Earnings').amount, 300); assert.strictEqual(at('Profit for the year').amount, 200); assert.strictEqual(at('Total Equity').amount, 1500);
+  const early = R.balanceSheet(J2, A2, '2025-12-31'); assert.strictEqual(early.rows.find((r) => r.label === 'Profit for the year').amount, 300); assert.strictEqual(early.rows.find((r) => r.label === 'Retained Earnings').amount, 0);
 });
 console.log(`\n${n} passed`);

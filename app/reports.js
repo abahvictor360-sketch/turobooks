@@ -11,31 +11,56 @@
   const CARD = /credit card|line of credit|\bvisa\b|mastercard|\bamex\b/i, PAYROLL_L = /payroll|\bcpp\b|\bei payable|income tax payable|federal|provincial|withholding|deductions payable/i;
   const sumOf = (list, bal) => r2(list.reduce((s, a) => s + (bal.get(a.name) || 0), 0));
 
-  /** Balance sheet as of `to` (cumulative). Net income is rolled into equity. */
+  /* Where an account sits on the balance sheet. A saved `subtype` wins; otherwise it is worked out from the name. */
+  const RE = { cash: /cash|bank|chequing|checking|savings|undeposited|clearing|turo receivable/i, ar: /receivable/i, otherCur: /prepaid|inventory|recoverable|deposit|input tax/i,
+    veh: /vehicle|motor|\bcars?\b|automobile/i, equip: /equipment/i, furn: /furniture/i, loan: /loan|financ(e|ing)|mortgage|lease/i };
+  const assetClass = (a) => {
+    const st = a.subtype;
+    if (st === 'Cash and cash equivalents') return 'cash'; if (st === 'Accounts receivable') return 'ar'; if (st === 'Other current asset') return 'otherCur';
+    if (st === 'Motor vehicles') return 'veh'; if (st === 'Office equipment') return 'equip'; if (st === 'Office furniture') return 'furn'; if (st === 'Other fixed asset') return 'fixed'; if (st === 'Other non-current asset') return 'otherNon';
+    if (RE.ar.test(a.name) && !/turo/i.test(a.name)) return 'ar'; if (RE.cash.test(a.name)) return 'cash'; if (RE.otherCur.test(a.name)) return 'otherCur';
+    if (RE.veh.test(a.name)) return 'veh'; if (RE.equip.test(a.name)) return 'equip'; if (RE.furn.test(a.name)) return 'furn'; return 'otherNon';
+  };
+  const liabClass = (a) => {
+    const st = a.subtype;
+    if (st === 'Credit card') return 'card'; if (st === 'Other current liability') return 'otherCur'; if (st === 'Payroll liability') return 'pay'; if (st === 'Loan (non-current)') return 'loan'; if (st === 'Other non-current liability') return 'otherNon';
+    if (/^accounts payable/i.test(a.name)) return 'ap'; if (CARD.test(a.name)) return 'card'; if (PAYROLL_L.test(a.name)) return 'pay'; if (RE.loan.test(a.name)) return 'loan'; if (CUR_L.test(a.name)) return 'otherCur'; return 'otherNon';
+  };
+
+  /** Balance sheet as of `to` (cumulative), grouped like a full report: Assets > Current / Non-current > groups; Liabilities > Current / Non-current > groups; Equity with retained earnings and profit for the year. */
   function balanceSheet(journals, accounts, to) {
     const bal = L.accountBalances(journals, accounts, null, to), of = (t) => accounts.filter((a) => a.type === t), rows = [];
-    const group = (title, list) => { rows.push(sec(title)); list.forEach((a) => rows.push(acc(a, bal.get(a.name) || 0))); rows.push(sub('Total ' + title, sumOf(list, bal))); };
-    const A = of('Asset'), Li = of('Liability'), E = of('Equity');
-    rows.push(sec('Assets')); group('Current Assets', A.filter((a) => CUR_A.test(a.name))); group('Non-current Assets', A.filter((a) => !CUR_A.test(a.name)));
-    const ta = sumOf(A, bal); rows.push(sub('Total Assets', ta, 'total'));
-    /* Liabilities and Equity > Liabilities > Current Liabilities > Accounts Payable, Credit Cards, other, Payroll Liabilities (indented by level). */
     const at = (lvl, row) => Object.assign(row, { lvl }), accAt = (lvl, a) => at(lvl, acc(a, bal.get(a.name) || 0));
-    const isAP = (a) => /^accounts payable/i.test(a.name), isCard = (a) => a.subtype === 'Credit card' || (!a.subtype && CARD.test(a.name)), isPay = (a) => PAYROLL_L.test(a.name);
-    const isCur = (a) => a.subtype === 'Other current liability' || isCard(a) || (!a.subtype && CUR_L.test(a.name)) || isAP(a);
-    const cur = Li.filter(isCur), ap = cur.filter(isAP), cards = cur.filter((a) => !isAP(a) && isCard(a)), pay = cur.filter((a) => !isAP(a) && !isCard(a) && isPay(a)), other = cur.filter((a) => !ap.includes(a) && !cards.includes(a) && !pay.includes(a));
+    const total = (lvl, label, list) => at(lvl, sub(label, sumOf(list, bal)));
+    /* A titled group of accounts with its total. `always` keeps the group even when empty (Cash, Receivables, Payables). */
+    const grp = (lvl, title, totalLabel, list, always) => { if (!list.length && !always) return; rows.push(at(lvl, sec(title))); list.forEach((a) => rows.push(accAt(lvl + 1, a))); rows.push(total(lvl, totalLabel, list)); };
+    const A = of('Asset'), Li = of('Liability'), E = of('Equity'), ac = (k) => A.filter((a) => assetClass(a) === k), lc = (k) => Li.filter((a) => liabClass(a) === k);
+
+    rows.push(at(0, sec('Assets'))); rows.push(at(1, sec('Current Assets')));
+    const cash = ac('cash'), ar = ac('ar'), oc = ac('otherCur');
+    grp(2, 'Cash and Cash Equivalent', 'Total Cash and Cash Equivalent', cash, true); grp(2, 'Accounts Receivable (A/R)', 'Total Accounts Receivable (A/R)', ar, true);
+    oc.forEach((a) => rows.push(accAt(2, a))); rows.push(total(1, 'Total Current Assets', [...cash, ...ar, ...oc]));
+    rows.push(at(1, sec('Non-current Assets')));
+    const ppeGroups = [['Motor Vehicles', ac('veh')], ['Office Equipment', ac('equip')], ['Office Furniture', ac('furn')], ['Other fixed assets', ac('fixed')]].filter(([, l]) => l.length), ppe = ppeGroups.flatMap(([, l]) => l), non = ac('otherNon');
+    if (ppe.length) { rows.push(at(2, sec('Property, plant and equipment'))); ppeGroups.forEach(([t, l]) => grp(3, t, 'Total ' + t, l)); rows.push(total(2, 'Total Property, plant and equipment', ppe)); }
+    non.forEach((a) => rows.push(accAt(2, a))); rows.push(total(1, 'Total Non-current Assets', [...ppe, ...non]));
+    const ta = sumOf(A, bal); rows.push(at(0, sub('Total Assets', ta, 'total')));
+
     rows.push(at(0, sec('Liabilities and Equity'))); rows.push(at(1, sec('Liabilities'))); rows.push(at(2, sec('Current Liabilities')));
-    rows.push(at(3, sec('Accounts Payable (A/P)'))); ap.forEach((a) => rows.push(accAt(4, a))); rows.push(at(3, sub('Total Accounts Payable (A/P)', sumOf(ap, bal))));
-    if (cards.length) { rows.push(at(3, sec('Credit Cards'))); cards.forEach((a) => rows.push(accAt(4, a))); rows.push(at(3, sub('Total Credit Cards', sumOf(cards, bal)))); }
-    other.forEach((a) => rows.push(accAt(3, a)));
-    if (pay.length) { rows.push(at(3, sec('Payroll Liabilities'))); pay.forEach((a) => rows.push(accAt(4, a))); rows.push(at(3, sub('Total for Payroll Liabilities', sumOf(pay, bal)))); }
-    rows.push(at(2, sub('Total Current Liabilities', sumOf(cur, bal))));
-    const longT = Li.filter((a) => !cur.includes(a));
-    if (longT.length) { rows.push(at(2, sec('Long-term Liabilities'))); longT.forEach((a) => rows.push(accAt(3, a))); rows.push(at(2, sub('Total Long-term Liabilities', sumOf(longT, bal)))); }
+    const ap = lc('ap'), cards = lc('card'), pay = lc('pay'), oth = lc('otherCur'), loans = lc('loan'), nonL = lc('otherNon');
+    grp(3, 'Accounts Payable (A/P)', 'Total Accounts Payable (A/P)', ap, true); grp(3, 'Credit Cards', 'Total Credit Cards', cards);
+    oth.forEach((a) => rows.push(accAt(3, a))); grp(3, 'Payroll Liabilities', 'Total for Payroll Liabilities', pay);
+    const curL = [...ap, ...cards, ...oth, ...pay]; rows.push(total(2, 'Total Current Liabilities', curL));
+    if (loans.length || nonL.length) { rows.push(at(2, sec('Non-current Liabilities'))); grp(3, 'Loans', 'Total Loans', loans); nonL.forEach((a) => rows.push(accAt(3, a))); rows.push(total(2, 'Total Non-current Liabilities', [...loans, ...nonL])); }
     const tl = sumOf(Li, bal); rows.push(at(1, sub('Total Liabilities', tl)));
-    rows.push(sec('Equity')); E.forEach((a) => rows.push(acc(a, bal.get(a.name) || 0)));
-    const ni = r2(sumOf(of('Income'), bal) - sumOf(of('Expense'), bal)); rows.push(sub('Net Income', ni));
-    const te = r2(sumOf(E, bal) + ni); rows.push(sub('Total Equity', te));
-    rows.push(sub('Total Liabilities and Equity', r2(tl + te), 'total'));
+
+    /* Equity: its accounts, then earnings. Profit for the year = this calendar year up to the report date; everything earlier is retained earnings. */
+    const net = (from, upTo) => { const b2 = L.accountBalances(journals, accounts, from, upTo); return r2(sumOf(of('Income'), b2) - sumOf(of('Expense'), b2)); };
+    const yearStart = ((to || new Date().toISOString().slice(0, 10)).slice(0, 4)) + '-01-01', allNI = net(null, to), profit = net(yearStart, to), retained = r2(allNI - profit);
+    rows.push(at(1, sec('Equity'))); E.forEach((a) => rows.push(accAt(2, a)));
+    rows.push(at(2, sub('Retained Earnings', retained, 'account'))); rows.push(at(2, sub('Profit for the year', profit, 'account')));
+    const te = r2(sumOf(E, bal) + allNI); rows.push(at(1, sub('Total Equity', te)));
+    rows.push(at(0, sub('Total Liabilities and Equity', r2(tl + te), 'total')));
     return { rows, balanced: Math.abs(ta - (tl + te)) < 0.005, totalAssets: ta, totalLE: r2(tl + te) };
   }
 
