@@ -93,6 +93,6 @@
     normalize(c) { c.active = String(c.active) !== 'false'; },
   });
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
-    change(e) { if (e.target.matches && e.target.matches('[data-acct-codes]')) { data.settings.useAccountCodes = e.target.checked; store.save(data); route(); toast(e.target.checked ? 'Account codes on' : 'Account codes off'); } },
+    change(e) { if (e.target.matches && e.target.matches('[data-acct-codes]')) { data.settings.showAccountCodes = e.target.checked; store.save(data); route(); toast(e.target.checked ? 'Account codes on' : 'Account codes off'); } },
   });
 })();
