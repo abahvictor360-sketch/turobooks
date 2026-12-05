@@ -30,7 +30,7 @@
     const t = rec.transactionId && txOf(rec.transactionId); if (!t) return '';
     const b = [];
     if (t.status !== 'Posted') b.push(`<button class="btn btn-secondary btn-sm" data-rev-tx="${esc(t.id)}">${t.status === 'Rejected' ? 'View' : 'Review'}</button>`);
-    else { b.push(`<button class="btn btn-secondary btn-sm" data-rev-tx="${esc(t.id)}">View</button>`); if (!t.paidFrom) b.push(t.paid ? `<button class="btn btn-secondary btn-sm" data-undopay="${esc(t.id)}">Undo payment</button>` : `<button class="btn btn-primary btn-sm" data-pay="${esc(t.id)}">${kind === 'invoice' ? 'Record receipt' : 'Record payment'}</button>`); }
+    else { b.push(`<button class="btn btn-secondary btn-sm" data-rev-tx="${esc(t.id)}">View</button>`); if (!t.paidFrom && !t.settledBy) b.push(t.paid ? `<button class="btn btn-secondary btn-sm" data-undopay="${esc(t.id)}">Undo payment</button>` : `<button class="btn btn-primary btn-sm" data-pay="${esc(t.id)}">${kind === 'invoice' ? 'Record receipt' : 'Record payment'}</button>`); }
     return b.join(' ');
   }
 

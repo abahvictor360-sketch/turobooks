@@ -110,13 +110,20 @@
   }
 
   /** Bank deposit settles a posted Turo transaction: Dr bank, Cr Turo receivable. Amounts must agree. */
-  function buildBankMatch(bank, tx) {
-    const amt = r2(bank.amount);
-    if (!(amt > 0)) throw new Error('Only deposits can be matched to Turo receivables.');
-    if (tx.status !== 'Posted') throw new Error('Post the transaction before matching it to a deposit.');
-    if (Math.abs(r2(tx.net) - amt) > 0.01) throw new Error(`The deposit (${amt.toFixed(2)}) must equal the amount due from Turo (${r2(tx.net).toFixed(2)}).`);
-    return { ref: 'BANK-' + tx.reference, date: bank.date, description: `Bank deposit · ${tx.reference}`,
-      lines: [{ account: 'Business bank account', debit: amt, credit: 0, description: bank.desc || 'Deposit' }, { account: 'Turo receivable', debit: 0, credit: amt, description: `Settles ${tx.reference}` }], debit: amt, credit: amt };
+  /** Match a bank row to an already-posted transaction.
+   *  - Already settled (paid from a bank account, or a payment/receipt journal exists): link only, no journal.
+   *  - Open bill: payment, Dr Accounts payable / Cr bank. Open sale or Turo trip: receipt, Dr bank / Cr receivable.
+   *  Returns { link: true } or { link: false, journal }. Throws when the amounts differ. */
+  function buildBankMatch(bank, tx, bankAccount) {
+    const amt = r2(Math.abs(bank.amount)), dep = bank.amount > 0, isExp = tx.transactionType === 'expense', bk = bankAccount || 'Business bank account';
+    if (tx.status !== 'Posted') throw new Error('Post the transaction before matching it to a bank row.');
+    if (dep === isExp) throw new Error(isExp ? 'A bank payment can only match an expense or bill.' : 'A bank deposit can only match a sale or Turo trip.');
+    if (Math.abs(r2(Math.abs(tx.net)) - amt) > 0.01) throw new Error(`The bank amount (${amt.toFixed(2)}) must equal the transaction amount (${r2(Math.abs(tx.net)).toFixed(2)}).`);
+    if (tx.paidFrom || tx.paid) return { link: true };
+    const other = isExp ? 'Accounts payable' : tx.transactionType === 'sale' ? 'Accounts receivable' : 'Turo receivable', d = bank.desc || (dep ? 'Deposit' : 'Payment');
+    const lines = isExp ? [{ account: other, debit: amt, credit: 0, description: `Settles ${tx.reference}` }, { account: bk, debit: 0, credit: amt, description: d }]
+      : [{ account: bk, debit: amt, credit: 0, description: d }, { account: other, debit: 0, credit: amt, description: `Settles ${tx.reference}` }];
+    return { link: false, journal: { ref: 'BANK-' + tx.reference, date: bank.date, description: `Bank ${dep ? 'deposit' : 'payment'} · ${tx.reference}`, lines, debit: amt, credit: amt } };
   }
 
   /** Post an imported bank row to any account. Deposit: Dr bank / Cr account. Withdrawal: Dr account / Cr bank. */

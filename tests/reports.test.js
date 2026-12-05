@@ -5,7 +5,7 @@ const A = L.DEFAULT_ACCOUNTS, T = L.DEFAULT_TAX_CODES;
 const post = (ref, date, lines, clearing) => L.buildJournal(ref, date, ref, lines, T, clearing).journal;
 const J = [
   { ...post('R1', '2026-01-10', L.linesFromTuro({ tripPrice: 500, fees: 100, feeTax: 13 })), },                       // Turo trip, due 387
-  { ...L.buildBankMatch({ amount: 387, date: '2026-01-15' }, { status: 'Posted', net: 387, reference: 'R1' }) },       // deposit settles it
+  { ...L.buildBankMatch({ amount: 387, date: '2026-01-15' }, { status: 'Posted', net: 387, reference: 'R1' }).journal },       // deposit settles it
   { ...post('E1', '2026-02-01', [{ name: 'Fuel', kind: 'expense', account: 'Fuel', amount: 100, taxCode: 'HST13', taxMode: 'exclusive', rate: 13 }], 'Accounts payable') }, // owes 113
   { ...L.buildPayment('payable', 'E1', '2026-02-10', 113) },
   { ...post('S1', '2026-02-05', [{ name: 'Rental', kind: 'income', account: 'Rental revenue', amount: 200, taxCode: 'HST13', taxMode: 'exclusive', rate: 13 }], 'Accounts receivable') }, // receivable 226

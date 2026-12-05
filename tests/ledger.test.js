@@ -43,12 +43,12 @@ t('expense posts to Accounts payable, not Turo receivable', () => {
   assert.deepStrictEqual(journal.lines.map((l) => [l.account, l.debit, l.credit]), [['Accounts payable', 0, 50], ['Fuel', 50, 0]]);
 });
 t('bank match: Dr bank / Cr receivable for the exact amount', () => {
-  const j = L.buildBankMatch({ amount: 387, date: '2026-01-05', desc: 'Turo payout' }, { status: 'Posted', net: 387, reference: 'R1' });
+  const m = L.buildBankMatch({ amount: 387, date: '2026-01-05', desc: 'Turo payout' }, { status: 'Posted', net: 387, reference: 'R1' }), j = m.journal; assert.strictEqual(m.link, false);
   assert.strictEqual(j.ref, 'BANK-R1'); assert.deepStrictEqual(j.lines.map((l) => [l.account, l.debit, l.credit]), [['Business bank account', 387, 0], ['Turo receivable', 0, 387]]);
 });
-t('bank match refuses withdrawals, unposted transactions and amount mismatches', () => {
+t('bank match refuses wrong direction, unposted transactions and amount mismatches', () => {
   const tx = { status: 'Posted', net: 387, reference: 'R1' };
-  assert.throws(() => L.buildBankMatch({ amount: -387 }, tx), /Only deposits/);
+  assert.throws(() => L.buildBankMatch({ amount: -387 }, tx), /only match/);
   assert.throws(() => L.buildBankMatch({ amount: 387 }, { ...tx, status: 'Pending review' }), /Post the transaction/);
   assert.throws(() => L.buildBankMatch({ amount: 380 }, tx), /must equal/);
 });
@@ -126,5 +126,15 @@ t('bank row tax excluded adds tax on top', () => {
   const pay = L.buildBankCategorize({ id: 'b6', date: 'd', amount: -100, desc: 'Repairs' }, 'Repairs', null, '', hst, 'excluded');
   assert.deepStrictEqual(pay.lines.map((l) => [l.account, l.debit, l.credit]), [['Repairs', 100, 0], ['HST recoverable', 13, 0], ['Business bank account', 0, 113]]);
   assert.strictEqual(pay.debit, 113);
+});
+t('bank match to a posted expense: already paid links only; open bill posts a payment from the chosen bank', () => {
+  const paid = { status: 'Posted', transactionType: 'expense', net: -113, reference: 'E1', paidFrom: 'Visa' };
+  assert.deepStrictEqual(L.buildBankMatch({ amount: -113, date: 'd' }, paid, 'Visa'), { link: true });
+  const bill = { status: 'Posted', transactionType: 'expense', net: 113, reference: 'E2' };
+  const m = L.buildBankMatch({ amount: -113, date: 'd', desc: 'Garage' }, bill, 'Savings');
+  assert.strictEqual(m.link, false);
+  assert.deepStrictEqual(m.journal.lines.map((l) => [l.account, l.debit, l.credit]), [['Accounts payable', 113, 0], ['Savings', 0, 113]]);
+  assert.deepStrictEqual(L.buildBankMatch({ amount: 50, date: 'd' }, { status: 'Posted', transactionType: 'sale', net: 50, reference: 'S1', paid: true }), { link: true });
+  assert.throws(() => L.buildBankMatch({ amount: 113 }, bill), /only match/);
 });
 console.log(`\n${n} passed`);

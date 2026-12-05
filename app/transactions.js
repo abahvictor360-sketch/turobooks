@@ -51,7 +51,7 @@
         ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>`
         : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${posted ? 'Edit' : 'Review'}</button>`) + delBtn(t);
       const settled = t.settledBy ? ' <span class="pill ok">Matched</span>' : (t.paid || (posted && t.paidFrom)) ? ' <span class="pill ok">Paid</span>' : '';
-      const payBtn = posted && kind !== 'turo' && !t.paidFrom ? (t.paid ? ` <button class="btn btn-secondary btn-sm" data-undopay="${esc(t.id)}">Undo payment</button>` : ` <button class="btn btn-secondary btn-sm" data-pay="${esc(t.id)}">${kind === 'sale' ? 'Record receipt' : 'Record payment'}</button>`) : '';
+      const payBtn = posted && kind !== 'turo' && !t.paidFrom && !t.settledBy ? (t.paid ? ` <button class="btn btn-secondary btn-sm" data-undopay="${esc(t.id)}">Undo payment</button>` : ` <button class="btn btn-secondary btn-sm" data-pay="${esc(t.id)}">${kind === 'sale' ? 'Record receipt' : 'Record payment'}</button>`) : '';
       const cells = kind === 'sale'
         ? `<td class="num">${posted ? money(t.net) : (total(t, 'income') ? money(total(t, 'income')) : '—')}</td>`
         : kind === 'turo'
@@ -167,7 +167,7 @@
     const posted = t.status === 'Posted';
     d.innerHTML = `<form method="dialog" class="dlg-body" novalidate>
       <div class="dlg-head"><h2 id="dlg-title">${currentNew ? (isT ? 'Add Turo trip' : kind === 'sale' ? 'New sales transaction' : 'New expense transaction') : posted ? `Edit posted ${isT ? 'transaction' : kind === 'sale' ? 'sale' : 'expense'}` : (isT ? 'Review transaction' : kind === 'sale' ? 'Review sale' : 'Review expense')}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
-      ${t.settledBy ? `<div class="callout">${icon('alert')} This transaction is matched to a bank deposit. Unmatch it on Bank Transactions before changing amounts.</div>` : ''}
+      ${t.settledBy ? `<div class="callout">${icon('alert')} This transaction is matched to a bank transaction. Unmatch it on Bank Transactions before changing amounts.</div>` : ''}
       ${t.paid ? `<div class="callout">${icon('alert')} This transaction has a recorded payment. Undo the payment before changing amounts.</div>` : ''}
       ${t.readStatus && !(t.lineItems || []).some((x) => Number(x.amount) > 0) ? `<div class="callout" style="margin-bottom:10px" role="status">${icon('alert')} ${esc(t.readStatus)}${t.readText ? `<details style="margin-top:6px"><summary>Text the reader saw</summary><p class="note" style="margin-top:6px;word-break:break-word">${esc(t.readText)}</p></details>` : ''}</div>` : ''}
       ${t.source ? `<p class="note" style="margin-bottom:10px">Source file: <b>${esc(t.source)}</b>. This record stays until you post or reject it.</p>` : ''}
@@ -259,7 +259,7 @@
 
   /* Rules every posting must pass (one receipt or many). Returns a message, or null when fine. */
   function validate(t) {
-    if (t.settledBy) return 'This transaction is matched to a bank deposit. Unmatch it first to change amounts.';
+    if (t.settledBy) return 'This transaction is matched to a bank transaction. Unmatch it first to change amounts.';
     if (t.paid) return 'This transaction has a recorded payment. Undo the payment first to change amounts.';
     if (kindOf(t) === 'expense' && !isBill(t) && !t.paidFrom) return 'Choose the bank account this was paid from (Paid from).';
     if (kindOf(t) === 'expense' && t.paidFrom && !data.accounts.some((a) => a.name === t.paidFrom)) return 'The account chosen in Paid from no longer exists. Choose another.';
