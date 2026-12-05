@@ -222,10 +222,15 @@ async function readTuroReceipt(f, doc) {
 /* Read an expense receipt (PDF text, or OCR of a photo) into the pending transaction created for it. Returns 'read', 'manual' or 'failed'. */
 async function readExpenseReceipt(f, doc) {
   const t = data.transactions.find((x) => x.id === doc.transactionId);
-  let p = null;
+  let p = null; window.lastReadError = ''; if (window.ExpenseReceipt) ExpenseReceipt.lastText = '';
   try { p = window.ExpenseReceipt ? await ExpenseReceipt.fromFile(f) : null; }
-  catch (e) { doc.status = `Uploaded — could not read the file (${e.message}); enter the figures by hand`; return 'failed'; }
-  if (!p || !t) { doc.status = 'Uploaded — no total found on it; enter the figures by hand'; return 'manual'; }
+  catch (e) { doc.status = `Uploaded — could not read the file (${e.message}); enter the figures by hand`; window.lastReadError = e.message; return 'failed'; }
+  if (!p || !t) {
+    const seen = String(window.ExpenseReceipt && ExpenseReceipt.lastText || '').replace(/\s+/g, ' ').trim();
+    if (t && seen) t.readText = seen.slice(0, 500);
+    doc.status = seen ? `Uploaded — a total could not be found in the text read from it (${seen.length} characters); enter the figures by hand` : 'Uploaded — no text could be read from it (is the photo sharp and the receipt flat?); enter the figures by hand';
+    return 'manual';
+  }
   ExpenseReceipt.applyTo(t, p, { accounts: data.accounts, taxCodes: data.taxCodes });
   const dup = data.transactions.some((x) => x !== t && x.transactionType === 'expense' && x.status !== 'Rejected' && x.date === t.date && x.receiptTotal === p.total && (x.supplier || '') === (t.supplier || ''));
   doc.status = `Read from ${p.via === 'photo' ? 'a photo, check every figure' : 'the PDF'} · ${t.supplier || 'supplier not found'} · ${money(p.total)}${dup ? ' · possible duplicate of an earlier receipt' : ''}`;
@@ -235,7 +240,7 @@ function receiptToast(results, extra) {
   const c = (k) => results.filter((r) => r === k).length, parts = [];
   if (c('read')) parts.push(`${c('read')} receipt${c('read') > 1 ? 's' : ''} read: figures filled in, review to post`);
   if (c('duplicate')) parts.push(`${c('duplicate')} skipped: reservation already uploaded`);
-  if (c('manual') + c('failed')) parts.push(`${c('manual') + c('failed')} need${c('manual') + c('failed') > 1 ? '' : 's'} the figures typed in`);
+  if (c('manual') + c('failed')) parts.push(`${c('manual') + c('failed')} need${c('manual') + c('failed') > 1 ? '' : 's'} the figures typed in${window.lastReadError ? ` (${window.lastReadError})` : ''}`);
   return parts.concat(extra || []).join(' · ') || 'Nothing uploaded';
 }
 async function processFiles() {

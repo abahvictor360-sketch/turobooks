@@ -195,10 +195,11 @@
     }
     if (!/\.(jpe?g|png|webp)$/i.test(name)) return null;
     const { text, conf } = await ocr(file), p = parse(text, { filename: name });
+    api.lastText = text;                                               // what the reader saw, so a failed read can be explained
     if (p) { p.via = 'photo'; p.ocrConfidence = Math.round(conf); }
     return p;
   }
 
-  const api = { parse, applyTo, findDate, fromFile, photoText, release };
+  const api = { parse, applyTo, findDate, fromFile, photoText, release, lastText: '' };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ExpenseReceipt = api;
 })(typeof window !== 'undefined' ? window : globalThis);
