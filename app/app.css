@@ -63,7 +63,8 @@ button,input,select{font:inherit;color:inherit}
 .note{font-size:12px;color:var(--color-muted)}
 .note.ok{color:var(--color-success)}.note.warn{color:var(--color-warning)}
 
-.tablewrap{position:relative;overflow:auto;margin:0 -6px}
+.tablewrap{position:relative;overflow:auto;margin:0 -6px;max-height:calc(100vh - 200px)}
+.tablewrap thead th{position:sticky;top:0;z-index:2;background:#f7f9fd}
 table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--color-muted);font-weight:650;padding:10px 8px;border-bottom:1px solid var(--color-line);white-space:nowrap}
 td{padding:12px 8px;border-bottom:1px solid #edf1f6;font-size:13px;white-space:nowrap}
