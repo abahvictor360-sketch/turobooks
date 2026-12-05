@@ -64,7 +64,8 @@
     defaults: () => ({ type: 'Asset', code: usesCodes() ? L.nextAccountCode(data.accounts, 'Asset') : '' }),
     fields: [{ key: 'code', label: 'Account code (optional)', showIf: () => usesCodes(), help: 'Suggested for you. Change it, or clear it to add the account without a code.' },
       { key: 'name', label: 'Account name', required: true, lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) },
-      { key: 'type', label: 'Account type', type: 'select', options: ['Asset', 'Liability', 'Equity', 'Income', 'Expense'], default: 'Asset', lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) }],
+      { key: 'type', label: 'Account type', type: 'select', options: ['Asset', 'Liability', 'Equity', 'Income', 'Expense'], default: 'Asset', lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) },
+      { key: 'subtype', label: 'Liability sub-type (liabilities only)', type: 'select', options: [['', 'Automatic'], ['Credit card', 'Credit card (reports under Credit Cards)'], ['Other current liability', 'Other current liability']], help: 'Decides where a liability appears on the Balance Sheet. Leave on Automatic unless it lands in the wrong place.' }],
     onFieldChange(d, k, cur, editing) {   // a new account's suggested code follows the type until the person types their own
       if (k !== 'type' || editing) return;
       const code = d.querySelector('#cf-code'); if (!code) return;

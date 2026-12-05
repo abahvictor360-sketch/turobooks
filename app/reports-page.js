@@ -19,8 +19,8 @@
   function root() {
     const rep = gen(), v = type === 'vehiclepl';
     const head = v ? '<th>Vehicle</th><th class="num">Revenue</th><th class="num">Expenses</th><th class="num">Net</th>' : '<th>Account</th><th class="num">Total</th>';
-    const body = rep.rows.map((r) => r.kind === 'section' ? `<tr class="section"><td colspan="${v ? 4 : 2}"><b>${esc(r.label)}</b></td></tr>`
-      : `<tr ${rowAttrs(r)}><td class="${r.kind === 'account' ? 'indent' : ''}">${r.kind === 'subtotal' || r.kind === 'total' ? `<b>${esc(r.label)}</b>` : esc(r.label)}</td>${v && r.revenue !== undefined ? `<td class="num">${money(r.revenue)}</td><td class="num">${money(r.expenses)}</td>` : v ? '<td></td><td></td>' : ''}<td class="num">${r.amount === undefined ? '' : (r.kind === 'subtotal' || r.kind === 'total' ? `<b>${money(r.amount)}</b>` : money(r.amount))}</td></tr>`).join('');
+    const body = rep.rows.map((r) => r.kind === 'section' ? `<tr class="section"><td colspan="${v ? 4 : 2}"${r.lvl ? ` style="padding-left:${12 + r.lvl * 16}px"` : ''}><b>${esc(r.label)}</b></td></tr>`
+      : `<tr ${rowAttrs(r)}><td class="${r.kind === 'account' && !r.lvl ? 'indent' : ''}"${r.lvl ? ` style="padding-left:${12 + r.lvl * 16}px"` : ''}>${r.kind === 'subtotal' || r.kind === 'total' ? `<b>${esc(r.label)}</b>` : esc(r.label)}</td>${v && r.revenue !== undefined ? `<td class="num">${money(r.revenue)}</td><td class="num">${money(r.expenses)}</td>` : v ? '<td></td><td></td>' : ''}<td class="num">${r.amount === undefined ? '' : (r.kind === 'subtotal' || r.kind === 'total' ? `<b>${money(r.amount)}</b>` : money(r.amount))}</td></tr>`).join('');
     const empty = !data.journals.length && !data.transactions.length;
     return `${type === 'balance' && !rep.balanced ? `<div class="err" role="alert">The balance sheet is out of balance. Check manual journals.</div>` : ''}
       <p class="note" style="margin-bottom:8px">Select a row to drill down to its source. ${empty ? 'No posted activity yet.' : ''}</p>

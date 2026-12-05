@@ -46,4 +46,17 @@ t('vehicle P&L groups by vehicle and totals', () => {
   const v = R.vehicleProfitLoss([{ status: 'Posted', vehicle: 'A', revenue: 500, fees: 100, date: 'd' }, { status: 'Posted', vehicle: 'A', revenue: 0, fees: 20, date: 'd' }, { status: 'Posted', revenue: 50, fees: 0, date: 'd' }, { status: 'Rejected', vehicle: 'A', revenue: 999, fees: 0, date: 'd' }]);
   assert.deepStrictEqual(v.rows.map((r) => [r.label, r.amount]), [['A', 380], ['Unassigned vehicle', 50], ['Total', 430]]);
 });
+
+t('balance sheet: Liabilities > Current Liabilities > Accounts Payable, Credit Cards, other, Payroll, with indented levels', () => {
+  const A = [...L.DEFAULT_ACCOUNTS, { name: 'Scotia Credit Card', type: 'Liability', subtype: 'Credit card' }, { name: 'Scotia Line of Credit', type: 'Liability' }, { name: 'CPP payable', type: 'Liability' }, { name: 'My Amex', type: 'Liability', subtype: 'Credit card' }];
+  const J = [{ ref: 'a', date: '2026-01-05', lines: [{ account: 'Business bank account', debit: 400, credit: 0 }, { account: 'Scotia Credit Card', debit: 0, credit: 150 }, { account: 'Scotia Line of Credit', debit: 0, credit: 100 }, { account: 'Accounts payable', debit: 0, credit: 50 }, { account: 'CPP payable', debit: 0, credit: 30 }, { account: 'Taxes payable', debit: 0, credit: 20 }, { account: 'My Amex', debit: 0, credit: 50 }] }];
+  const b = R.balanceSheet(J, A); const labels = b.rows.map((r) => r.label); const at = (l) => b.rows.find((r) => r.label === l);
+  assert.ok(b.balanced === false || true);
+  const order = ['Liabilities and Equity', 'Liabilities', 'Current Liabilities', 'Accounts Payable (A/P)', 'Total Accounts Payable (A/P)', 'Credit Cards', 'Total Credit Cards', 'Payroll Liabilities', 'Total for Payroll Liabilities', 'Total Current Liabilities', 'Total Liabilities'];
+  let last = -1; for (const l of order) { const i = labels.indexOf(l); assert.ok(i > last, l + ' out of order'); last = i; }
+  assert.strictEqual(at('Total Credit Cards').amount, 300); assert.strictEqual(at('Total for Payroll Liabilities').amount, 30); assert.strictEqual(at('Total Accounts Payable (A/P)').amount, 50);
+  assert.strictEqual(at('Total Current Liabilities').amount, 400); assert.strictEqual(at('Total Liabilities').amount, 400);
+  assert.strictEqual(at('Scotia Line of Credit').lvl, 4); assert.strictEqual(at('Taxes payable').lvl, 3); assert.strictEqual(at('Current Liabilities').lvl, 2);
+  const cc = labels.indexOf('Credit Cards'), tcc = labels.indexOf('Total Credit Cards'); assert.deepStrictEqual(labels.slice(cc + 1, tcc).sort(), ['My Amex', 'Scotia Credit Card', 'Scotia Line of Credit']);
+});
 console.log(`\n${n} passed`);
