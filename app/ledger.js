@@ -120,15 +120,17 @@
   }
 
   /** Post an imported bank row to any account. Deposit: Dr bank / Cr account. Withdrawal: Dr account / Cr bank. */
-  function buildBankCategorize(bank, account, bankAccount, description, taxCode) {
-    const amt = r2(Math.abs(bank.amount));
+  function buildBankCategorize(bank, account, bankAccount, description, taxCode, taxMode) {
+    let amt = r2(Math.abs(bank.amount));
     if (!account) throw new Error('Choose the account this belongs to.');
     if (!(amt > 0)) throw new Error('The bank row has no amount.');
     const bk = bankAccount || 'Business bank account';
     if (account === bk) throw new Error('Choose a different account from the bank account itself.');
     const dep = bank.amount > 0, d = description || bank.desc || (dep ? 'Deposit' : 'Payment');
-    /* The bank amount already includes tax: split it out. Deposits owe output tax, payments recover input tax. */
-    const rate = taxCode && taxCode.rate > 0 ? Number(taxCode.rate) : 0, tax = rate ? r2(amt * rate / (100 + rate)) : 0, base = r2(amt - tax);
+    /* Tax included (default): the bank amount already contains the tax, so split it out. Tax excluded: add the tax on top. Deposits owe output tax, payments recover input tax. */
+    const rate = taxCode && taxCode.rate > 0 ? Number(taxCode.rate) : 0, excl = taxMode === 'excluded';
+    let tax = rate ? (excl ? r2(amt * rate / 100) : r2(amt * rate / (100 + rate))) : 0, base = excl ? amt : r2(amt - tax);
+    if (excl) amt = r2(base + tax);          // tax excluded: the amount is before tax, the tax is added on top of it
     const taxAcc = dep ? (taxCode && taxCode.outputTaxAccount) || 'Taxes payable' : (taxCode && taxCode.inputTaxAccount) || 'HST recoverable';
     const mk = (acct, debit, credit, desc) => ({ account: acct, debit, credit, description: desc || d });
     const lines = [mk(bk, dep ? amt : 0, dep ? 0 : amt), mk(account, dep ? 0 : base, dep ? base : 0)];

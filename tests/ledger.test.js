@@ -121,4 +121,10 @@ t('bank account list includes banks and credit cards, default first', () => {
   const j = L.buildBankCategorize({ id: 'b9', date: 'd', amount: -60, desc: 'x' }, 'Fuel', 'Visa');
   assert.deepStrictEqual(j.lines.map((x) => [x.account, x.debit, x.credit]), [['Fuel', 60, 0], ['Visa', 0, 60]]);
 });
+t('bank row tax excluded adds tax on top', () => {
+  const hst = T.find((c) => c.code === 'HST13');
+  const pay = L.buildBankCategorize({ id: 'b6', date: 'd', amount: -100, desc: 'Repairs' }, 'Repairs', null, '', hst, 'excluded');
+  assert.deepStrictEqual(pay.lines.map((l) => [l.account, l.debit, l.credit]), [['Repairs', 100, 0], ['HST recoverable', 13, 0], ['Business bank account', 0, 113]]);
+  assert.strictEqual(pay.debit, 113);
+});
 console.log(`\n${n} passed`);
