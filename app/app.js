@@ -47,7 +47,7 @@ const NAV = [
     { id: 'expenses', label: 'Other Expense Receipts' },
     { id: 'bank', label: 'Bank Transactions' } ] },
   { group: 'bills', label: 'Bills & Expenses', icon: 'bill', items: [
-    { id: 'bills', label: 'Bills' }, { id: 'suppliers', label: 'Suppliers' } ] },
+    { id: 'bills', label: 'Bills' }, { id: 'expenselist', label: 'Expenses' }, { id: 'suppliers', label: 'Suppliers' } ] },
   { group: 'sales', label: 'Sales & Invoices', icon: 'invoice', items: [
     { id: 'salesoverview', label: 'Overview' }, { id: 'salestransactions', label: 'Sales Transactions' },
     { id: 'invoices', label: 'Invoices' }, { id: 'salesorders', label: 'Sales Order' } ] },
@@ -158,7 +158,7 @@ function documents() {
     ${staged.length ? `<ul class="filelist" aria-label="Files ready to process">${list}</ul>` : ''}
     <div class="actions" style="margin-top:14px">
       <button class="btn btn-primary" data-action="process" ${staged.length ? '' : 'disabled'}>Process ${staged.length ? staged.length + ' ' : ''}selected file${staged.length === 1 ? '' : 's'}</button></div>
-    <p class="callout">Turo trip receipt PDFs are read automatically and CSV bank files are imported. Other photos, scanned PDFs and Excel files are saved as pending entries for you to fill in. Expense receipts are read on the Other Expense Receipts page.</p>
+    <p class="callout">Turo trip receipt PDFs are read automatically and CSV bank files are imported. Photos of Turo receipts are read too (check them). Other files are saved as pending entries for you to fill in. Expense receipts are read on the Other Expense Receipts page.</p>
   </section>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-docs"><h2 id="h-docs">Uploaded documents</h2>
     ${rows ? `<div class="tablewrap"><table><thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -199,9 +199,11 @@ function registerUpload(f, transactionType) {
 /* Read a Turo trip receipt PDF into the pending transaction created for it. Returns a short result for the toast. */
 async function readTuroReceipt(f, doc) {
   const t = data.transactions.find((x) => x.id === doc.transactionId);
-  let p = null;
-  try { p = window.TuroReceipt ? await TuroReceipt.fromFile(f) : null; }
-  catch (e) { doc.status = 'Uploaded — could not read the PDF; enter the figures by hand'; return 'failed'; }
+  let p = null; const photo = /\.(jpe?g|png|webp)$/i.test(f.name);
+  try {
+    if (photo) { const r = window.ExpenseReceipt && window.TuroReceipt ? await ExpenseReceipt.photoText(f, (x) => TuroReceipt.parse(x)) : null; p = r ? TuroReceipt.parse(r.text) : null; }   // photos and screenshots: on-device OCR, then the same reader as a PDF
+    else p = window.TuroReceipt ? await TuroReceipt.fromFile(f) : null;
+  } catch (e) { doc.status = `Uploaded — could not read the ${photo ? 'photo' : 'PDF'}; enter the figures by hand`; return 'failed'; }
   if (!p || !t) { doc.status = 'Uploaded — not recognised as a Turo trip receipt; enter the figures by hand'; return 'manual'; }
   const dup = p.reservationId && data.transactions.find((x) => x !== t && String(x.reference) === p.reservationId && x.status !== 'Rejected');
   if (dup) {
@@ -209,7 +211,8 @@ async function readTuroReceipt(f, doc) {
     return 'duplicate';
   }
   TuroReceipt.applyTo(t, p);
-  doc.status = `Extracted · reservation ${p.reservationId || '—'} · review to post`;
+  if (photo) t.fromPhoto = true;   // OCR can misread: a photo is never posted in bulk until a person has opened it
+  doc.status = photo ? `Read from a photo · reservation ${p.reservationId || '—'} · check every figure, then post` : `Extracted · reservation ${p.reservationId || '—'} · review to post`;
   return 'read';
 }
 /* Read an expense receipt (PDF text, or OCR of a photo) into the pending transaction created for it. Returns 'read', 'manual' or 'failed'. */
@@ -249,8 +252,8 @@ async function processFiles() {
         }
         doc.status = 'Imported';
       } else doc.status = 'Uploaded — no rows found';
-    } else if (ext === 'pdf') results.push(await readTuroReceipt(f, doc));
-    else { doc.status = 'Uploaded — photos are not read automatically; enter the figures by hand'; results.push('manual'); }
+    } else if (ext === 'pdf' || ['jpg', 'jpeg', 'png', 'webp'].includes(ext)) results.push(await readTuroReceipt(f, doc));
+    else { doc.status = 'Uploaded — this file type is not read automatically; enter the figures by hand'; results.push('manual'); }
   }
   staged = []; store.save(data); route();
   toast(receiptToast(results, bankRows ? [`${bankRows} bank rows imported`] : []));

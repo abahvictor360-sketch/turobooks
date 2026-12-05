@@ -86,6 +86,9 @@ t('bulk plan: refuses what a person should look at first', () => {
   assert.match(why({ hostEarnings: 149.17 }).reason, /host earnings/i);     // stated earnings do not equal total - fees - tax
   assert.match(why({ tripTotal: 200 }).reason, /trip total/i);                 // trip price, discounts and extras do not add up
 });
+t('bulk plan: a receipt read from a photo is never ready until a person has opened it', () => {
+  const p = L.planTuroPosting(TURO({ fromPhoto: true }), { journals: [], taxCodes: T }); assert.ok(!p.ok); assert.match(p.reason, /photo/);
+});
 t('bulk plan: saved line items (edited by hand) are used instead of the parsed figures', () => {
   const p = L.planTuroPosting(TURO({ lineItems: [{ name: 'Trip', kind: 'income', account: 'Rental revenue', amount: 100, taxCode: 'NO-TAX', taxMode: 'none', rate: 0 }] }), { journals: [], taxCodes: T });
   assert.ok(p.ok); assert.strictEqual(p.net, 100);

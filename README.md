@@ -18,7 +18,7 @@ double-entry journals, reconcile the bank and run financial reports.
 It also keeps `README.md`, `docs/`, `tests/`, `design-system/`, `admin/` and `.claude/` from being served, and adds basic security headers.
 
 ## What is in the app
-Dashboard · Documents & imports · Transactions (Turo trips, expense receipts, bank) · Bills & Expenses (bills, suppliers) ·
+Dashboard · Documents & imports · Transactions (Turo trips, expense receipts, bank) · Bills & Expenses (bills, expenses, suppliers) ·
 Sales & Invoices (overview, sales transactions, invoices, sales orders) · Payroll (overview, employees, taxes) ·
 Customers · Vehicles · Chart of accounts · Tax codes · General ledger · Financial reports · Bank reconciliation · Settings.
 
@@ -93,6 +93,7 @@ if per-table SQL reporting or shared accountant access is ever needed.
   Accounts on Accounting see a locked *Payroll* item that explains the add-on. Old ids map across: `fleet` is Accounting + Payroll; `starter` and `host` are Accounting.
   Billing runs on Stripe (Checkout, 14-day trial, customer portal); the plan is kept in `turobook_subscriptions`, written only by a signed webhook, and the database refuses payroll changes without the payroll plan.
   Setup steps: [`docs/billing.md`](docs/billing.md). **Billing is built and tested but not switched on until the migration, functions and Stripe keys are set up.** Prices are placeholders.
+- **Turo receipt photos and screenshots are read too** (same on-device OCR). A receipt read from a photo is never posted in bulk: it is listed as needing a check until a person opens it.
 - **Expense receipts are read too** (`app/expense-receipt.js`): a PDF's text, or a photo read by on-device OCR (tesseract.js from jsDelivr, loaded on first use; photos are not uploaded anywhere). Supplier, date, total, tax and a suggested account are filled in as one expense line, tax excluded (e.g. 15.33 + HST15 = 17.63). It is only ever a suggestion: the receipt stays Pending review, and a total that cannot be found falls back to typing it in. OCR can misread, so the status says to check every figure.
 - **Bulk upload (Turo transactions only):** on Transactions → Turo you can choose many receipts, a whole folder, or drag them in (PDF, JPG, PNG, WebP; up to 200 files of 15 MB each).
   Receipts are read one at a time and added as *Pending review*. Select rows to post or reject them together. Nothing is posted unseen if its stated

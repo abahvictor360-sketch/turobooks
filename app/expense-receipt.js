@@ -146,6 +146,18 @@
     } finally { release(); }
     return { text, conf };
   }
+  /* OCR a photo with several layout guesses, one pass at a time, stopping at the first whose text `accept` likes (returns that pass's text alone). */
+  async function photoText(file, accept) {
+    const w = await getWorker(), img = await prepare(file); let text = '', conf = 0;
+    try {
+      for (const psm of ['4', '3', '6']) {
+        await w.setParameters({ tessedit_pageseg_mode: psm });
+        const a = (await within(w.recognize(img), 90000)).data; text = a.text; conf = a.confidence;
+        if (!accept || accept(text)) break;
+      }
+    } finally { release(); }
+    return { text, conf };
+  }
   /** File -> parsed receipt (with .via), or null when nothing usable was found. Throws if a reader cannot load or the photo cannot be opened. */
   async function fromFile(file) {
     const name = file.name || '';
@@ -159,6 +171,6 @@
     return p;
   }
 
-  const api = { parse, applyTo, findDate, fromFile, release };
+  const api = { parse, applyTo, findDate, fromFile, photoText, release };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ExpenseReceipt = api;
 })(typeof window !== 'undefined' ? window : globalThis);

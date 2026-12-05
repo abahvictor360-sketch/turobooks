@@ -71,8 +71,7 @@
       S.progress.i = done; S.progress.name = f.name; updateProgress();
       const doc = registerUpload(f, 'turo'); let outcome;
       try {
-        if (extOf(f.name) === 'pdf') outcome = await readTuroReceipt(f, doc);
-        else { doc.status = 'Uploaded — photos are not read automatically; enter the figures by hand'; outcome = 'manual'; }
+        outcome = await readTuroReceipt(f, doc);
       } catch { doc.status = 'Uploaded — could not be read; enter the figures by hand'; outcome = 'failed'; }
       const t = tx(doc.transactionId), plan = t && outcome === 'read' ? L.planTuroPosting(t, ctx()) : null;
       rows.push({ name: f.name, outcome, id: t ? t.id : null, reference: t && outcome === 'read' ? t.reference : '', guest: t ? t.guest || '' : '', net: t ? t.hostEarnings || 0 : 0,
@@ -110,7 +109,7 @@
     const n = S.staged.length, total = S.staged.reduce((a, f) => a + f.size, 0), shown = S.staged.slice(0, 100), off = S.running ? 'disabled' : '';
     const list = shown.map((f, i) => `<li><span class="fname">${esc(f.name)}</span><span class="note">${bytes(f.size)}</span><button type="button" class="btn-ghost" data-bulk-unstage="${i}" aria-label="Remove ${esc(f.name)}" ${off}>${icon('x')}</button></li>`).join('');
     return `<section class="panel" aria-labelledby="h-up"><h2 id="h-up">Upload Turo trip receipts</h2>
-      <p class="sub-t" style="margin:-6px 0 12px">Add one receipt or hundreds. Drop files or a whole folder, or choose them. Turo receipt PDFs are read automatically; photos are saved for you to fill in. Nothing is posted to the general ledger until you review and post it.</p>
+      <p class="sub-t" style="margin:-6px 0 12px">Add one receipt or hundreds. Drop files or a whole folder, or choose them. Turo receipts are read automatically (PDFs and photos; a photo always needs your check before it is posted). Nothing is posted to the general ledger until you review and post it.</p>
       <div class="drop bulk-drop" data-bulk-drop>
         <label for="bulkInput" class="bulk-pick">${icon('upload')}<strong>Drop receipts or a folder here, or choose files</strong><span class="note">PDF, JPG, PNG or WEBP · up to ${MAX_FILES} files at a time, 15 MB each</span>
           <input id="bulkInput" type="file" multiple class="sr" accept=".pdf,.jpg,.jpeg,.png,.webp" ${off}></label>

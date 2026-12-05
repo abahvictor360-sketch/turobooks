@@ -146,6 +146,7 @@
   function planTuroPosting(t, ctx) {
     const journals = (ctx && ctx.journals) || [], taxCodes = (ctx && ctx.taxCodes) || [];
     if (t.status !== 'Pending review') return { ok: false, reason: `Already ${String(t.status || 'processed').toLowerCase()}.` };
+    if (t.fromPhoto) return { ok:false, reason:'Read from a photo: open it, check the figures, then post.' };
     if (t.settledBy || t.paid) return { ok: false, reason: 'Matched to a deposit or paid: open it to change it.' };
     if (!String(t.reference || '').trim()) return { ok: false, reason: 'No reservation number yet. Open it and enter one.' };
     if (!t.date) return { ok: false, reason: 'No date yet. Open it and choose one.' };

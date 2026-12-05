@@ -11,7 +11,7 @@
   let upStaged = { turo: [], expense: [], sale: [] }, current = null, currentNew = false;
   const CFG = {
     turo: { title: 'Turo Transactions', sub: 'Upload and review Turo trip receipts, extracted earnings and fees, and approve accounting entries.', upTitle: 'Upload Turo trip receipt / invoice',
-      upHelp: 'Turo trip receipt PDFs are read automatically: reservation, guest, vehicle, dates, earnings, fees and HST are filled in. Photos (JPG, PNG, WEBP) are saved for you to fill in. Nothing is posted to the general ledger until you review and post it.', pick: 'Choose Turo receipts',
+      upHelp: 'Turo trip receipt PDFs are read automatically: reservation, guest, vehicle, dates, earnings, fees and HST are filled in. Photos and screenshots (JPG, PNG, WEBP) are read too, on this device: check every figure on those. Nothing is posted to the general ledger until you review and post it.', pick: 'Choose Turo receipts',
       empty: 'No Turo transactions yet', emptyHelp: 'Upload a receipt above or add a transaction manually.', clearing: 'Turo receivable', due: ['Due from Turo', 'Owed to Turo'], icon: 'swap', upload: true },
     expense: { title: 'Other Expense Receipts', sub: 'Upload supplier invoices and expense receipts as pictures or PDFs. Review the details and accounting lines before posting to the general ledger.', upTitle: 'Upload expense invoice / receipt',
       upHelp: 'PDF, JPG, PNG or WEBP. Photos and PDFs are read for you: supplier, date, total, tax and a suggested account are filled in (photos are read on this device and the first one takes a few seconds longer). Check every figure: each upload is saved as a pending transaction and nothing is posted until you review and post it.', pick: 'Choose invoices or receipts',
@@ -251,6 +251,28 @@
   /* ---------- Hooks into the app router/events ---------- */
   window.openReviewById = (id) => { const t = data.transactions.find((x) => x.id === id); if (t) openReview(t, false); };
   window.openNewTransaction = (kind) => openReview({ id: uid(), date: today(), reference: '', desc: '', type: kind === 'expense' ? 'Expense' : 'Turo trip', transactionType: kind === 'expense' ? 'expense' : kind === 'sale' ? 'sale' : 'turo', status: 'Pending review', revenue: 0, fees: 0 }, true);
+  /* Bills & Expenses → Expenses: every expense in one list (the receipts page above is where files are uploaded). */
+  function expenseList() {
+    const all = data.transactions.filter((t) => kindOf(t) === 'expense').slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+    const amt = (t) => (t.status === 'Posted' ? L.r2((t.fees || 0) + (t.tax || 0)) : total(t));
+    const live = all.filter((t) => t.status !== 'Rejected'), posted = all.filter((t) => t.status === 'Posted'), month = today().slice(0, 7), year = today().slice(0, 4);
+    const sum = (rows) => L.r2(rows.reduce((a, t) => a + amt(t), 0));
+    const rows = all.map((t) => {
+      const accts = [...new Set((t.lineItems || []).filter((x) => x.kind === 'expense').map((x) => x.account).filter(Boolean))].join(', ');
+      const act = t.status === 'Rejected' ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>` : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${t.status === 'Posted' ? 'Edit' : 'Review'}</button>`;
+      return `<tr><td>${esc(t.date)}</td><td>${esc(t.supplier || '—')}</td><td>${esc(t.desc || '')}</td><td>${esc(accts || '—')}</td><td class="num">${amt(t) ? money(amt(t)) : '—'}</td><td>${pill(t.status)}${t.paid ? ' <span class="pill ok">Paid</span>' : ''}</td><td>${act}</td></tr>`;
+    }).join('');
+    return `<div class="pagehead"><div><h1>Expenses</h1><p class="sub-t">Every expense receipt you have added, pending and posted.</p></div>
+      <div class="actions"><a class="btn btn-secondary" href="#/expenses">${icon('upload')}Upload receipts</a><button class="btn btn-primary" data-action="add-tx" data-kind="expense">${icon('plus')}Add expense</button></div></div>
+      <div class="grid stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="panel stat"><div class="label">This month (posted)</div><div class="value">${money(sum(posted.filter((t) => t.date.slice(0, 7) === month)))}</div></div>
+        <div class="panel stat"><div class="label">Year to date (posted)</div><div class="value">${money(sum(posted.filter((t) => t.date.slice(0, 4) === year)))}</div></div>
+        <div class="panel stat"><div class="label">Pending review</div><div class="value">${live.filter((t) => t.status === 'Pending review').length}</div></div></div>
+      <section class="panel" style="margin-top:14px" aria-labelledby="h-exp"><h2 id="h-exp">All expenses</h2>
+        ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Supplier</th><th>Description</th><th>Account</th><th class="num">Total</th><th>Status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+               : `<div class="empty">${icon('bill')}<h3>No expenses yet</h3><p>Upload a receipt or add an expense by hand.</p></div>`}</section>`;
+  }
+  window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { expenselist: expenseList });
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { transactions: () => view('turo'), expenses: () => view('expense'), salestransactions: () => view('sale') });
   async function upload(btn) {
     const kind = btn.dataset.kind, files = upStaged[kind]; if (!files.length || btn.disabled) return;
@@ -260,8 +282,7 @@
       if (kind === 'expense' && files.length > 1) btn.textContent = `Reading ${i + 1} of ${files.length}…`;
       const doc = registerUpload(f, kind);
       if (kind === 'expense') results.push(await readExpenseReceipt(f, doc));
-      else if (extOf(f.name) === 'pdf') results.push(await readTuroReceipt(f, doc));
-      else { doc.status = 'Uploaded — photos are not read automatically; enter the figures by hand'; results.push('manual'); }
+      else results.push(await readTuroReceipt(f, doc));
     }
     upStaged[kind] = []; store.save(data); route();
     toast(receiptToast(results));
