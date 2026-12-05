@@ -6,12 +6,17 @@
   const FILTERS = [['all', 'All'], ['unmatched', 'Unmatched'], ['matched', 'Matched']];
 
   const BANKACC = 'Business bank account';
-  const catOptions = (sel) => `<option value="">Choose account…</option>${L.ACCOUNT_KINDS.map(([g]) => { const list = data.accounts.filter((a) => a.type === g && a.name !== BANKACC); return list.length ? `<optgroup label="${esc(g)}">${list.map((a) => `<option value="${esc(a.name)}" ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}<option value="__new">+ Add new account…</option>`;
+  let impAcct = BANKACC;   // the bank or card account the next import belongs to
+  const bankOf = (b) => b.account || BANKACC;
+  const acctOpts = () => { const l = L.bankAccounts(data.accounts); if (!l.some((a) => a.name === impAcct)) impAcct = (l[0] || { name: BANKACC }).name; return l.map((a) => `<option value="${esc(a.name)}" ${a.name === impAcct ? 'selected' : ''}>${esc(a.name)}</option>`).join(''); };
+  const catOptions = (sel, bank) => `<option value="">Choose account…</option>${L.ACCOUNT_KINDS.map(([g]) => { const list = data.accounts.filter((a) => a.type === g && a.name !== (bank || BANKACC)); return list.length ? `<optgroup label="${esc(g)}">${list.map((a) => `<option value="${esc(a.name)}" ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}<option value="__new">+ Add new account…</option>`;
   /* Suggest the account used last time for the same description. */
   const suggest = (b) => { const p = data.bank.filter((x) => x.category && x.desc === b.desc).pop(); return p ? p.category : ''; };
 
   const taxOptions = (sel) => data.taxCodes.filter((c) => c.active !== false).map((c) => `<option value="${esc(c.code)}" ${c.code === (sel || 'NO-TAX') ? 'selected' : ''}>${esc(c.name || c.code)}</option>`).join('');
   const suggestTax = (b) => { const p = data.bank.filter((x) => x.category && x.desc === b.desc).pop(); return p ? p.taxCode || 'NO-TAX' : 'NO-TAX'; };
+
+  const find0 = (id) => bankOf(data.bank.find((b) => b.id === id) || {});
 
   function view() {
     const all = data.bank, shown = all.filter((b) => filter === 'all' || (filter === 'matched') === !!b.matched)
@@ -21,13 +26,13 @@
       const tx = b.matchedTo && data.transactions.find((t) => t.id === b.matchedTo);
       const action = b.matched
         ? `<button class="btn btn-secondary btn-sm" data-unmatch="${esc(b.id)}">${b.category ? 'Undo posting' : 'Unmatch'}</button>`
-        : `<select class="bank-cat" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b))}</select> <select class="bank-cat" data-banktax="${esc(b.id)}" aria-label="Tax for ${esc(b.desc)} (amount includes tax)">${taxOptions(suggestTax(b))}</select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` + (b.amount > 0 ? ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match Turo</button>` : '') + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button>`;
-      return `<tr><td>${esc(b.date)}</td><td>${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
+        : `<select class="bank-cat" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b), bankOf(b))}</select> <select class="bank-cat" data-banktax="${esc(b.id)}" aria-label="Tax for ${esc(b.desc)} (amount includes tax)">${taxOptions(suggestTax(b))}</select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` + (b.amount > 0 && bankOf(b) === BANKACC ? ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match Turo</button>` : '') + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button>`;
+      return `<tr><td>${esc(b.date)}</td><td>${esc(bankOf(b))}</td><td>${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
         <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}${b.taxCode && b.taxCode !== 'NO-TAX' ? ' · ' + esc(b.taxCode) : ''}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : ''}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
     }).join('');
     return `
     <div class="pagehead"><div><h1>Bank Transactions</h1><p class="sub-t">Import bank activity, then post each row to any account (asset, liability, equity, income or expense), or match deposits to Turo receivables.</p></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" data-postall>Post all with an account chosen</button><label class="btn btn-primary" for="bankInput">${icon('upload')}Import CSV<input id="bankInput" type="file" accept=".csv" class="sr"></label></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note" for="imp-acct">Import into</label><select id="imp-acct">${acctOpts()}</select><button class="btn btn-secondary" data-postall>Post all with an account chosen</button><label class="btn btn-primary" for="bankInput">${icon('upload')}Import CSV<input id="bankInput" type="file" accept=".csv" class="sr"></label></div></div>
     <div class="grid stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="panel stat"><div class="label">Imported rows</div><div class="value">${all.length}</div></div>
       <div class="panel stat"><div class="label">Deposits to match</div><div class="value">${unmatched.length}</div><div class="note ${unmatched.length ? 'warn' : 'ok'}">${money(unmatched.reduce((a, b) => a + b.amount, 0))}</div></div>
@@ -35,7 +40,7 @@
     </div>
     <section class="panel" aria-labelledby="h-bank"><div class="split"><h2 id="h-bank" style="margin:0">Imported bank transactions</h2>
       <div class="seg" role="group" aria-label="Filter">${FILTERS.map(([k, l]) => `<button type="button" data-bankfilter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div></div>
-      ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th>Match status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Amount</th><th>Match status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
              : `<div class="empty">${icon('bank')}<h3>${all.length ? 'Nothing in this filter' : 'No bank transactions yet'}</h3><p>${all.length ? 'Try another filter.' : 'Import a bank CSV with Date, Description and Amount columns.'}</p></div>`}
       <p class="note" style="margin-top:12px">Pick an account for a row and select Post: deposits go to Dr bank / Cr that account, payments to Dr that account / Cr bank. The account and tax code are remembered for the same description next time. Bank amounts are treated as tax-inclusive, so choose a tax code to split the tax out (it goes to Taxes payable on deposits and HST recoverable on payments). Use Match Turo to settle a Turo receivable.</p>
     </section>`;
@@ -51,8 +56,8 @@
     for (const r of rows.slice(1)) {
       const amt = parseFloat((r[ai] || '').replace(/[$,\s]/g, ''));
       if (!Number.isFinite(amt) || amt === 0) { bad++; continue; }
-      const rec = { id: uid(), date: (r[di] || today()).trim(), desc: (r[mi] || 'Bank import').trim(), amount: L.r2(amt), matched: false, source: file.name };
-      if (data.bank.some((b) => b.date === rec.date && b.desc === rec.desc && b.amount === rec.amount)) { dup++; continue; }
+      const rec = { id: uid(), date: (r[di] || today()).trim(), desc: (r[mi] || 'Bank import').trim(), amount: L.r2(amt), matched: false, source: file.name, account: impAcct };
+      if (data.bank.some((b) => b.date === rec.date && b.desc === rec.desc && b.amount === rec.amount && bankOf(b) === impAcct)) { dup++; continue; }
       data.bank.push(rec); added++;
     }
     if (added) data.documents.push({ id: uid(), name: file.name, type: 'CSV', date: today(), status: 'Imported' });
@@ -91,7 +96,7 @@
 
   function postRow(bank, account) {
     const ts = document.querySelector(`[data-banktax="${bank.id}"]`), code = data.taxCodes.find((c) => c.code === (ts ? ts.value : 'NO-TAX'));
-    const j = L.buildBankCategorize(bank, account, BANKACC, '', code);
+    const j = L.buildBankCategorize(bank, account, bankOf(bank), '', code);
     if (data.journals.some((x) => x.ref === j.ref)) throw new Error('This row is already posted.');
     j.source = 'Bank posting'; data.journals.push(j); bank.matched = true; bank.category = account; bank.taxCode = code ? code.code : 'NO-TAX'; return j;
   }
@@ -106,10 +111,11 @@
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { bank: view });
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
     change(e) {
+      if (e.target.id === 'imp-acct') impAcct = e.target.value;
       if (e.target.id === 'bankInput' && e.target.files[0]) importCSV(e.target.files[0]);
       if (e.target.matches && e.target.matches('[data-bankcat]') && e.target.value === '__new') {
         const sel = e.target; sel.value = '';
-        window.addAccountInline('asset', (acc) => { if (acc) { sel.innerHTML = catOptions(acc.name); sel.value = acc.name; } }, { all: true });
+        window.addAccountInline('asset', (acc) => { if (acc) { sel.innerHTML = catOptions(acc.name, find0(sel.dataset.bankcat)); sel.value = acc.name; } }, { all: true });
       }
     },
     click(e) {

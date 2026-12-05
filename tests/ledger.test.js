@@ -115,4 +115,10 @@ t('bank row splits tax out of the bank amount', () => {
   const dep = L.buildBankCategorize({ id: 'b5', date: '2026-01-03', amount: 113, desc: 'Fee' }, 'Rental revenue', null, '', hst);
   assert.deepStrictEqual(dep.lines.map((l) => [l.account, l.debit, l.credit]), [['Business bank account', 113, 0], ['Rental revenue', 0, 100], ['Taxes payable', 0, 13]]);
 });
+t('bank account list includes banks and credit cards, default first', () => {
+  const l = L.bankAccounts([{ name: 'Visa', type: 'Liability', subtype: 'Credit card' }, { name: 'Fuel', type: 'Expense' }, { name: 'Savings', type: 'Asset', subtype: 'Cash and cash equivalents' }, { name: 'Business bank account', type: 'Asset' }]).map((a) => a.name);
+  assert.deepStrictEqual(l, ['Business bank account', 'Visa', 'Savings']);
+  const j = L.buildBankCategorize({ id: 'b9', date: 'd', amount: -60, desc: 'x' }, 'Fuel', 'Visa');
+  assert.deepStrictEqual(j.lines.map((x) => [x.account, x.debit, x.credit]), [['Fuel', 60, 0], ['Visa', 0, 60]]);
+});
 console.log(`\n${n} passed`);

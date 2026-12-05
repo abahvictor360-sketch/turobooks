@@ -36,6 +36,9 @@
     if (a.type === 'Liability') return /^accounts payable/i.test(n) ? 'Accounts payable' : /credit card|line of credit|visa|mastercard|amex/i.test(n) ? 'Credit card' : /loan|mortgage|lease/i.test(n) ? 'Other non-current liability' : 'Other current liability';
     return { Equity: 'Equity', Income: 'Income', Expense: 'Expenses' }[a.type] || '';
   }
+  /** Accounts a bank or card statement can belong to: bank accounts and credit cards (the default business account first). */
+  const bankAccounts = (accounts) => accounts.filter((a) => (a.type === 'Asset' && subOf(a) === 'Cash and cash equivalents') || (a.type === 'Liability' && subOf(a) === 'Credit card'))
+    .sort((a, b) => (b.name === 'Business bank account') - (a.name === 'Business bank account'));
   const KIND_TYPE = { income: 'Income', expense: 'Expense', asset: 'Asset', liability: 'Liability' };
   const isDebitKind = (k) => k === 'expense' || k === 'asset';
 
@@ -206,6 +209,6 @@
     return String(n);
   }
   const accountLabel = (a, useCodes) => (useCodes !== false && a.code ? `${a.code} · ${a.name}` : a.name);
-  const api = { buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  const api = { buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);
