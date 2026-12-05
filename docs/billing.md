@@ -24,7 +24,15 @@ browser (Manage billing) ──► turobook-portal ──► Stripe customer por
 * The webhook ignores events for prices that are not Turobook's, drops events older than the one already stored, and answers 500 on a database failure so Stripe retries.
 * `requireSubscription` in `app/config.js` (default `false`): when `true`, an account without a live subscription sees only Billing and Settings. Left off, Accounting stays usable without a subscription; turn it on when you want a paywall.
 
-## One-time setup (do in Stripe TEST mode first)
+## Easiest way: set Stripe up from the Admin page
+1. Apply both migrations (`20261203000000_turobook_billing.sql` and `20261203010000_turobook_stripe_admin.sql`) and deploy the four functions (`turobook-checkout`, `turobook-portal`, `turobook-admin-stripe`, and `turobook-stripe-webhook` with `--no-verify-jwt`).
+2. Sign in as an admin → **Admin → Stripe billing**. Paste the Stripe secret key (start with `sk_test_…`). It is checked with Stripe and stored in Supabase Vault; it is never shown again (only the mode and last 4 characters).
+3. Press **Set up products, prices, webhook and portal**. This creates the two products, the four prices (from `plans.js`), the customer portal, and the webhook endpoint, and saves the webhook signing secret in Vault. It is safe to press again after changing prices.
+4. If the webhook already existed in Stripe, paste its signing secret (`whsec_…`) in the box that appears.
+
+The functions read secrets from Vault first and fall back to the function secrets below, so the manual route still works. `turobook-admin-stripe` refuses anyone who is not a Turobook admin (checked by the database, with the caller's own token).
+
+## Manual setup (do in Stripe TEST mode first)
 1. **Apply the migration** `supabase/migrations/20261203000000_turobook_billing.sql` (Supabase SQL editor, `supabase db push`, or the MCP `apply_migration`). It only adds `turobook_` objects.
 2. **Create the products and prices** (reads the key from your terminal only, never stored):
    `STRIPE_SECRET_KEY=sk_test_... node scripts/stripe-setup.mjs`

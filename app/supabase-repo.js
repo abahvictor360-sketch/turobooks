@@ -109,7 +109,12 @@
       location.href = data.url;
     };
     await read();
-    window.TUROBOOK_BILLING = { refresh: read, isAdmin, checkout: (plan, interval) => go('turobook-checkout', { plan, interval }), portal: () => go('turobook-portal', {}) };
+    const adminStripe = async (action, extra) => {      // admins only: the function checks again on the server
+      const { data, error } = await sb.functions.invoke('turobook-admin-stripe', { body: { action, ...extra } });
+      if (error) { let msg = ''; try { msg = (await error.context.json()).error; } catch { /* no body */ } throw new Error(msg || 'The Stripe setup service is not available yet. Deploy the turobook-admin-stripe function first.'); }
+      return data;
+    };
+    window.TUROBOOK_BILLING = { refresh: read, isAdmin, adminStripe, checkout: (plan, interval) => go('turobook-checkout', { plan, interval }), portal: () => go('turobook-portal', {}) };
   }
 
   async function start(session) {

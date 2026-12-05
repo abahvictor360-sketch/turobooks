@@ -258,3 +258,10 @@ details.tbl summary{cursor:pointer;color:var(--color-primary-strong);font-weight
 .addmenu-pop button,.addmenu-pop a{display:block;text-align:left;border:0;background:transparent;font:inherit;font-weight:600;color:var(--color-ink);padding:10px 12px;border-radius:10px;cursor:pointer;text-decoration:none}
 .addmenu-pop span{display:block;font-weight:400;font-size:12.5px;color:var(--color-muted);margin-top:2px}
 .addmenu-pop button:hover,.addmenu-pop a:hover,.addmenu-pop button:focus-visible,.addmenu-pop a:focus-visible{background:var(--color-primary-soft);outline:none}
+
+.stripe-status{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.stripe-status li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(20,40,90,.08)}
+#admin-stripe .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+#admin-stripe form{margin-top:14px}
+#admin-stripe code{word-break:break-all}
+#admin-stripe .note{padding:10px 12px;border-radius:10px;background:var(--color-warning-bg);color:var(--color-warning);margin:8px 0}
