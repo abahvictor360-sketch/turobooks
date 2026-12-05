@@ -26,11 +26,11 @@
   const PAID_SKIP = ['Turo receivable', 'Accounts receivable', 'Accounts payable', 'Taxes payable', 'HST recoverable', 'Vehicles'];
   const paidOptions = () => data.accounts.filter((a) => !PAID_SKIP.includes(a.name) && (a.type === 'Asset' || a.type === 'Liability' || a.name === "Owner's equity"));
   const isBill = (t) => t.source === 'Manual bill';
-  const defaultPaidFrom = (t) => (t.paidFrom !== undefined && (t.paidFrom || isBill(t)) ? t.paidFrom : isBill(t) ? '' : ((paidOptions().find((a) => a.type === 'Asset') || {}).name || ''));
+  const defaultPaidFrom = (t) => t.paidFrom || '';    // blank until a person chooses: never guess the account
   function paidHtml(t) {
     const cur = defaultPaidFrom(t), opt = (a) => `<option value="${esc(a.name)}" ${a.name === cur ? 'selected' : ''}>${esc(acctLabel(a))}</option>`;
     const banks = paidOptions().filter((a) => a.type === 'Asset'), other = paidOptions().filter((a) => a.type !== 'Asset');
-    return (isBill(t) ? '<option value="">Not paid yet: owed to the supplier (Accounts payable)</option>' : '') + banks.map(opt).join('')
+    return (isBill(t) ? '<option value="">Not paid yet: owed to the supplier (Accounts payable)</option>' : '<option value="">— Select bank account —</option>') + banks.map(opt).join('')
       + (other.length ? `<optgroup label="Credit card, loan or owner">${other.map(opt).join('')}</optgroup>` : '') + '<option value="__newbank">+ Add new bank account…</option>';
   }
   const clearingOf = (t, chosen) => (kindOf(t) === 'expense' && (chosen !== undefined ? chosen : t.paidFrom) ? (chosen !== undefined ? chosen : t.paidFrom) : CFG[kindOf(t)].clearing);
@@ -144,12 +144,12 @@
     const s = L.summarize(lines);
     dlg.querySelector('#sum').innerHTML = [['Income (incl. tax)', s.income], ['Expenses (incl. tax)', s.expense], ['Assets (incl. tax)', s.asset], ['Liabilities (incl. tax)', s.liability],
       ['Input tax', s.taxIn], ['Output tax', s.taxOut]].map(([l, v]) => `<div><span>${l}</span><b>${money(v)}</b></div>`).join('')
-      + `<div class="sum-total"><span>${(kindOf(current) === 'expense' && dlg.querySelector('#f-paid') && dlg.querySelector('#f-paid').value) ? 'Paid from ' + dlg.querySelector('#f-paid').value : CFG[kindOf(current)].due[s.clearing >= 0 ? 0 : 1]}</span><b>${money(Math.abs(s.clearing))}</b></div>`;
+      + `<div class="sum-total"><span>${(kindOf(current) === 'expense' && dlg.querySelector('#f-paid') && dlg.querySelector('#f-paid').value) ? 'Paid from ' + dlg.querySelector('#f-paid').value : (kindOf(current) === 'expense' && !isBill(current) && dlg.querySelector('#f-paid')) ? 'Paid from: not chosen yet' : CFG[kindOf(current)].due[s.clearing >= 0 ? 0 : 1]}</span><b>${money(Math.abs(s.clearing))}</b></div>`;
     const warn = L.turoChecks(readTuro(dlg));
     dlg.querySelector('#checks').innerHTML = warn.map((w) => `<div class="callout">${icon('alert')} ${esc(w)}</div>`).join('');
     const prev = dlg.querySelector('#journal');
     try {
-      const { journal } = L.buildJournal(dlg.querySelector('#f-ref').value || '—', '', '', readLines(dlg), data.taxCodes, clearingOf(current, dlg.querySelector('#f-paid') ? dlg.querySelector('#f-paid').value : undefined));
+      const { journal } = L.buildJournal(dlg.querySelector('#f-ref').value || '—', '', '', readLines(dlg), data.taxCodes, (kindOf(current) === 'expense' && !isBill(current) && dlg.querySelector('#f-paid') && !dlg.querySelector('#f-paid').value) ? '(choose Paid from)' : clearingOf(current, dlg.querySelector('#f-paid') ? dlg.querySelector('#f-paid').value : undefined));
       prev.innerHTML = `<table><thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${journal.lines.map((l) => `<tr><td>${esc(l.account)}</td><td class="num">${l.debit ? money(l.debit) : ''}</td><td class="num">${l.credit ? money(l.credit) : ''}</td></tr>`).join('')}</tbody>
         <tfoot><tr><td>Total</td><td class="num">${money(journal.debit)}</td><td class="num">${money(journal.credit)}</td></tr></tfoot></table><p class="note ok">${icon('check')} Balanced</p>`;
     } catch (e) { prev.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
@@ -256,7 +256,7 @@
   function validate(t) {
     if (t.settledBy) return 'This transaction is matched to a bank deposit. Unmatch it first to change amounts.';
     if (t.paid) return 'This transaction has a recorded payment. Undo the payment first to change amounts.';
-    if (kindOf(t) === 'expense' && !isBill(t) && !t.paidFrom) return 'Choose the bank account this was paid from.';
+    if (kindOf(t) === 'expense' && !isBill(t) && !t.paidFrom) return 'Choose the bank account this was paid from (Paid from).';
     if (kindOf(t) === 'expense' && t.paidFrom && !data.accounts.some((a) => a.name === t.paidFrom)) return 'The account chosen in Paid from no longer exists. Choose another.';
     if (!t.reference) return 'Enter a reference before posting.';
     if (!t.date) return 'Choose a transaction date.';
