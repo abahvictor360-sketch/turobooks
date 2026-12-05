@@ -102,7 +102,8 @@ function dashboard() {
   }).join('');
   return `
   <div class="pagehead"><div><h1>${greet}</h1><p class="sub-t">Here's your rental business financial overview.</p></div>
-    <div class="actions"><a class="btn btn-secondary" href="#/documents">${icon('upload')}Upload documents</a><button class="btn btn-primary" data-action="add-tx">${icon('plus')}Add transaction</button></div></div>
+    <div class="actions"><a class="btn btn-secondary" href="#/documents">${icon('upload')}Upload documents</a><div class="addmenu"><button class="btn btn-primary" id="addTxBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="addTxMenu">${icon('plus')}Add transaction${icon('chev')}</button>
+      <div class="addmenu-pop" id="addTxMenu" hidden role="group" aria-label="What do you want to add?"><button type="button" data-action="add-tx" data-kind="turo">Turo trip<span>A Turo reservation and its earnings</span></button><button type="button" data-action="add-tx" data-kind="expense">Expense<span>A receipt or supplier invoice</span></button><a href="#/documents">Bank statement<span>Import a CSV from your bank</span></a></div></div></div></div>
   <div class="grid stats">
     <div class="panel stat"><div class="label">Rental revenue</div><div class="value">${money(revenue)}</div><div class="note ok">From posted transactions</div></div>
     <div class="panel stat"><div class="label">Operating expenses</div><div class="value">${money(expenses)}</div><div class="note">Including platform fees</div></div>
@@ -294,6 +295,9 @@ document.getElementById('nav').addEventListener('click', (e) => {
 });
 const toastEl = document.getElementById('toast'); let tt;
 function toast(msg) { toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(tt); tt = setTimeout(() => (toastEl.hidden = true), 2600); }
+function closeAddMenu() { const m = document.getElementById('addTxMenu'), b = document.getElementById('addTxBtn'); if (m && !m.hidden) { m.hidden = true; if (b) b.setAttribute('aria-expanded', 'false'); } }
+document.addEventListener('click', (e) => { if (!e.target.closest('.addmenu')) closeAddMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const m = document.getElementById('addTxMenu'); if (m && !m.hidden) { closeAddMenu(); document.getElementById('addTxBtn').focus(); } } });
 view.addEventListener('click', (e) => {
   (window.TB_HOOKS || []).forEach((h) => h.click && h.click(e));
   const us = e.target.closest('[data-unstage]'); if (us) { staged.splice(+us.dataset.unstage, 1); route(); }
@@ -301,7 +305,10 @@ view.addEventListener('click', (e) => {
   const act = e.target.closest('[data-action]');
   if (act && act.dataset.action === 'process') processFiles();
   const add = e.target.closest('[data-action="add-tx"]');
-  if (add && window.openNewTransaction) window.openNewTransaction(add.dataset.kind);
+  if (add && window.openNewTransaction) { closeAddMenu(); window.openNewTransaction(add.dataset.kind); }
+  const addBtn = e.target.closest('#addTxBtn');
+  if (addBtn) { const m = document.getElementById('addTxMenu'), open = m.hidden; m.hidden = !open; addBtn.setAttribute('aria-expanded', String(open)); if (open) m.querySelector('button,a').focus(); }
+  else if (e.target.closest('#addTxMenu a')) closeAddMenu();
 });
 
 view.addEventListener('change', (e) => { (window.TB_HOOKS || []).forEach((h) => h.change && h.change(e)); if (e.target.id === 'fileInput') stage(e.target.files); });

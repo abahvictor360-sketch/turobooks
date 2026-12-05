@@ -138,7 +138,7 @@
     const d = document.createElement('dialog'); d.className = 'dlg'; d.setAttribute('aria-labelledby', 'dlg-title');
     const posted = t.status === 'Posted';
     d.innerHTML = `<form method="dialog" class="dlg-body" novalidate>
-      <div class="dlg-head"><h2 id="dlg-title">${currentNew ? (isT ? 'Add transaction' : kind === 'sale' ? 'New sales transaction' : 'New expense transaction') : posted ? `Edit posted ${isT ? 'transaction' : kind === 'sale' ? 'sale' : 'expense'}` : (isT ? 'Review transaction' : kind === 'sale' ? 'Review sale' : 'Review expense')}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
+      <div class="dlg-head"><h2 id="dlg-title">${currentNew ? (isT ? 'Add Turo trip' : kind === 'sale' ? 'New sales transaction' : 'New expense transaction') : posted ? `Edit posted ${isT ? 'transaction' : kind === 'sale' ? 'sale' : 'expense'}` : (isT ? 'Review transaction' : kind === 'sale' ? 'Review sale' : 'Review expense')}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
       ${t.settledBy ? `<div class="callout">${icon('alert')} This transaction is matched to a bank deposit. Unmatch it on Bank Transactions before changing amounts.</div>` : ''}
       ${t.paid ? `<div class="callout">${icon('alert')} This transaction has a recorded payment. Undo the payment before changing amounts.</div>` : ''}
       ${t.source ? `<p class="note" style="margin-bottom:10px">Source file: <b>${esc(t.source)}</b>. This record stays until you post or reject it.</p>` : ''}
