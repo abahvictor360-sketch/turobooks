@@ -47,7 +47,7 @@ const NAV = [
   { id: 'documents', label: 'Documents & imports', icon: 'upload' },
   { group: 'transactions', label: 'Transactions', icon: 'swap', open: true, items: [
     { id: 'transactions', label: 'Turo Transactions' },
-    { id: 'expenses', label: 'Other Expense Receipts' },
+    { id: 'expenses', label: 'Expense Receipt' },
     { id: 'bank', label: 'Bank Transactions' } ] },
   { group: 'bills', label: 'Bills & Expenses', icon: 'bill', items: [
     { id: 'bills', label: 'Bills' }, { id: 'expenselist', label: 'Expenses' }, { id: 'suppliers', label: 'Suppliers' } ] },
@@ -162,7 +162,7 @@ function documents() {
     ${staged.length ? `<ul class="filelist" aria-label="Files ready to process">${list}</ul>` : ''}
     <div class="actions" style="margin-top:14px">
       <button class="btn btn-primary" data-action="process" ${staged.length ? '' : 'disabled'}>Process ${staged.length ? staged.length + ' ' : ''}selected file${staged.length === 1 ? '' : 's'}</button></div>
-    <p class="callout">Turo trip receipt PDFs are read automatically and CSV bank files are imported. Photos of Turo receipts are read too (check them). Other files are saved as pending entries for you to fill in. Expense receipts are read on the Other Expense Receipts page.</p>
+    <p class="callout">Turo trip receipt PDFs are read automatically and CSV bank files are imported. Photos of Turo receipts are read too (check them). Other files are saved as pending entries for you to fill in. Expense receipts are read on the Expense Receipts page.</p>
   </section>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-docs"><h2 id="h-docs">Uploaded documents</h2>
     ${rows ? `<div class="tablewrap"><table><thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
