@@ -58,7 +58,7 @@
     txs.filter((t) => t.status === 'Posted' && inR(t.date, from, to)).forEach((t) => {
       const turo = (t.transactionType || 'turo') === 'turo';
       if (ar ? !(turo || t.transactionType === 'sale') : t.transactionType !== 'expense') return;
-      if (t.paid || t.settledBy) return;
+      if (t.paid || t.paidFrom || t.settledBy) return;
       const amt = ar ? t.net : -t.net; if (!(amt > 0.004)) return;
       const k = ar ? (turo ? (t.guest ? `${t.guest} (Turo)` : 'Turo (unassigned guest)') : t.customerName || 'Unassigned customer') : t.supplier || 'Unassigned supplier';
       m.set(k, r2((m.get(k) || 0) + amt));

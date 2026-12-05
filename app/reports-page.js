@@ -50,7 +50,7 @@
     const inR = (t) => (!from || t.date >= from) && (!to || t.date <= to);
     if (d.type === 'vehicle') return listTx(d.key, data.transactions.filter((t) => t.status === 'Posted' && (t.vehicle || 'Unassigned vehicle') === d.key && inR(t)));
     const ar = d.type === 'ar';
-    return listTx(d.key, data.transactions.filter((t) => t.status === 'Posted' && !t.paid && !t.settledBy && inR(t) && (ar ? ['turo', 'sale'].includes(t.transactionType || 'turo') : t.transactionType === 'expense')
+    return listTx(d.key, data.transactions.filter((t) => t.status === 'Posted' && !t.paid && !t.paidFrom && !t.settledBy && inR(t) && (ar ? ['turo', 'sale'].includes(t.transactionType || 'turo') : t.transactionType === 'expense')
       && (ar ? ((t.transactionType || 'turo') === 'turo' ? (t.guest ? `${t.guest} (Turo)` : 'Turo (unassigned guest)') : t.customerName || 'Unassigned customer') : t.supplier || 'Unassigned supplier') === d.key));
   }
 

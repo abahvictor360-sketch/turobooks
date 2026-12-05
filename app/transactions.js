@@ -21,6 +21,19 @@
   };
   /* Delete is offered for uploaded entries that are not posted: a wrong file or a duplicate can simply go. */
   const delBtn = (t) => (t.documentId && t.status !== 'Posted' ? ` <button class="btn btn-ghost btn-sm" data-deltx="${esc(t.id)}" aria-label="Delete upload ${esc(t.source || t.reference || '')}" title="Delete this upload">${icon('trash')}</button>` : '');
+  /* How an expense was paid. Blank = not paid yet, so it is owed to the supplier (Accounts payable). Otherwise the money came from that account
+     (a bank or cash account, a credit card, or the owner), so nothing is left payable. */
+  const PAID_SKIP = ['Turo receivable', 'Accounts receivable', 'Accounts payable', 'Taxes payable', 'HST recoverable', 'Vehicles'];
+  const paidOptions = () => data.accounts.filter((a) => !PAID_SKIP.includes(a.name) && (a.type === 'Asset' || a.type === 'Liability' || a.name === "Owner's equity"));
+  const isBill = (t) => t.source === 'Manual bill';
+  const defaultPaidFrom = (t) => (t.paidFrom !== undefined && (t.paidFrom || isBill(t)) ? t.paidFrom : isBill(t) ? '' : ((paidOptions().find((a) => a.type === 'Asset') || {}).name || ''));
+  function paidHtml(t) {
+    const cur = defaultPaidFrom(t), opt = (a) => `<option value="${esc(a.name)}" ${a.name === cur ? 'selected' : ''}>${esc(acctLabel(a))}</option>`;
+    const banks = paidOptions().filter((a) => a.type === 'Asset'), other = paidOptions().filter((a) => a.type !== 'Asset');
+    return (isBill(t) ? '<option value="">Not paid yet: owed to the supplier (Accounts payable)</option>' : '') + banks.map(opt).join('')
+      + (other.length ? `<optgroup label="Credit card, loan or owner">${other.map(opt).join('')}</optgroup>` : '') + '<option value="__newbank">+ Add new bank account…</option>';
+  }
+  const clearingOf = (t, chosen) => (kindOf(t) === 'expense' && (chosen !== undefined ? chosen : t.paidFrom) ? (chosen !== undefined ? chosen : t.paidFrom) : CFG[kindOf(t)].clearing);
   const kindOf = (t) => (t.transactionType === 'expense' ? 'expense' : t.transactionType === 'sale' ? 'sale' : 'turo');
   const total = (t, k) => L.r2((t.lineItems || []).filter((x) => x.kind === (k || 'expense')).reduce((a, x) => a + L.calculateLine(x).total, 0));
   const num = (v) => Number(v) || 0;
@@ -37,8 +50,8 @@
       const act = (t.status === 'Rejected'
         ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>`
         : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${posted ? 'Edit' : 'Review'}</button>`) + delBtn(t);
-      const settled = t.settledBy ? ' <span class="pill ok">Matched</span>' : t.paid ? ' <span class="pill ok">Paid</span>' : '';
-      const payBtn = posted && kind !== 'turo' ? (t.paid ? ` <button class="btn btn-secondary btn-sm" data-undopay="${esc(t.id)}">Undo payment</button>` : ` <button class="btn btn-secondary btn-sm" data-pay="${esc(t.id)}">${kind === 'sale' ? 'Record receipt' : 'Record payment'}</button>`) : '';
+      const settled = t.settledBy ? ' <span class="pill ok">Matched</span>' : (t.paid || (posted && t.paidFrom)) ? ' <span class="pill ok">Paid</span>' : '';
+      const payBtn = posted && kind !== 'turo' && !t.paidFrom ? (t.paid ? ` <button class="btn btn-secondary btn-sm" data-undopay="${esc(t.id)}">Undo payment</button>` : ` <button class="btn btn-secondary btn-sm" data-pay="${esc(t.id)}">${kind === 'sale' ? 'Record receipt' : 'Record payment'}</button>`) : '';
       const cells = kind === 'sale'
         ? `<td class="num">${posted ? money(t.net) : (total(t, 'income') ? money(total(t, 'income')) : '—')}</td>`
         : kind === 'turo'
@@ -131,12 +144,12 @@
     const s = L.summarize(lines);
     dlg.querySelector('#sum').innerHTML = [['Income (incl. tax)', s.income], ['Expenses (incl. tax)', s.expense], ['Assets (incl. tax)', s.asset], ['Liabilities (incl. tax)', s.liability],
       ['Input tax', s.taxIn], ['Output tax', s.taxOut]].map(([l, v]) => `<div><span>${l}</span><b>${money(v)}</b></div>`).join('')
-      + `<div class="sum-total"><span>${CFG[kindOf(current)].due[s.clearing >= 0 ? 0 : 1]}</span><b>${money(Math.abs(s.clearing))}</b></div>`;
+      + `<div class="sum-total"><span>${(kindOf(current) === 'expense' && dlg.querySelector('#f-paid') && dlg.querySelector('#f-paid').value) ? 'Paid from ' + dlg.querySelector('#f-paid').value : CFG[kindOf(current)].due[s.clearing >= 0 ? 0 : 1]}</span><b>${money(Math.abs(s.clearing))}</b></div>`;
     const warn = L.turoChecks(readTuro(dlg));
     dlg.querySelector('#checks').innerHTML = warn.map((w) => `<div class="callout">${icon('alert')} ${esc(w)}</div>`).join('');
     const prev = dlg.querySelector('#journal');
     try {
-      const { journal } = L.buildJournal(dlg.querySelector('#f-ref').value || '—', '', '', readLines(dlg), data.taxCodes, CFG[kindOf(current)].clearing);
+      const { journal } = L.buildJournal(dlg.querySelector('#f-ref').value || '—', '', '', readLines(dlg), data.taxCodes, clearingOf(current, dlg.querySelector('#f-paid') ? dlg.querySelector('#f-paid').value : undefined));
       prev.innerHTML = `<table><thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${journal.lines.map((l) => `<tr><td>${esc(l.account)}</td><td class="num">${l.debit ? money(l.debit) : ''}</td><td class="num">${l.credit ? money(l.credit) : ''}</td></tr>`).join('')}</tbody>
         <tfoot><tr><td>Total</td><td class="num">${money(journal.debit)}</td><td class="num">${money(journal.credit)}</td></tr></tfoot></table><p class="note ok">${icon('check')} Balanced</p>`;
     } catch (e) { prev.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
@@ -159,6 +172,7 @@
         <div class="field full"><label for="f-desc">Description</label><input id="f-desc" value="${esc(t.desc || '')}"></div>
         <div class="field"><label for="f-veh">Vehicle</label><select id="f-veh">${linkedOptions('f-veh', t.vehicle)}</select></div>
         ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : kind === 'sale' ? `<div class="field"><label for="f-customer">Customer</label><select id="f-customer">${linkedOptions('f-customer', t.customerName)}</select></div>` : `<div class="field"><label for="f-supplier">Supplier</label><select id="f-supplier">${linkedOptions('f-supplier', t.supplier)}</select></div>`}
+        ${kind === 'expense' ? `<div class="field full"><label for="f-paid">${isBill(t) ? 'Paid from' : 'Paid from (bank account)'}</label><select id="f-paid">${paidHtml(t)}</select><div class="note" style="margin-top:4px">${isBill(t) ? 'Leave on "Not paid yet" for a bill you will pay later; otherwise pick where the money came from.' : 'This receipt is already paid, so choose the bank account (or card) it came out of. It does not go to Accounts payable.'}</div></div>` : ''}
       </div>
       ${isT ? `<details class="turo" open><summary>Turo invoice details <span class="note">optional, used to cross-check the lines</span></summary>
         <div class="fieldgrid">${TURO_FIELDS.map(([k, l]) => `<div class="field"><label for="turo-${k}">${l}</label><input id="turo-${k}" data-turo="${k}" type="number" min="0" step="0.01" value="${t[k] ?? ''}"></div>`).join('')}</div>
@@ -181,6 +195,7 @@
     const t = current, turo = readTuro(d);
     Object.assign(t, { reference: d.querySelector('#f-ref').value.trim(), date: d.querySelector('#f-date').value, desc: d.querySelector('#f-desc').value.trim(),
       vehicle: d.querySelector('#f-veh').value.trim(), guest: d.querySelector('#f-guest') ? d.querySelector('#f-guest').value.trim() : t.guest, supplier: d.querySelector('#f-supplier') ? d.querySelector('#f-supplier').value.trim() : t.supplier,
+      paidFrom: d.querySelector('#f-paid') ? d.querySelector('#f-paid').value : t.paidFrom,
       customerName: d.querySelector('#f-customer') ? d.querySelector('#f-customer').value.trim() : t.customerName }, turo);
     return readLines(d);
   }
@@ -193,8 +208,14 @@
     d.addEventListener('close', () => d.remove());
     d.addEventListener('input', () => refresh(d));
     d.addEventListener('focusin', (e) => { if (e.target.classList && e.target.classList.contains('li-account') && e.target.value !== '__new') e.target.dataset.prev = e.target.value; });
+    d.addEventListener('focusin', (e) => { if (e.target.id === 'f-paid' && e.target.value !== '__newbank') e.target.dataset.prev = e.target.value; });
     d.addEventListener('focusin', (e) => { if (LINKED[e.target.id] && e.target.value !== '__newlinked') e.target.dataset.prev = e.target.value; });
     d.addEventListener('change', (e) => {
+      if (e.target.id === 'f-paid' && e.target.value === '__newbank') {
+        const sel = e.target, prev = sel.dataset.prev || '';
+        addAccountInline('asset', (acc) => { current.paidFrom = acc ? acc.name : prev; sel.innerHTML = paidHtml(current); sel.value = current.paidFrom; sel.dataset.prev = current.paidFrom; refresh(d); sel.focus(); });
+        return;
+      }
       if (LINKED[e.target.id] && e.target.value === '__newlinked') {
         const sel = e.target, id = sel.id, prev = sel.dataset.prev || ''; sel.value = prev;
         window.Crud.openFor(LINKED[id].coll, null, null, (v) => { sel.innerHTML = linkedOptions(id, v.name); sel.value = v.name; sel.dataset.prev = v.name; sel.focus(); });
@@ -235,6 +256,8 @@
   function validate(t) {
     if (t.settledBy) return 'This transaction is matched to a bank deposit. Unmatch it first to change amounts.';
     if (t.paid) return 'This transaction has a recorded payment. Undo the payment first to change amounts.';
+    if (kindOf(t) === 'expense' && !isBill(t) && !t.paidFrom) return 'Choose the bank account this was paid from.';
+    if (kindOf(t) === 'expense' && t.paidFrom && !data.accounts.some((a) => a.name === t.paidFrom)) return 'The account chosen in Paid from no longer exists. Choose another.';
     if (!t.reference) return 'Enter a reference before posting.';
     if (!t.date) return 'Choose a transaction date.';
     const prior = t._postedRef ? data.journals.find((j) => j.ref === t._postedRef) : undefined;
@@ -245,7 +268,7 @@
   /* Build the journal from `raw` lines and book it. Returns true when it replaced an earlier journal. Throws if the journal is invalid. */
   function commit(t, raw, isNew) {
     const prior = t._postedRef ? data.journals.find((j) => j.ref === t._postedRef) : undefined;
-    const out = L.buildJournal(t.reference, t.date, t.desc, raw, data.taxCodes, CFG[kindOf(t)].clearing);
+    const out = L.buildJournal(t.reference, t.date, t.desc, raw, data.taxCodes, clearingOf(t));
     const { journal, lines, summary: s } = out;
     journal.source = { turo: 'Turo trip', expense: 'Expense', sale: 'Sale' }[kindOf(t)];
     Object.assign(t, { lineItems: lines.map(({ base, tax, total, ...x }) => x), status: 'Posted', transactionType: kindOf(t), type: kindOf(t) === 'expense' ? 'Expense' : kindOf(t) === 'sale' ? 'Sale' : (t.type === 'Upload' ? 'Turo trip' : (t.type || 'Turo trip')),
@@ -277,7 +300,7 @@
       const accts = [...new Set((t.lineItems || []).filter((x) => x.kind === 'expense').map((x) => x.account).filter(Boolean))].join(', ');
       let act = t.status === 'Rejected' ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>` : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${t.status === 'Posted' ? 'Edit' : 'Review'}</button>`;
       act += delBtn(t);
-      return `<tr><td>${esc(t.date)}</td><td>${esc(t.supplier || '—')}</td><td class="desc-cell" title="${esc(t.desc || '')}">${esc(t.desc || '')}</td><td>${esc(accts || '—')}</td><td class="num">${amt(t) ? money(amt(t)) : '—'}</td><td>${pill(t.status)}${t.paid ? ' <span class="pill ok">Paid</span>' : ''}</td><td>${act}</td></tr>`;
+      return `<tr><td>${esc(t.date)}</td><td>${esc(t.supplier || '—')}</td><td class="desc-cell" title="${esc(t.desc || '')}">${esc(t.desc || '')}</td><td>${esc(accts || '—')}</td><td class="num">${amt(t) ? money(amt(t)) : '—'}</td><td>${pill(t.status)}${t.paid || (t.status === 'Posted' && t.paidFrom) ? ' <span class="pill ok">Paid</span>' : ''}</td><td>${act}</td></tr>`;
     }).join('');
     return `<div class="pagehead"><div><h1>Expenses</h1><p class="sub-t">Every expense receipt you have added, pending and posted.</p></div>
       <div class="actions"><a class="btn btn-secondary" href="#/expenses">${icon('upload')}Upload receipts</a><button class="btn btn-primary" data-action="add-tx" data-kind="expense">${icon('plus')}Add expense</button></div></div>
