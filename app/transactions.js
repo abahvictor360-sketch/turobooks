@@ -85,11 +85,13 @@
       <td><button type="button" class="btn-ghost" data-rmline aria-label="Remove line">${icon('trash')}</button></td></tr>`;
   }
   /* Create an account without leaving the review: a small dialog on top, then the new account is selected on that line. */
-  /* Vehicle list: Make Model Year (registration), from the Vehicles page; the current value is kept even if it is no longer listed. */
-  function vehicleOptions(cur) {
-    const list = data.vehicles.filter((v) => !['Inactive', 'Sold'].includes(v.status) || v.name === cur).map((v) => v.name);
+  /* Dropdowns linked to your records (vehicles, customers, suppliers); the current value is kept even if it is no longer listed. */
+  const LINKED = { 'f-veh': { coll: 'vehicles', none: 'No vehicle', hide: ['Inactive', 'Sold'] }, 'f-customer': { coll: 'customers', none: 'Select customer', hide: ['Inactive'] }, 'f-supplier': { coll: 'suppliers', none: 'Select supplier', hide: ['Inactive'] } };
+  const LABEL = { vehicles: 'vehicle', customers: 'customer', suppliers: 'supplier' };
+  function linkedOptions(id, cur) {
+    const L0 = LINKED[id], list = data[L0.coll].filter((x) => !L0.hide.includes(x.status) || x.name === cur).map((x) => x.name);
     if (cur && !list.includes(cur)) list.unshift(cur);
-    return `<option value="">— No vehicle —</option>${list.map((n) => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__newveh">+ Add new vehicle…</option>`;
+    return `<option value="">— ${L0.none} —</option>${list.map((n) => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__newlinked">+ Add new ${LABEL[L0.coll]}…</option>`;
   }
   function addAccountInline(kind, done) {
     const type = L.KIND_TYPE[kind], codes = usesCodes(), code = codes ? L.nextAccountCode(data.accounts, type) : '';
@@ -152,8 +154,8 @@
         <div class="field"><label for="f-ref">Reservation / reference</label><input id="f-ref" value="${esc(t.reference || '')}"></div>
         <div class="field"><label for="f-date">Transaction date</label><input id="f-date" type="date" value="${esc(t.date || today())}"></div>
         <div class="field full"><label for="f-desc">Description</label><input id="f-desc" value="${esc(t.desc || '')}"></div>
-        <div class="field"><label for="f-veh">Vehicle</label><select id="f-veh">${vehicleOptions(t.vehicle)}</select></div>
-        ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : kind === 'sale' ? `<div class="field"><label for="f-customer">Customer</label><input id="f-customer" list="cust" value="${esc(t.customerName || '')}"><datalist id="cust">${data.customers.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></div>` : `<div class="field"><label for="f-supplier">Supplier</label><input id="f-supplier" list="supl" value="${esc(t.supplier || '')}"><datalist id="supl">${data.suppliers.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist></div>`}
+        <div class="field"><label for="f-veh">Vehicle</label><select id="f-veh">${linkedOptions('f-veh', t.vehicle)}</select></div>
+        ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : kind === 'sale' ? `<div class="field"><label for="f-customer">Customer</label><select id="f-customer">${linkedOptions('f-customer', t.customerName)}</select></div>` : `<div class="field"><label for="f-supplier">Supplier</label><select id="f-supplier">${linkedOptions('f-supplier', t.supplier)}</select></div>`}
       </div>
       ${isT ? `<details class="turo" open><summary>Turo invoice details <span class="note">optional, used to cross-check the lines</span></summary>
         <div class="fieldgrid">${TURO_FIELDS.map(([k, l]) => `<div class="field"><label for="turo-${k}">${l}</label><input id="turo-${k}" data-turo="${k}" type="number" min="0" step="0.01" value="${t[k] ?? ''}"></div>`).join('')}</div>
@@ -188,11 +190,11 @@
     d.addEventListener('close', () => d.remove());
     d.addEventListener('input', () => refresh(d));
     d.addEventListener('focusin', (e) => { if (e.target.classList && e.target.classList.contains('li-account') && e.target.value !== '__new') e.target.dataset.prev = e.target.value; });
-    d.addEventListener('focusin', (e) => { if (e.target.id === 'f-veh' && e.target.value !== '__newveh') e.target.dataset.prev = e.target.value; });
+    d.addEventListener('focusin', (e) => { if (LINKED[e.target.id] && e.target.value !== '__newlinked') e.target.dataset.prev = e.target.value; });
     d.addEventListener('change', (e) => {
-      if (e.target.id === 'f-veh' && e.target.value === '__newveh') {
-        const sel = e.target, prev = sel.dataset.prev || ''; sel.value = prev;
-        window.Crud.openFor('vehicles', null, null, (v) => { sel.innerHTML = vehicleOptions(v.name); sel.value = v.name; sel.dataset.prev = v.name; sel.focus(); });
+      if (LINKED[e.target.id] && e.target.value === '__newlinked') {
+        const sel = e.target, id = sel.id, prev = sel.dataset.prev || ''; sel.value = prev;
+        window.Crud.openFor(LINKED[id].coll, null, null, (v) => { sel.innerHTML = linkedOptions(id, v.name); sel.value = v.name; sel.dataset.prev = v.name; sel.focus(); });
         return;
       }
       const tr = e.target.closest('tr.li');
