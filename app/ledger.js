@@ -17,6 +17,25 @@
   const DEFAULT_TAX_CODES = [tc('NO-TAX', 'No tax', 0, 'none'), tc('GST5', 'GST 5%', 5, 'exclusive'), tc('HST13', 'HST 13%', 13, 'exclusive'),
     tc('HST15', 'HST 15%', 15, 'exclusive'), tc('ZERO', 'Zero-rated', 0, 'none'), tc('EXEMPT', 'Exempt', 0, 'none')];
 
+  /* Account types as people pick them: the main category is only a heading, accounts are created under a sub-type. [stored value, label] */
+  const ACCOUNT_KINDS = [
+    ['Asset', [['Cash and cash equivalents', 'Bank'], ['Accounts receivable', 'Accounts receivable (A/R)'], ['Other current asset', 'Current assets'], ['Property, plant and equipment', 'Property, plant and equipment'], ['Other non-current asset', 'Long-term Assets']]],
+    ['Liability', [['Credit card', 'Credit Card'], ['Accounts payable', 'Accounts payable (A/P)'], ['Other current liability', 'Other Current Liabilities'], ['Other non-current liability', 'Long-term Liabilities']]],
+    ['Equity', [['Equity', 'Equity']]],
+    ['Income', [['Income', 'Income'], ['Other income', 'Other Income']]],
+    ['Expense', [['Cost of goods sold', 'Cost of Goods Sold'], ['Expenses', 'Expenses'], ['Other expense', 'Other Expense']]],
+  ];
+  const SUB_ALIAS = { 'Motor vehicles': 'Property, plant and equipment', 'Office equipment': 'Property, plant and equipment', 'Office furniture': 'Property, plant and equipment', 'Other fixed asset': 'Property, plant and equipment', 'Payroll liability': 'Other current liability', 'Loan (non-current)': 'Other non-current liability' };
+  const typeOfSub = (v) => (ACCOUNT_KINDS.find(([, l]) => l.some(([x]) => x === v)) || [])[0];
+  /** The sub-type shown for an account: its saved one, or a best guess from its type and name. */
+  function subOf(a) {
+    const st = SUB_ALIAS[a.subtype] || a.subtype;
+    if (st && typeOfSub(st) === a.type) return st;
+    const n = a.name || '';
+    if (a.type === 'Asset') return /cash|bank|chequing|checking|savings|undeposited|clearing/i.test(n) ? 'Cash and cash equivalents' : /receivable/i.test(n) ? 'Accounts receivable' : /vehicle|equipment|furniture/i.test(n) ? 'Property, plant and equipment' : 'Other current asset';
+    if (a.type === 'Liability') return /^accounts payable/i.test(n) ? 'Accounts payable' : /credit card|line of credit|visa|mastercard|amex/i.test(n) ? 'Credit card' : /loan|mortgage|lease/i.test(n) ? 'Other non-current liability' : 'Other current liability';
+    return { Equity: 'Equity', Income: 'Income', Expense: 'Expenses' }[a.type] || '';
+  }
   const KIND_TYPE = { income: 'Income', expense: 'Expense', asset: 'Asset', liability: 'Liability' };
   const isDebitKind = (k) => k === 'expense' || k === 'asset';
 
@@ -169,6 +188,6 @@
     return String(n);
   }
   const accountLabel = (a, useCodes) => (useCodes !== false && a.code ? `${a.code} · ${a.name}` : a.name);
-  const api = { nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  const api = { nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);

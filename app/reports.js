@@ -17,13 +17,14 @@
   const assetClass = (a) => {
     const st = a.subtype;
     if (st === 'Cash and cash equivalents') return 'cash'; if (st === 'Accounts receivable') return 'ar'; if (st === 'Other current asset') return 'otherCur';
+    if (st === 'Property, plant and equipment') return RE.veh.test(a.name) ? 'veh' : RE.equip.test(a.name) ? 'equip' : RE.furn.test(a.name) ? 'furn' : 'fixed';
     if (st === 'Motor vehicles') return 'veh'; if (st === 'Office equipment') return 'equip'; if (st === 'Office furniture') return 'furn'; if (st === 'Other fixed asset') return 'fixed'; if (st === 'Other non-current asset') return 'otherNon';
     if (RE.ar.test(a.name) && !/turo/i.test(a.name)) return 'ar'; if (RE.cash.test(a.name)) return 'cash'; if (RE.otherCur.test(a.name)) return 'otherCur';
     if (RE.veh.test(a.name)) return 'veh'; if (RE.equip.test(a.name)) return 'equip'; if (RE.furn.test(a.name)) return 'furn'; return 'otherNon';
   };
   const liabClass = (a) => {
     const st = a.subtype;
-    if (st === 'Credit card') return 'card'; if (st === 'Other current liability') return 'otherCur'; if (st === 'Payroll liability') return 'pay'; if (st === 'Loan (non-current)') return 'loan'; if (st === 'Other non-current liability') return 'otherNon';
+    if (st === 'Credit card') return 'card'; if (st === 'Accounts payable') return 'ap'; if (st === 'Other current liability') return 'otherCur'; if (st === 'Payroll liability') return 'pay'; if (st === 'Loan (non-current)') return 'loan'; if (st === 'Other non-current liability') return 'otherNon';
     if (/^accounts payable/i.test(a.name)) return 'ap'; if (CARD.test(a.name)) return 'card'; if (PAYROLL_L.test(a.name)) return 'pay'; if (RE.loan.test(a.name)) return 'loan'; if (CUR_L.test(a.name)) return 'otherCur'; return 'otherNon';
   };
 

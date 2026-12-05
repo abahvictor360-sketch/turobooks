@@ -8,11 +8,11 @@
   const opt = (o) => (Array.isArray(o) ? o : [o, o]);
 
   function fieldHtml(f, rec, editing) {
-    const v = rec[f.key] ?? f.default ?? '';
+    const v = f.value ? f.value(rec) : (rec[f.key] ?? f.default ?? '');
     const dis = (f.lockOnEdit && editing) || (f.lockIf && f.lockIf(rec, editing)) ? 'disabled' : '';
     const id = 'cf-' + f.key, req = f.required ? ' <span aria-hidden="true">*</span>' : '';
     let ctl;
-    if (f.type === 'select') ctl = `<select id="${id}" ${dis}>${(typeof f.options === 'function' ? f.options(rec) : f.options).map(opt).map(([val, l]) => `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}${f.quickAdd ? `<option value="${NEW}">+ Add new ${esc(f.quickAdd.label)}…</option>` : ''}</select>`;
+    if (f.type === 'select') ctl = `<select id="${id}" ${dis}>${(typeof f.options === 'function' ? f.options(rec) : f.options).map((o) => (o && o.group ? `<optgroup label="${esc(o.group)}">${o.options.map(opt).map(([val, l]) => `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>` : (([val, l]) => `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(l)}</option>`)(opt(o)))).join('')}${f.quickAdd ? `<option value="${NEW}">+ Add new ${esc(f.quickAdd.label)}…</option>` : ''}</select>`;
     else if (f.type === 'checks') ctl = `<div class="checks" id="${id}" role="group" aria-label="${esc(f.label)}">${f.options.map((o) => `<label><input type="checkbox" value="${esc(o)}" ${(rec[f.key] || f.default || []).includes(o) ? 'checked' : ''} ${dis}> ${esc(o)}</label>`).join('')}</div>`;
     else ctl = `<input id="${id}" type="${f.type || 'text'}" value="${esc(v)}" ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.max !== undefined ? `max="${f.max}"` : ''} ${f.step ? `step="${f.step}"` : ''} ${f.maxlength ? `maxlength="${f.maxlength}"` : ''} ${dis} autocomplete="off">`;
     return `<div class="field ${f.full ? 'full' : ''}"><label for="${id}">${esc(f.label)}${req}</label>${ctl}${f.help ? `<div class="note" style="margin-top:4px">${esc(f.help)}</div>` : ''}</div>`;

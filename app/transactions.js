@@ -110,9 +110,10 @@
   }
   function addAccountInline(kind, done, opts = {}) {
     let type = L.KIND_TYPE[kind], codes = usesCodes(), code = codes ? L.nextAccountCode(data.accounts, type) : '';
+    const kinds = opts.chooser ? L.ACCOUNT_KINDS.filter(([g]) => g === 'Asset' || g === 'Liability') : L.ACCOUNT_KINDS.filter(([g]) => g === type);
     const m = document.createElement('dialog'); m.className = 'dlg dlg-sm'; m.setAttribute('aria-labelledby', 'na-title');
     m.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="na-title">${opts.chooser ? 'New account to pay from' : `New ${esc(type.toLowerCase())} account`}</h2><button type="button" class="btn-ghost" data-na-cancel aria-label="Close">${icon('x')}</button></div>
-      ${opts.chooser ? `<div class="field full" style="margin-bottom:10px"><label for="na-kind">What is it?</label><select id="na-kind"><option value="asset">Bank or cash account</option><option value="liability">Credit card or line of credit (reports under Credit Cards)</option></select></div>` : ''}
+      <div class="field full" style="margin-bottom:10px"><label for="na-kind">Account type</label><select id="na-kind">${kinds.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>
       <p class="note" style="margin-bottom:10px" id="na-note">Added to your chart of accounts as type <b>${esc(type)}</b>.</p>
       <div class="fieldgrid">${codes ? `<div class="field"><label for="na-code">Account code (optional)</label><input id="na-code" value="${esc(code)}"></div>` : ''}
       <div class="field ${codes ? '' : 'full'}"><label for="na-name">Account name</label><input id="na-name" autocomplete="off"></div></div>
@@ -120,16 +121,14 @@
       <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-na-cancel>Cancel</button><button type="button" class="btn btn-primary" data-na-save>Add account</button></div></form>`;
     document.body.appendChild(m); m.showModal(); m.querySelector('#na-name').focus();
     let saved = null;
-    const kindSel = m.querySelector('#na-kind');
-    if (kindSel) kindSel.addEventListener('change', () => {                       // a credit card is a liability, not an asset
-      type = L.KIND_TYPE[kindSel.value]; m.querySelector('#na-note').innerHTML = `Added to your chart of accounts as type <b>${esc(type)}</b>${type === 'Liability' ? ' (listed under Credit Cards on the Balance Sheet)' : ''}.`;
-      const ci = m.querySelector('#na-code'); if (ci) ci.value = L.nextAccountCode(data.accounts, type);
-    });
+    const kindSel = m.querySelector('#na-kind'), note = () => { m.querySelector('#na-note').innerHTML = `Added to your chart of accounts under <b>${esc(kindSel.selectedOptions[0].textContent)}</b>.`; };
+    const pick = () => { type = L.typeOfSub(kindSel.value) || type; note(); const ci = m.querySelector('#na-code'); if (ci) ci.value = L.nextAccountCode(data.accounts, type); };
+    kindSel.addEventListener('change', pick); pick();
     const save = () => {
       const c = codes ? m.querySelector('#na-code').value.trim() : '', n = m.querySelector('#na-name').value.trim(), e = m.querySelector('#na-err');
       const bad = !n ? 'Enter an account name.' : c && data.accounts.some((a) => String(a.code) === c) ? 'That account code already exists.' : data.accounts.some((a) => a.name.toLowerCase() === n.toLowerCase()) ? 'That account name already exists.' : '';
       if (bad) { e.textContent = bad; e.hidden = false; return; }
-      saved = { id: uid(), code: c, name: n, type }; if (opts.chooser && type === 'Liability') saved.subtype = 'Credit card'; data.accounts.push(saved); store.save(data); m.close();
+      saved = { id: uid(), code: c, name: n, type, subtype: kindSel.value }; data.accounts.push(saved); store.save(data); m.close();
     };
     m.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-na-cancel')) m.close(); else if (b.hasAttribute('data-na-save')) save(); });
     m.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(); } });

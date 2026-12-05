@@ -57,19 +57,22 @@
     id: 'accounts', title: 'Chart of accounts', sub: 'Your accounting categories and account codes.', addLabel: 'Add account', itemLabel: 'account', icon: 'list', collection: 'accounts',
     intro: 'Accounts with posted activity keep their name and type so history stays accurate.',
     canDelete: (a) => (L.SYSTEM_ACCOUNTS.includes(a.name) ? 'This account is used by the system and cannot be deleted.' : accUsed(a) ? 'This account has activity and cannot be deleted.' : null),
-    columns: () => [...(usesCodes() ? [{ label: 'Code', get: (a) => esc(a.code || '') }] : []), { label: 'Account name', get: (a) => `<b>${esc(a.name)}</b>${L.SYSTEM_ACCOUNTS.includes(a.name) ? ' <span class="pill">System</span>' : ''}` }, { label: 'Type', get: (a) => esc(a.type) },
+    columns: () => [...(usesCodes() ? [{ label: 'Code', get: (a) => esc(a.code || '') }] : []), { label: 'Account name', get: (a) => `<b>${esc(a.name)}</b>${L.SYSTEM_ACCOUNTS.includes(a.name) ? ' <span class="pill">System</span>' : ''}` }, { label: 'Type', get: (a) => { const v = L.subOf(a), o = L.ACCOUNT_KINDS.flatMap(([, l]) => l).find(([x]) => x === v); return esc(o ? o[1] : a.type); } },
       { label: 'Balance', num: true, get: (a) => money(L.accountBalances(data.journals, data.accounts).get(a.name) || 0) }],
     top: () => `<div class="panel codes-row"><label class="codes-toggle"><input type="checkbox" data-acct-codes ${usesCodes() ? 'checked' : ''}> <b>Use account codes</b></label>
       <span class="note">${usesCodes() ? 'New accounts get the next free code for you to accept or change. You can also leave the code blank.' : 'Accounts are listed by name only. Codes you entered earlier are kept and return if you turn this back on.'}</span></div>`,
     defaults: () => ({ type: 'Asset', code: usesCodes() ? L.nextAccountCode(data.accounts, 'Asset') : '' }),
     fields: [{ key: 'code', label: 'Account code (optional)', showIf: () => usesCodes(), help: 'Suggested for you. Change it, or clear it to add the account without a code.' },
       { key: 'name', label: 'Account name', required: true, lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) },
-      { key: 'type', label: 'Account type', type: 'select', options: ['Asset', 'Liability', 'Equity', 'Income', 'Expense'], default: 'Asset', lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) },
-      { key: 'subtype', label: 'Balance Sheet group (assets and liabilities)', type: 'select', options: [['', 'Automatic'], ['Cash and cash equivalents', 'Asset: Cash and cash equivalents'], ['Accounts receivable', 'Asset: Accounts receivable'], ['Other current asset', 'Asset: Other current asset'], ['Motor vehicles', 'Asset: Motor vehicles'], ['Office equipment', 'Asset: Office equipment'], ['Office furniture', 'Asset: Office furniture'], ['Other fixed asset', 'Asset: Other fixed asset'], ['Other non-current asset', 'Asset: Other non-current asset'], ['Credit card', 'Liability: Credit card'], ['Other current liability', 'Liability: Other current liability'], ['Payroll liability', 'Liability: Payroll liability'], ['Loan (non-current)', 'Liability: Loan (non-current)'], ['Other non-current liability', 'Liability: Other non-current liability']], help: 'Decides where the account is listed on the Balance Sheet. Leave on Automatic unless it lands in the wrong place; pick a group that matches the account type.' }],
-    onFieldChange(d, k, cur, editing) {   // a new account's suggested code follows the type until the person types their own
-      if (k !== 'type' || editing) return;
+      { key: 'subtype', label: 'Account type', type: 'select', options: L.ACCOUNT_KINDS.map(([g, l]) => ({ group: g, options: l })), value: (r) => (r.id || r.subtype ? L.subOf(r) : 'Cash and cash equivalents'), lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)),
+        help: 'Pick the sub-type the account belongs under. It decides where the account is reported.' }],
+    normalize(a, old) {   // the main type follows the chosen sub-type; unchanged accounts keep their saved group
+      if (old && a.subtype === L.subOf(old)) { a.subtype = old.subtype; a.type = old.type; return; }
+      a.type = L.typeOfSub(a.subtype) || a.type;
+    },    onFieldChange(d, k, cur, editing) {   // a new account's suggested code follows the type until the person types their own
+      if (k !== 'subtype' || editing) return;
       const code = d.querySelector('#cf-code'); if (!code) return;
-      if (code.value.trim() === '' || code.value === d.dataset.sugg || code.value === cur.code) { code.value = L.nextAccountCode(data.accounts, d.querySelector('#cf-type').value); d.dataset.sugg = code.value; }
+      if (code.value.trim() === '' || code.value === d.dataset.sugg || code.value === cur.code) { code.value = L.nextAccountCode(data.accounts, L.typeOfSub(d.querySelector('#cf-subtype').value) || 'Asset'); d.dataset.sugg = code.value; }
     },
     validate(a, old) { const o = data.accounts.filter((x) => !old || x.id !== old.id); if (a.code && o.some((x) => String(x.code) === String(a.code))) return 'That account code already exists.'; if (o.some((x) => x.name.toLowerCase() === a.name.toLowerCase())) return 'That account name already exists.'; },
     empty: { title: 'No accounts', text: 'Add your first account.' },
