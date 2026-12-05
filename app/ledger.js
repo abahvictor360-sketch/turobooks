@@ -117,15 +117,21 @@
   }
 
   /** Post an imported bank row to any account. Deposit: Dr bank / Cr account. Withdrawal: Dr account / Cr bank. */
-  function buildBankCategorize(bank, account, bankAccount, description) {
+  function buildBankCategorize(bank, account, bankAccount, description, taxCode) {
     const amt = r2(Math.abs(bank.amount));
     if (!account) throw new Error('Choose the account this belongs to.');
     if (!(amt > 0)) throw new Error('The bank row has no amount.');
     const bk = bankAccount || 'Business bank account';
     if (account === bk) throw new Error('Choose a different account from the bank account itself.');
     const dep = bank.amount > 0, d = description || bank.desc || (dep ? 'Deposit' : 'Payment');
-    const bankLine = { account: bk, debit: dep ? amt : 0, credit: dep ? 0 : amt, description: d }, other = { account, debit: dep ? 0 : amt, credit: dep ? amt : 0, description: d };
-    return { ref: 'BANK-' + bank.id, date: bank.date, description: `Bank ${dep ? 'deposit' : 'payment'} · ${d}`, lines: dep ? [bankLine, other] : [other, bankLine], debit: amt, credit: amt };
+    /* The bank amount already includes tax: split it out. Deposits owe output tax, payments recover input tax. */
+    const rate = taxCode && taxCode.rate > 0 ? Number(taxCode.rate) : 0, tax = rate ? r2(amt * rate / (100 + rate)) : 0, base = r2(amt - tax);
+    const taxAcc = dep ? (taxCode && taxCode.outputTaxAccount) || 'Taxes payable' : (taxCode && taxCode.inputTaxAccount) || 'HST recoverable';
+    const mk = (acct, debit, credit, desc) => ({ account: acct, debit, credit, description: desc || d });
+    const lines = [mk(bk, dep ? amt : 0, dep ? 0 : amt), mk(account, dep ? 0 : base, dep ? base : 0)];
+    if (tax) lines.push(mk(taxAcc, dep ? 0 : tax, dep ? tax : 0, `${taxCode.name || taxCode.code} on ${d}`));
+    if (!dep) lines.push(lines.shift());       // payments list the debits first, the bank credit last
+    return { ref: 'BANK-' + bank.id, date: bank.date, description: `Bank ${dep ? 'deposit' : 'payment'} · ${d}`, lines, debit: amt, credit: amt };
   }
 
   /** Accounts the engine itself posts to. They can be renamed only by changing code, so the UI locks them. */

@@ -108,4 +108,11 @@ t('bank row posts to any account: deposit and payment, balanced', () => {
   assert.throws(() => L.buildBankCategorize({ id: 'b3', date: 'x', amount: 5 }, ''), /Choose/);
   assert.throws(() => L.buildBankCategorize({ id: 'b3', date: 'x', amount: 5 }, 'Business bank account'), /different/);
 });
+t('bank row splits tax out of the bank amount', () => {
+  const hst = T.find((c) => c.code === 'HST13');
+  const pay = L.buildBankCategorize({ id: 'b4', date: '2026-01-03', amount: -113, desc: 'Repairs' }, 'Repairs', null, '', hst);
+  assert.deepStrictEqual(pay.lines.map((l) => [l.account, l.debit, l.credit]), [['Repairs', 100, 0], ['HST recoverable', 13, 0], ['Business bank account', 0, 113]]);
+  const dep = L.buildBankCategorize({ id: 'b5', date: '2026-01-03', amount: 113, desc: 'Fee' }, 'Rental revenue', null, '', hst);
+  assert.deepStrictEqual(dep.lines.map((l) => [l.account, l.debit, l.credit]), [['Business bank account', 113, 0], ['Rental revenue', 0, 100], ['Taxes payable', 0, 13]]);
+});
 console.log(`\n${n} passed`);

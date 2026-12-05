@@ -10,6 +10,9 @@
   /* Suggest the account used last time for the same description. */
   const suggest = (b) => { const p = data.bank.filter((x) => x.category && x.desc === b.desc).pop(); return p ? p.category : ''; };
 
+  const taxOptions = (sel) => data.taxCodes.filter((c) => c.active !== false).map((c) => `<option value="${esc(c.code)}" ${c.code === (sel || 'NO-TAX') ? 'selected' : ''}>${esc(c.name || c.code)}</option>`).join('');
+  const suggestTax = (b) => { const p = data.bank.filter((x) => x.category && x.desc === b.desc).pop(); return p ? p.taxCode || 'NO-TAX' : 'NO-TAX'; };
+
   function view() {
     const all = data.bank, shown = all.filter((b) => filter === 'all' || (filter === 'matched') === !!b.matched)
       .slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -18,9 +21,9 @@
       const tx = b.matchedTo && data.transactions.find((t) => t.id === b.matchedTo);
       const action = b.matched
         ? `<button class="btn btn-secondary btn-sm" data-unmatch="${esc(b.id)}">${b.category ? 'Undo posting' : 'Unmatch'}</button>`
-        : `<select class="bank-cat" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b))}</select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` + (b.amount > 0 ? ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match Turo</button>` : '') + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button>`;
+        : `<select class="bank-cat" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b))}</select> <select class="bank-cat" data-banktax="${esc(b.id)}" aria-label="Tax for ${esc(b.desc)} (amount includes tax)">${taxOptions(suggestTax(b))}</select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` + (b.amount > 0 ? ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match Turo</button>` : '') + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button>`;
       return `<tr><td>${esc(b.date)}</td><td>${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
-        <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : ''}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
+        <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}${b.taxCode && b.taxCode !== 'NO-TAX' ? ' · ' + esc(b.taxCode) : ''}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : ''}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
     }).join('');
     return `
     <div class="pagehead"><div><h1>Bank Transactions</h1><p class="sub-t">Import bank activity, then post each row to any account (asset, liability, equity, income or expense), or match deposits to Turo receivables.</p></div>
@@ -34,7 +37,7 @@
       <div class="seg" role="group" aria-label="Filter">${FILTERS.map(([k, l]) => `<button type="button" data-bankfilter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div></div>
       ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th>Match status</th><th><span class="sr">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
              : `<div class="empty">${icon('bank')}<h3>${all.length ? 'Nothing in this filter' : 'No bank transactions yet'}</h3><p>${all.length ? 'Try another filter.' : 'Import a bank CSV with Date, Description and Amount columns.'}</p></div>`}
-      <p class="note" style="margin-top:12px">Pick an account for a row and select Post: deposits go to Dr bank / Cr that account, payments to Dr that account / Cr bank. The account is remembered for the same description next time. Use Match Turo to settle a Turo receivable.</p>
+      <p class="note" style="margin-top:12px">Pick an account for a row and select Post: deposits go to Dr bank / Cr that account, payments to Dr that account / Cr bank. The account and tax code are remembered for the same description next time. Bank amounts are treated as tax-inclusive, so choose a tax code to split the tax out (it goes to Taxes payable on deposits and HST recoverable on payments). Use Match Turo to settle a Turo receivable.</p>
     </section>`;
   }
 
@@ -87,13 +90,14 @@
   }
 
   function postRow(bank, account) {
-    const j = L.buildBankCategorize(bank, account, BANKACC);
+    const ts = document.querySelector(`[data-banktax="${bank.id}"]`), code = data.taxCodes.find((c) => c.code === (ts ? ts.value : 'NO-TAX'));
+    const j = L.buildBankCategorize(bank, account, BANKACC, '', code);
     if (data.journals.some((x) => x.ref === j.ref)) throw new Error('This row is already posted.');
-    j.source = 'Bank posting'; data.journals.push(j); bank.matched = true; bank.category = account; return j;
+    j.source = 'Bank posting'; data.journals.push(j); bank.matched = true; bank.category = account; bank.taxCode = code ? code.code : 'NO-TAX'; return j;
   }
 
   function unmatch(bank) {
-    if (bank.category) { data.journals = data.journals.filter((j) => j.ref !== 'BANK-' + bank.id); bank.matched = false; delete bank.category; store.save(data); route(); toast('Posting reversed'); return; }
+    if (bank.category) { data.journals = data.journals.filter((j) => j.ref !== 'BANK-' + bank.id); bank.matched = false; delete bank.category; delete bank.taxCode; store.save(data); route(); toast('Posting reversed'); return; }
     const tx = data.transactions.find((t) => t.id === bank.matchedTo);
     if (tx) { data.journals = data.journals.filter((j) => j.ref !== 'BANK-' + tx.reference); delete tx.settledBy; }
     bank.matched = false; delete bank.matchedTo; store.save(data); route(); toast('Unmatched. The bank journal was reversed');
