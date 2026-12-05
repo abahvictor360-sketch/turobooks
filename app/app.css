@@ -281,3 +281,4 @@ details.tbl summary{cursor:pointer;color:var(--color-primary-strong);font-weight
 .bank-act .btn-sm{height:38px;padding:0 18px;border-radius:12px}
 td .bank-cat.acct{width:100%;min-width:190px}
 #imp-acct{min-width:200px}
+.wrap-cell{white-space:normal;overflow-wrap:anywhere;word-break:break-word;max-width:260px;min-width:120px}

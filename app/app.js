@@ -95,10 +95,10 @@ function dashboard() {
   if (deposits.length) attention.push(`<div class="attn-item">${icon('alert')}<span><b>${deposits.length} bank deposit${deposits.length > 1 ? 's' : ''}</b> (${money(deposits.reduce((s, b) => s + b.amount, 0))}) not matched yet.</span><a class="btn btn-secondary" href="#/bank">Match</a></div>`);
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const rows = data.transactions.slice().sort((a, b) => b.date.localeCompare(a.date)).map((t) => {
+  const rows = data.transactions.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map((t) => {
     const amt = t.revenue ? t.revenue : -t.fees;
     const cls = t.status === 'Posted' ? 'ok' : 'warn';
-    return `<tr><td>${esc(t.date)}</td><td>${esc(t.desc)}</td><td>${esc(t.type)}</td><td class="num">${money(amt)}</td><td><span class="pill ${cls}">${esc(t.status)}</span></td></tr>`;
+    return `<tr><td>${esc(t.date)}</td><td class="wrap-cell">${esc(t.desc)}</td><td>${esc(t.type)}</td><td class="num">${money(amt)}</td><td><span class="pill ${cls}">${esc(t.status)}</span></td></tr>`;
   }).join('');
   return `
   <div class="pagehead"><div><h1>${greet}</h1><p class="sub-t">Here's your rental business financial overview.</p></div>
@@ -111,7 +111,7 @@ function dashboard() {
     <div class="panel stat"><div class="label">Pending review</div><div class="value">${pending.length}</div><div class="note warn">${pending.length ? 'Requires your approval' : 'All caught up'}</div></div>
   </div>
   <div class="grid two">
-    <section class="panel" aria-labelledby="h-recent"><h2 id="h-recent">Recent activity</h2>
+    <section class="panel" aria-labelledby="h-recent"><h2 id="h-recent">Recent activity</h2><p class="note" style="margin:-4px 0 8px">Latest 10 transactions</p>
       ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
              : `<div class="empty">${icon('upload')}<h3>No activity yet</h3><p>Upload a Turo receipt to create your first entry.</p></div>`}
     </section>
