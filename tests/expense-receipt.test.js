@@ -49,4 +49,29 @@ t('only expense accounts and active tax codes that exist are used', () => {
   const tx = {}; E.applyTo(tx, E.parse(SHELL_OCR_A, { filename: FILE }), { accounts: [{ name: 'Office', type: 'Expense' }], taxCodes: [{ code: 'HST15', rate: 15, treatment: 'exclusive', appliesTo: ['Expense'], active: false }] });
   assert.strictEqual(tx.lineItems[0].account, 'Office'); assert.strictEqual(tx.lineItems[0].taxCode, 'NO-TAX');
 });
+
+const CIRCLEK = `3 N NR td
+| CIRCLE K/IRVING 2019
+64, Champlain St.
+Date + 2026/12/04 Time : 16:22:41
+Fuel
+8.040 L @ $1.515 /L $13.54
+Sub-Total $13.54
+HST (F) $0.00
+HST (P) $0.00
+Total $13.54
+Debit: $13.54
+FUEL INCLUDED HST (F) Fuel 5.0% $0.59
+FUEL INCLUDED HST (P) Fuel 10.0% $1.18
+CIRCLE K/IRVING
+AMOUNT: $ 13.54`;
+t('fuel receipt: store number after the name, noise line skipped, HST (F) and HST (P) both counted', () => {
+  const p = E.parse(CIRCLEK, { filename: 'x.jpg' });
+  assert.strictEqual(p.supplier, 'Circle K/Irving'); assert.strictEqual(p.total, 13.54); assert.strictEqual(p.tax, 1.77); assert.strictEqual(p.net, 11.77); assert.strictEqual(p.date, '2026-12-04'); assert.strictEqual(p.account, 'Fuel');
+});
+t('no labelled total: the amount a receipt repeats is used, with a warning; a single stray amount is not', () => {
+  const p = E.parse('SOME SHOP\n2026/12/04\nPurchase $ 13.54\nPaid 13.54\nCard 13.54\nref 1.50', { filename: 'x.jpg' });
+  assert.strictEqual(p.total, 13.54); assert.ok(p.warnings.some((w) => /repeated most often/.test(w)));
+  assert.strictEqual(E.parse('SOME SHOP\nitem 4.20\nthanks', {}), null);
+});
 console.log(`\n${n} expense receipt tests passed`);

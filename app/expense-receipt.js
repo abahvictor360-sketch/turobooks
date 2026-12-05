@@ -26,10 +26,13 @@
 
   const SKIP_TOP = /^(transaction|receipt|invoice|tax invoice|customer|copy|welcome|thank|duplicate|merchant|sales|order|print|page|date|time|store|tel|phone)\b/i;
   function findSupplier(lines) {
-    for (const l of lines.slice(0, 9)) {
+    for (const raw of lines.slice(0, 9)) {
+      const l = raw.replace(/\s+#?\d{1,6}$/, '');                       // a store number after the name ("CIRCLE K/IRVING 2019")
+      if (!/[A-Za-z]{4,}/.test(l)) continue;                            // a real name has at least one proper word; OCR noise from the paper edge does not
       const letters = (l.match(/[A-Za-z]/g) || []).length, digits = (l.match(/\d/g) || []).length;
       if (letters < 3 || digits > 3 || /[$@]/.test(l) || SKIP_TOP.test(l) || letters / l.replace(/\s/g, '').length < 0.75) continue;
-      return l.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bLtd\b|\bInc\b/g, (s) => s + '.').replace(/\.\.$/, '.');
+      const clean = l.replace(/^(?:\S{1,2}\s+)+(?=\S{4,})/, '');      // stray 1-2 letter fragments OCR reads from the paper edge
+      return clean.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bLtd\b|\bInc\b/g, (s) => s + '.').replace(/\.\.$/, '.');
     }
     return '';
   }
@@ -54,6 +57,11 @@
       if (/\btotal\b/i.test(l) && !/total\s+(savings|discount|points)|tax/i.test(l)) { const a = lastAmount(l); if (a !== null) total = a; }
     }
     if (total === null) for (const l of lines) if (/\b(amount|debit|credit|balance due|amt|visa|mastercard|interac)\b[^\d]{0,12}\$?\s*\d/i.test(l)) { const a = lastAmount(l); if (a !== null && a > 0) { total = a; break; } }
+    if (total === null) {                                                   // no labelled total: a till receipt repeats its total (total, debit, card amount)
+      const seen = {}; for (const a of amounts(all)) if (a > 0) seen[a] = (seen[a] || 0) + 1;
+      const rep = Object.entries(seen).filter(([, n]) => n >= 3).sort((x, y) => y[1] - x[1] || y[0] - x[0])[0];
+      if (rep) { total = Number(rep[0]); warnings.push('No "Total" line was readable, so the amount repeated most often was used. Check it.'); }
+    }
     if (total === null || !(total > 0)) return null;
 
     /* Tax: the amount printed beside HST/GST/PST/QST, one figure per tax so a summary line is not counted twice. If the amount is
@@ -64,11 +72,12 @@
       const rm = /(\d{1,2}(?:\.\d+)?)\s*%/.exec(l); if (rm && Number(rm[1]) > 0) rates[code] = Number(rm[1]);
       if (/registration|\bno\.?\s*\d|#\s*\d|\d{9}\s*rt/i.test(l) && !/%/.test(l)) continue;
       const a = amounts(l.replace(/\d{1,2}(?:\.\d+)?\s*%/g, ' ')); const v = a.length ? a[a.length - 1] : 0;
-      if (v > 0) found[code] = Math.max(found[code] || 0, v);
+      const q = /\(\s*([A-Za-z])\s*\)/.exec(l), key = q ? `${code}(${q[1].toUpperCase()})` : code;   // fuel receipts list HST (F) and HST (P) separately
+      if (v > 0) found[key] = Math.max(found[key] || 0, v);
     }
     const taxIncluded = sub !== null && Math.abs(sub - total) <= 0.01;
     for (const [code, rate] of Object.entries(rates)) {
-      if (found[code] || !(includes || taxIncluded)) continue;
+      if (found[code] || Object.keys(found).some((k) => k.startsWith(code + '(')) || !(includes || taxIncluded)) continue;
       const guess = r2((total * rate) / (100 + rate)); if (guess > 0 && guess < total) { found[code] = guess; warnings.push(`The ${code} amount was hard to read, so it was worked out from the ${rate}% rate.`); }
     }
     let tax = r2(Object.values(found).reduce((a, b) => a + b, 0));
@@ -83,7 +92,7 @@
 
     const cat = CATEGORIES.find(([, , re]) => re.test(all)) || [null, 'Expense'];
     const inv = /(?:invoice\s*(?:number|no\.?|#)|receipt\s*(?:number|no\.?|#))\s*[:.]?\s*([A-Z0-9-]{4,})/i.exec(all);
-    return { supplier: findSupplier(lines), date: findDate(all, opts.filename), total, subtotal: sub, tax, net, taxOnTop, taxRate: rate, taxCodes: Object.keys(found),
+    return { supplier: findSupplier(lines), date: findDate(all, opts.filename), total, subtotal: sub, tax, net, taxOnTop, taxRate: rate, taxCodes: [...new Set(Object.keys(found).map((k) => k.replace(/\(.\)$/, '')))],
       account: cat[0], label: cat[1], invoiceNo: inv ? inv[1] : '', warnings, confident: tax === 0 ? sub === null || Math.abs(sub - total) <= 0.01 : true };
   }
 
@@ -126,22 +135,41 @@
   }
   const release = () => { clearTimeout(idle); idle = setTimeout(() => { if (worker) { worker.terminate(); worker = null; } }, 60000); };
   /* Phone photos are huge: shrink them (keeping the receipt's orientation), and boost contrast, which helps thermal paper. */
-  async function prepare(file) {
-    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), max = 3000, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.35)'; g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+  /* Find the bright paper on a dark table and keep only that: the dark background otherwise reads as noise and can hide the whole receipt. */
+  function paperBox(bmp) {
+    const k = 160 / Math.max(bmp.width, bmp.height), w = Math.max(8, Math.round(bmp.width * k)), h = Math.max(8, Math.round(bmp.height * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data, lum = new Uint8Array(w * h), hist = new Array(256).fill(0);
+    for (let i = 0; i < w * h; i++) { const v = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]); lum[i] = v; hist[v]++; }
+    let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+    let wB = 0, sB = 0, best = 0, thr = 128; for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = w * h - wB; if (!wF) break; sB += t * hist[t]; const d = wB * wF * (sB / wB - (sum - sB) / wF) ** 2; if (d > best) { best = d; thr = t; } }
+    const xs = [], ys = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (lum[y * w + x] > thr) { xs.push(x); ys.push(y); }
+    const frac = xs.length / (w * h); if (frac < 0.08 || frac > 0.85) return null;                 // no clear paper: use the whole photo
+    const pick = (a, q) => { a.sort((m, n) => m - n); return a[Math.min(a.length - 1, Math.max(0, Math.floor(a.length * q)))]; };
+    const x0 = pick(xs, 0.02), x1 = pick(xs, 0.98), y0 = pick(ys, 0.02), y1 = pick(ys, 0.98), padX = (x1 - x0) * 0.04 + 1, padY = (y1 - y0) * 0.02 + 1;
+    const box = { x: Math.max(0, x0 - padX) / w, y: Math.max(0, y0 - padY) / h, r: Math.min(w, x1 + padX) / w, b: Math.min(h, y1 + padY) / h };
+    return (box.r - box.x) * (box.b - box.y) > 0.8 ? null : box;
+  }
+  async function prepare(file, crop = true) {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), box = (crop && paperBox(bmp)) || { x: 0, y: 0, r: 1, b: 1 };
+    const sx = box.x * bmp.width, sy = box.y * bmp.height, sw = (box.r - box.x) * bmp.width, sh = (box.b - box.y) * bmp.height;
+    const max = 3000, k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+    const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.35)'; g.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height); bmp.close && bmp.close();
     return c;
   }
   const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('The photo took too long to read.')), ms))]);
   async function ocr(file) {
-    const w = await getWorker(), img = await prepare(file); let text = '', conf = 0;
+    const w = await getWorker(); let text = '', conf = 0;
     try {
-      await w.setParameters({ tessedit_pageseg_mode: '4' });                                      // one column: the shape of a till receipt
-      const a = (await within(w.recognize(img), 90000)).data; text = a.text; conf = a.confidence;
-      const first = parse(text, { filename: file.name });
-      if (!first || !first.confident || !first.date) {                                            // second look, a different layout guess, then read both together
-        await w.setParameters({ tessedit_pageseg_mode: '3' });
-        const b = (await within(w.recognize(img), 90000)).data; text += '\n' + b.text; conf = Math.max(conf, b.confidence);
+      for (const crop of [true, false]) {                                                         // the paper alone first; the whole photo if that finds nothing
+        const img = await prepare(file, crop);
+        for (const psm of ['4', '3', '6']) {                                                      // one column (a till receipt), then other layout guesses, read together
+          await w.setParameters({ tessedit_pageseg_mode: psm });
+          const a = (await within(w.recognize(img), 90000)).data; text += (text ? '\n' : '') + a.text; conf = Math.max(conf, a.confidence);
+          const got = parse(text, { filename: file.name });
+          if (got && got.confident && got.date) return { text, conf };
+        }
+        if (parse(text, { filename: file.name })) break;
       }
     } finally { release(); }
     return { text, conf };
