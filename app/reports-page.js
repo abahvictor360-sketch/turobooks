@@ -55,7 +55,7 @@
   }
 
   function view() {
-    return `<div class="pagehead"><div><h1>Financial reports</h1><p class="sub-t">Select a report, set the reporting period and drill down to the originating source.</p></div><button class="btn btn-secondary" data-rep-export>Export report CSV</button></div>
+    return `<div class="pagehead"><div><h1>Financial reports</h1><p class="sub-t">Select a report, set the reporting period and drill down to the originating source.</p></div><div class="row-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" data-rep-pdf>Export PDF</button><button class="btn btn-secondary" data-rep-export>Export report CSV</button></div></div>
     <section class="panel" aria-label="Report options" style="margin-bottom:14px"><div class="fieldgrid filt" style="grid-template-columns:${type === 'balance' ? '2fr 1fr auto' : '2fr 1fr 1fr auto'};align-items:end">
       <div class="field"><label for="rep-type">Report type</label><select id="rep-type">${Object.entries(NAMES).map(([k, n]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       ${type === 'balance' ? '' : `<div class="field"><label for="rep-from">From date</label><input id="rep-from" type="date" value="${from}"></div>`}
@@ -83,6 +83,19 @@
       if (q('[data-rep-back]')) { stack.pop(); route(); }
       const dr = q('[data-drill-type]'); if (dr) { stack.push({ type: dr.dataset.drillType, key: dr.dataset.drillKey }); route(); }
       if (q('[data-open-tx]')) window.openReviewById(q('[data-open-tx]').dataset.openTx);
+      if (q('[data-rep-pdf]')) {
+        const rep = gen(), v = type === 'vehiclepl';
+        const f = (x) => (x === undefined || x === null || x === '' ? '' : money(x));
+        const bytes = window.TBPdf.report({
+          business: profile.businessName, title: NAMES[type] || 'Report', period: period(),
+          cols: v ? ['Revenue', 'Expenses', 'Net'] : ['TOTAL'],
+          rows: rep.rows.map((r) => ({ kind: r.kind, label: r.label, lvl: r.lvl, vals: v ? [r.revenue !== undefined ? f(r.revenue) : '', r.revenue !== undefined ? f(r.expenses) : '', f(r.amount)] : [r.kind === 'section' ? '' : f(r.amount)] })),
+          footer: `Accrual Basis  ${new Date().toLocaleString('en-CA')}`,
+        });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = `turobook-${type}.pdf`;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        toast('PDF downloaded');
+      }
       if (q('[data-rep-export]')) {
         const rep = gen(), v = type === 'vehiclepl';
         downloadCSV(`turobook-${type}.csv`, [[v ? 'Vehicle' : 'Account', ...(v ? ['Revenue', 'Expenses', 'Net'] : ['Total'])], ...rep.rows.filter((r) => r.kind !== 'section').map((r) => [r.label, ...(v ? [r.revenue ?? '', r.expenses ?? '', r.amount] : [r.amount ?? ''])])]);

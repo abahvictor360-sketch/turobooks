@@ -1,0 +1,16 @@
+'use strict';
+const assert = require('assert');
+global.window = {};
+require('../app/pdf.js');
+const rows = [{ kind: 'section', label: 'Assets', vals: [''] }, { kind: 'account', label: 'Chequing (Main) — test', lvl: 1, vals: ['$1,200.00'] }, { kind: 'total', label: 'Total assets', vals: ['$1,200.00'] }];
+for (let i = 0; i < 80; i++) rows.push({ kind: 'account', label: 'Row ' + i, vals: ['-$' + i + '.00'] });
+const out = Buffer.from(window.TBPdf.report({ business: 'Acme', title: 'Balance Sheet', period: 'As of 2026-12-31', cols: ['TOTAL'], rows, footer: 'Accrual Basis' }));
+const s = out.toString('latin1');
+assert(s.startsWith('%PDF-1.4') && s.trim().endsWith('%%EOF'));
+const pages = (s.match(/\/Type \/Page /g) || []).length;
+assert(pages >= 2, 'paginates');
+assert(s.includes('/Count ' + pages));
+assert(s.includes('(Acme)') && s.includes('Total assets') && s.includes('2/' + pages));
+const xref = +s.match(/startxref\n(\d+)/)[1];
+assert(s.slice(xref).startsWith('xref'));
+console.log('pdf ok', pages, 'pages');
