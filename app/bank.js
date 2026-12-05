@@ -7,7 +7,7 @@
 
   const BANKACC = 'Business bank account';
   let impAcct = '';   // the bank or card account the next import belongs to; blank until chosen so nothing defaults to one account
-  const bankOf = (b) => b.account || BANKACC;
+  const bankOf = (b) => b.account || (b.matched ? BANKACC : '');   // rows imported before accounts existed and not yet posted must be assigned one
   const acctOpts = () => `<option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === impAcct ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}`;
   const catOptions = (sel, bank) => `<option value="">Choose account…</option>${L.ACCOUNT_KINDS.map(([g]) => { const list = data.accounts.filter((a) => a.type === g && a.name !== (bank || BANKACC)); return list.length ? `<optgroup label="${esc(g)}">${list.map((a) => `<option value="${esc(a.name)}" ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}<option value="__new">+ Add new account…</option>`;
   /* Suggest the account used last time for the same description. */
@@ -29,7 +29,7 @@
       const action = b.matched
         ? `<button class="btn btn-secondary btn-sm" data-unmatch="${esc(b.id)}">${b.category ? 'Undo posting' : 'Unmatch'}</button>`
         : `<select class="bank-cat" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b), bankOf(b))}</select> <select class="bank-cat" data-banktax="${esc(b.id)}" aria-label="Tax for ${esc(b.desc)} (amount includes tax)">${taxOptions(suggestTax(b))}</select> <select class="bank-cat" data-bankmode="${esc(b.id)}" aria-label="Tax included or excluded for ${esc(b.desc)}"><option value="included" ${suggestMode(b) === 'included' ? 'selected' : ''}>Tax included</option><option value="excluded" ${suggestMode(b) === 'excluded' ? 'selected' : ''}>Tax excluded</option></select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` + (b.amount > 0 && bankOf(b) === BANKACC ? ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match Turo</button>` : '') + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button>`;
-      return `<tr><td>${esc(b.date)}</td><td>${esc(bankOf(b))}</td><td>${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
+      return `<tr><td>${esc(b.date)}</td><td>${b.matched ? esc(bankOf(b)) : `<select class="bank-cat" data-bankacct="${esc(b.id)}" aria-label="Bank account for ${esc(b.desc)}"><option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === b.account ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`}</td><td>${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
         <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}${b.taxCode && b.taxCode !== 'NO-TAX' ? ' · ' + esc(b.taxCode) + (b.taxMode === 'excluded' ? ' (excl.)' : '') : ''}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : ''}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
     }).join('');
     return `
@@ -99,7 +99,8 @@
 
   function postRow(bank, account) {
     const ms = document.querySelector(`[data-bankmode="${bank.id}"]`), mode = ms ? ms.value : 'included', ts = document.querySelector(`[data-banktax="${bank.id}"]`), code = data.taxCodes.find((c) => c.code === (ts ? ts.value : 'NO-TAX'));
-    const j = L.buildBankCategorize(bank, account, bankOf(bank), '', code, mode);
+    if (!bank.account) throw new Error('Choose the bank account for this row first.');
+    const j = L.buildBankCategorize(bank, account, bank.account, '', code, mode);
     if (data.journals.some((x) => x.ref === j.ref)) throw new Error('This row is already posted.');
     j.source = 'Bank posting'; data.journals.push(j); bank.matched = true; bank.category = account; bank.taxCode = code ? code.code : 'NO-TAX'; bank.taxMode = mode; return j;
   }
@@ -115,6 +116,12 @@
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
     change(e) {
       if (e.target.id === 'imp-acct') impAcct = e.target.value;
+      if (e.target.matches && e.target.matches('[data-bankacct]')) {
+        const b = data.bank.find((x) => x.id === e.target.dataset.bankacct); if (!b) return;
+        const was = b.account; b.account = e.target.value; store.save(data);
+        if (was === BANKACC || b.account === BANKACC) return route();
+        const cat = document.querySelector(`[data-bankcat="${b.id}"]`); if (cat) cat.innerHTML = catOptions(cat.value, b.account);
+      }
       if (e.target.id === 'bankInput' && !impAcct) { e.target.value = ''; return toast('Choose the bank account first, then import the file'); }
       if (e.target.id === 'bankInput' && e.target.files[0]) importCSV(e.target.files[0]);
       if (e.target.matches && e.target.matches('[data-bankcat]') && e.target.value === '__new') {
