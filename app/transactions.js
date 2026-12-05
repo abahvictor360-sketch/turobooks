@@ -44,7 +44,7 @@
           ? `<td class="num">${posted ? money(t.revenue) : '—'}</td><td class="num">${posted ? money(t.fees) : '—'}</td><td class="num">${posted ? money(t.net) : '—'}</td>`
           : `<td class="num">${money(t.tripTotal)}</td><td class="num">${money(t.fees || 0)}</td><td class="num">${money(t.hostEarnings || L.r2(t.tripTotal - (t.fees || 0) - (t.feeTax || 0)))}</td>`)
         : `<td class="num">${posted ? money(t.fees + (t.tax || 0)) : (total(t) ? money(total(t)) : '—')}</td>`;
-      return `<tr>${bulk ? TuroBulk.rowCell(t) : ''}<td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td>${esc(t.desc || '')}</td><td>${esc(kind === 'sale' ? (t.customerName || '—') : (t.source || '—'))}</td>${cells}<td>${pill(t.status)}${settled}</td><td class="actions-cell">${act}${payBtn}</td></tr>`;
+      return `<tr>${bulk ? TuroBulk.rowCell(t) : ''}<td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td class="desc-cell" title="${esc(t.desc || '')}">${esc(t.desc || '')}</td><td>${esc(kind === 'sale' ? (t.customerName || '—') : (t.source || '—'))}</td>${cells}<td>${pill(t.status)}${settled}</td><td class="actions-cell">${act}${payBtn}</td></tr>`;
     }).join('');
     const head = kind === 'sale' ? '<th class="num">Amount</th>' : kind === 'turo' ? '<th class="num">Revenue</th><th class="num">Fees / costs</th><th class="num">Net</th>' : '<th class="num">Expense amount</th>';
     const files = upStaged[kind].map((f, i) => `<li><span class="fname">${esc(f.name)}</span><button class="btn-ghost" data-upunstage="${i}" data-kind="${kind}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></li>`).join('');
@@ -259,7 +259,7 @@
     const rows = all.map((t) => {
       const accts = [...new Set((t.lineItems || []).filter((x) => x.kind === 'expense').map((x) => x.account).filter(Boolean))].join(', ');
       const act = t.status === 'Rejected' ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>` : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${t.status === 'Posted' ? 'Edit' : 'Review'}</button>`;
-      return `<tr><td>${esc(t.date)}</td><td>${esc(t.supplier || '—')}</td><td>${esc(t.desc || '')}</td><td>${esc(accts || '—')}</td><td class="num">${amt(t) ? money(amt(t)) : '—'}</td><td>${pill(t.status)}${t.paid ? ' <span class="pill ok">Paid</span>' : ''}</td><td>${act}</td></tr>`;
+      return `<tr><td>${esc(t.date)}</td><td>${esc(t.supplier || '—')}</td><td class="desc-cell" title="${esc(t.desc || '')}">${esc(t.desc || '')}</td><td>${esc(accts || '—')}</td><td class="num">${amt(t) ? money(amt(t)) : '—'}</td><td>${pill(t.status)}${t.paid ? ' <span class="pill ok">Paid</span>' : ''}</td><td>${act}</td></tr>`;
     }).join('');
     return `<div class="pagehead"><div><h1>Expenses</h1><p class="sub-t">Every expense receipt you have added, pending and posted.</p></div>
       <div class="actions"><a class="btn btn-secondary" href="#/expenses">${icon('upload')}Upload receipts</a><button class="btn btn-primary" data-action="add-tx" data-kind="expense">${icon('plus')}Add expense</button></div></div>

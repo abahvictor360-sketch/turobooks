@@ -25,7 +25,6 @@
   }
   const docAmount = (rec, kind) => { const t = rec.transactionId && txOf(rec.transactionId); return t ? (t.status === 'Posted' ? Math.abs(t.net) : sumLines(t, kind === 'invoice' ? 'income' : 'expense')) : rec.amount; };
   const dupRef = (list, ref, old) => (list.some((x) => (!old || x.id !== old.id) && x.reference === ref) ? 'That reference already exists.' : null);
-  const needParty = (list, label, to) => (list.some((x) => x.status !== 'Inactive') ? '' : `<div class="callout" style="margin-bottom:14px">${icon('alert')} Add a ${label} first, then come back to create this entry. <a href="#/${to}"><b>Go to ${label}s</b></a></div>`);
 
   function actionBtns(rec, kind) {
     const t = rec.transactionId && txOf(rec.transactionId); if (!t) return '';
@@ -39,7 +38,6 @@
   C.register({
     id: 'bills', title: 'Bills', sub: 'Create supplier bills and track amounts payable.', addLabel: 'New bill', itemLabel: 'bill', icon: 'bill', collection: 'bills',
     intro: 'Saving creates a pending expense for review. Nothing reaches the general ledger until you review and post it.',
-    top: () => needParty(data.suppliers, 'supplier', 'suppliers'),
     defaults: () => ({ date: today(), taxMode: 'none', taxCode: 'NO-TAX', account: 'Vehicle maintenance' }),
     columns: [{ label: 'Date', get: (b) => esc(b.date) }, { label: 'Bill number', get: (b) => esc(b.reference) }, { label: 'Supplier', get: (b) => esc(b.party) }, { label: 'Description', get: (b) => esc(b.description) },
       { label: 'Amount', num: true, get: (b) => money(docAmount(b, 'bill')) }, { label: 'Due date', get: (b) => esc(b.dueDate || '—') }, { label: 'Status', get: (b) => pillFor(docStatus(b, 'bill')) }],
@@ -47,7 +45,8 @@
     canDelete: (b) => { const t = txOf(b.transactionId); return t && t.status === 'Posted' ? 'This bill is posted. Reject it from Review first, or keep it for your records.' : null; },
     onDeleted: (b) => { data.transactions = data.transactions.filter((t) => t.id !== b.transactionId); },
     fields: [{ key: 'date', label: 'Bill date', type: 'date', required: true }, { key: 'reference', label: 'Bill number', placeholder: 'Auto-generated if blank' },
-      { key: 'party', label: 'Supplier', type: 'select', required: true, full: true, options: () => names(data.suppliers, 'supplier') },
+      { key: 'party', label: 'Supplier', type: 'select', required: true, full: true, quickAdd: { id: 'suppliers', label: 'supplier' }, options: () => names(data.suppliers, 'supplier') },
+      { key: 'vehicle', label: 'Vehicle (optional)', type: 'select', full: true, quickAdd: { id: 'vehicles', label: 'vehicle' }, options: () => names(data.vehicles, 'vehicle') },
       { key: 'description', label: 'Description', required: true, full: true, placeholder: 'Goods, services or transaction details' },
       { key: 'account', label: 'Expense account', type: 'select', options: () => accts('Expense') }, { key: 'entered', label: 'Bill amount', type: 'number', min: 0.01, step: '0.01', required: true },
       { key: 'taxCode', label: 'Tax code', type: 'select', options: () => codes('Expense') }, { key: 'taxMode', label: 'Tax treatment', type: 'select', options: MODES }, { key: 'dueDate', label: 'Due date', type: 'date' }],
@@ -55,7 +54,7 @@
     validate: (o, old) => dupRef(data.bills, o.reference, old),
     normalize(o) {
       o.reference = o.reference || refId('BILL'); const ln = line(o.description, 'expense', o.account, o);
-      const tx = { id: uid(), date: o.date, reference: o.reference, desc: o.description, type: 'Expense', transactionType: 'expense', supplier: o.party, source: 'Manual bill', revenue: 0, fees: 0, status: 'Pending review', lineItems: [ln] };
+      const tx = { id: uid(), date: o.date, reference: o.reference, desc: o.description, type: 'Expense', transactionType: 'expense', supplier: o.party, vehicle: o.vehicle || '', source: 'Manual bill', revenue: 0, fees: 0, status: 'Pending review', lineItems: [ln] };
       data.transactions.push(tx); o.transactionId = tx.id; o.amount = L.calculateLine(ln).total;
     },
     empty: { title: 'No bills yet', text: 'Create a supplier bill to track what you owe.' },
@@ -67,7 +66,7 @@
     intro: 'This is saved as pending review. It does not affect the general ledger until you review and post it.',
     defaults: () => ({ date: today(), taxMode: 'none', taxCode: 'NO-TAX', account: 'Rental revenue' }),
     fields: [{ key: 'date', label: 'Transaction date', type: 'date', required: true }, { key: 'reference', label: 'Reference', placeholder: 'Auto-generated if blank' },
-      { key: 'party', label: 'Customer', type: 'select', required: true, full: true, options: () => names(data.customers, 'customer') },
+      { key: 'party', label: 'Customer', type: 'select', required: true, full: true, quickAdd: { id: 'customers', label: 'customer' }, options: () => names(data.customers, 'customer') },
       { key: 'description', label: 'Description', required: true, full: true }, { key: 'account', label: 'Income account', type: 'select', options: () => accts('Income') },
       { key: 'entered', label: 'Sales amount', type: 'number', min: 0.01, step: '0.01', required: true }, { key: 'taxCode', label: 'Tax code', type: 'select', options: () => codes('Income') }, { key: 'taxMode', label: 'Tax treatment', type: 'select', options: MODES }],
     preview, validate: (o) => dupRef(data.transactions.filter((t) => t.transactionType === 'sale'), o.reference),
@@ -77,7 +76,6 @@
   /* ---------- Invoices ---------- */
   C.register({
     id: 'invoices', title: 'Invoices', sub: 'Create and manage customer invoices and outstanding balances.', addLabel: 'New invoice', itemLabel: 'invoice', icon: 'invoice', collection: 'invoices',
-    top: () => needParty(data.customers, 'customer', 'customers'),
     defaults: () => ({ date: today(), taxMode: 'exclusive', taxCode: (data.taxCodes.find((c) => c.code === 'HST15') || {}).code || 'NO-TAX', account: 'Rental revenue' }),
     columns: [{ label: 'Invoice date', get: (i) => esc(i.date) }, { label: 'Invoice number', get: (i) => esc(i.reference) }, { label: 'Customer', get: (i) => esc(i.party) }, { label: 'Description', get: (i) => esc(i.description) },
       { label: 'Amount', num: true, get: (i) => money(docAmount(i, 'invoice')) }, { label: 'Due date', get: (i) => esc(i.dueDate || '—') }, { label: 'Status', get: (i) => pillFor(docStatus(i, 'invoice')) }],
@@ -86,7 +84,7 @@
     canDelete: (i) => { const t = i.transactionId && txOf(i.transactionId); return t && t.status === 'Posted' ? 'This invoice is posted and part of your books.' : null; },
     onDeleted: (i) => { const o = data.salesOrders.find((x) => x.id === i.orderId); if (o && o.status === 'Invoiced') o.status = 'Open'; if (i.transactionId) data.transactions = data.transactions.filter((t) => t.id !== i.transactionId); },
     fields: [{ key: 'date', label: 'Invoice date', type: 'date', required: true }, { key: 'reference', label: 'Invoice number', placeholder: 'Auto-generated if blank' },
-      { key: 'party', label: 'Customer', type: 'select', required: true, full: true, options: () => names(data.customers, 'customer') },
+      { key: 'party', label: 'Customer', type: 'select', required: true, full: true, quickAdd: { id: 'customers', label: 'customer' }, options: () => names(data.customers, 'customer') },
       { key: 'description', label: 'Description', required: true, full: true }, { key: 'account', label: 'Income account', type: 'select', options: () => accts('Income') },
       { key: 'entered', label: 'Amount', type: 'number', min: 0.01, step: '0.01', required: true }, { key: 'taxCode', label: 'Sales tax code', type: 'select', options: () => codes('Income') },
       { key: 'taxMode', label: 'Tax treatment', type: 'select', options: MODES }, { key: 'dueDate', label: 'Due date', type: 'date' }],
@@ -99,13 +97,13 @@
   /* ---------- Sales orders ---------- */
   C.register({
     id: 'salesorders', title: 'Sales Order', sub: 'Track customer orders before they are invoiced.', addLabel: 'New sales order', itemLabel: 'sales order', icon: 'invoice', collection: 'salesOrders',
-    top: () => needParty(data.customers, 'customer', 'customers'), defaults: () => ({ date: today(), status: 'Open' }),
+    defaults: () => ({ date: today(), status: 'Open' }),
     columns: [{ label: 'Order date', get: (o) => esc(o.date) }, { label: 'Order number', get: (o) => esc(o.reference) }, { label: 'Customer', get: (o) => esc(o.party) }, { label: 'Description', get: (o) => esc(o.description) },
       { label: 'Order total', num: true, get: (o) => money(o.amount) }, { label: 'Required by', get: (o) => esc(o.requiredDate || '—') }, { label: 'Status', get: (o) => pillFor(o.status) }],
     actions: (o) => (o.status === 'Open' ? `<button class="btn btn-primary btn-sm" data-so-convert="${esc(o.id)}">Convert to invoice</button> <button class="btn btn-secondary btn-sm" data-so-cancel="${esc(o.id)}">Cancel</button>` : o.status === 'Cancelled' ? `<button class="btn btn-secondary btn-sm" data-so-reopen="${esc(o.id)}">Reopen</button>` : ''),
     canEdit: (o) => o.status === 'Open', canDelete: (o) => (o.status === 'Invoiced' ? 'This order has been invoiced.' : null),
     fields: [{ key: 'date', label: 'Order date', type: 'date', required: true }, { key: 'reference', label: 'Order number', placeholder: 'Auto-generated if blank' },
-      { key: 'party', label: 'Customer', type: 'select', required: true, full: true, options: () => names(data.customers, 'customer') }, { key: 'description', label: 'Description', required: true, full: true },
+      { key: 'party', label: 'Customer', type: 'select', required: true, full: true, quickAdd: { id: 'customers', label: 'customer' }, options: () => names(data.customers, 'customer') }, { key: 'description', label: 'Description', required: true, full: true },
       { key: 'amount', label: 'Order total', type: 'number', min: 0.01, step: '0.01', required: true }, { key: 'requiredDate', label: 'Required delivery / service date', type: 'date' }],
     validate: (o, old) => dupRef(data.salesOrders, o.reference, old), normalize(o) { o.reference = o.reference || refId('SO'); o.status = o.status || 'Open'; },
     empty: { title: 'No sales orders yet', text: 'Record customer orders before you invoice them.' },

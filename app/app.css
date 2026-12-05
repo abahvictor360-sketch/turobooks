@@ -265,3 +265,5 @@ details.tbl summary{cursor:pointer;color:var(--color-primary-strong);font-weight
 #admin-stripe form{margin-top:14px}
 #admin-stripe code{word-break:break-all}
 #admin-stripe .note{padding:10px 12px;border-radius:10px;background:var(--color-warning-bg);color:var(--color-warning);margin:8px 0}
+
+.desc-cell{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

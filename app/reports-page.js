@@ -56,9 +56,9 @@
 
   function view() {
     return `<div class="pagehead"><div><h1>Financial reports</h1><p class="sub-t">Select a report, set the reporting period and drill down to the originating source.</p></div><button class="btn btn-secondary" data-rep-export>Export report CSV</button></div>
-    <section class="panel" aria-label="Report options" style="margin-bottom:14px"><div class="fieldgrid filt" style="grid-template-columns:2fr 1fr 1fr auto">
+    <section class="panel" aria-label="Report options" style="margin-bottom:14px"><div class="fieldgrid filt" style="grid-template-columns:${type === 'balance' ? '2fr 1fr auto' : '2fr 1fr 1fr auto'}">
       <div class="field"><label for="rep-type">Report type</label><select id="rep-type">${Object.entries(NAMES).map(([k, n]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div class="field"><label for="rep-from">${type === 'balance' ? 'From date (not used)' : 'From date'}</label><input id="rep-from" type="date" value="${from}" ${type === 'balance' ? 'disabled' : ''}></div>
+      ${type === 'balance' ? '' : `<div class="field"><label for="rep-from">From date</label><input id="rep-from" type="date" value="${from}"></div>`}
       <div class="field"><label for="rep-to">${type === 'balance' ? 'As of date' : 'To date'}</label><input id="rep-to" type="date" value="${to}"></div>
       <div class="field"><label>&nbsp;</label><button class="btn btn-secondary" data-rep-clear>Clear dates</button></div></div></section>
     <section class="panel" aria-live="polite"><h2 style="margin:0">${NAMES[type]}</h2><p class="note" style="margin:2px 0 12px">${period()}</p>${stack.length ? drillView(stack[stack.length - 1]) : root()}</section>
