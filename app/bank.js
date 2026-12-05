@@ -30,7 +30,7 @@
         ? `<button class="btn btn-secondary btn-sm" data-unmatch="${esc(b.id)}">${b.category ? 'Undo posting' : 'Unmatch'}</button>`
         : `<div class="bank-act"><select class="bank-cat wide" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b), bankOf(b))}</select> <select class="bank-cat sm" data-banktax="${esc(b.id)}" aria-label="Tax for ${esc(b.desc)} (amount includes tax)">${taxOptions(suggestTax(b))}</select> <select class="bank-cat sm" data-bankmode="${esc(b.id)}" aria-label="Tax included or excluded for ${esc(b.desc)}"><option value="included" ${suggestMode(b) === 'included' ? 'selected' : ''}>Tax included</option><option value="excluded" ${suggestMode(b) === 'excluded' ? 'selected' : ''}>Tax excluded</option></select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` +  ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match</button>` + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button></div>`;
       return `<tr><td>${esc(b.date)}</td><td>${b.matched ? esc(bankOf(b)) : `<select class="bank-cat acct" data-bankacct="${esc(b.id)}" aria-label="Bank account for ${esc(b.desc)}"><option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === b.account ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`}</td><td class="wrap-cell">${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
-        <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}${b.taxCode && b.taxCode !== 'NO-TAX' ? ' · ' + esc(b.taxCode) + (b.taxMode === 'excluded' ? ' (excl.)' : '') : ''}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : ''}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
+        <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}${b.taxCode && b.taxCode !== 'NO-TAX' ? ' · ' + esc(b.taxCode) + (b.taxMode === 'excluded' ? ' (excl.)' : '') : ''}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : esc(b.matchedJournal || '')}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
     }).join('');
     return `
     <div class="pagehead"><div><h1>Bank Transactions</h1><p class="sub-t">Import bank activity, then post each row to any account (asset, liability, equity, income or expense), or match deposits to Turo receivables.</p></div>
@@ -68,33 +68,54 @@
     toast(`${added} row${added === 1 ? '' : 's'} imported` + (dup ? ` · ${dup} duplicate${dup > 1 ? 's' : ''} skipped` : '') + (bad ? ` · ${bad} unreadable` : ''));
   }
 
+  /* Every amount a posted transaction can legitimately show on a bank statement: its net, its line totals, or its journal total. */
+  const cents = (n) => Math.round(Math.abs(Number(n) || 0) * 100);
+  const txAmounts = (t) => {
+    const set = new Set([cents(t.net)]);
+    const lines = (t.lineItems || []).map((x) => L.calculateLine({ ...x, amount: Number(x.amount) || 0 }).total);
+    if (lines.length) { set.add(cents(lines.reduce((a, x) => a + x, 0))); }
+    const j = data.journals.find((x) => x.ref === (t._postedRef || t.reference)); if (j) set.add(cents(j.debit));
+    set.delete(0); return set;
+  };
+  const jrIsTxBacked = (j) => data.transactions.some((t) => (t._postedRef || t.reference) === j.ref || t.payRef === j.ref) || /^(BANK-|PAY-)/.test(j.ref);
+  /* Manual journal entries that touch a bank account for exactly this amount and are not already matched to another row. */
+  const journalCands = (bank) => {
+    const dep = bank.amount > 0, want = cents(bank.amount), names = bank.account ? [bank.account] : L.bankAccounts(data.accounts).map((a) => a.name), taken = new Set(data.bank.filter((x) => x.matchedJournal).map((x) => x.matchedJournal));
+    return data.journals.filter((j) => !jrIsTxBacked(j) && !taken.has(j.ref) && j.lines.some((l) => names.includes(l.account) && (dep ? cents(l.debit) === want : cents(l.credit) === want) && (dep ? l.debit > 0 : l.credit > 0)));
+  };
+
   function openMatch(bank) {
-    const dep = bank.amount > 0, amt = Math.abs(bank.amount);
-    const cands = data.transactions.filter((t) => t.status === 'Posted' && !t.settledBy && (dep ? t.transactionType !== 'expense' : t.transactionType === 'expense') && Math.abs(t.net || 0) > 0)
-      .sort((a, b) => Math.abs(Math.abs(a.net) - amt) - Math.abs(Math.abs(b.net) - amt));
+    const dep = bank.amount > 0, amt = Math.abs(bank.amount), want = cents(amt);
+    const cands = data.transactions.filter((t) => t.status === 'Posted' && !t.settledBy && (dep ? t.transactionType !== 'expense' : t.transactionType === 'expense') && txAmounts(t).has(want));
+    const jcands = journalCands(bank);
     const settled = (t) => !!(t.paidFrom || t.paid);
     const d = document.createElement('dialog'); d.className = 'dlg narrow'; d.setAttribute('aria-labelledby', 'm-title');
     d.innerHTML = `<form method="dialog" class="dlg-body" novalidate>
       <div class="dlg-head"><h2 id="m-title">Match to a posted transaction</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
       <p><b>${esc(bank.desc)}</b><br><span class="note">${esc(bank.date)} · ${dep ? '+' : '-'}${money(amt)}${bank.account ? ' · ' + esc(bank.account) : ''}</span></p>
-      ${cands.length ? `<div class="field" style="margin-top:12px"><label for="m-tx">${dep ? 'Sale or Turo trip' : 'Expense or bill'}</label>
-        <select id="m-tx"><option value="">Select a transaction…</option>${cands.map((t) => `<option value="${esc(t.id)}">${[t.reference, t.supplier || t.customerName || t.desc, t.date, money(Math.abs(t.net))].filter(Boolean).map(esc).join(' · ')}${Math.abs(Math.abs(t.net) - amt) <= 0.01 ? ' (exact)' : ''}${settled(t) ? ' · already recorded' : ''}</option>`).join('')}</select></div>
-        <p class="note" id="m-note" style="margin-top:8px">If the transaction was already paid or recorded, it is only linked: nothing is posted again. If it is still open (a bill owing or a sale not received), the ${dep ? 'receipt' : 'payment'} is posted for you.</p>`
-        : `<div class="callout">${icon('alert')} No posted ${dep ? 'sales or Turo trips' : 'expenses or bills'} are waiting to be matched. Post one first, or use Post on the row to create the entry from here.</div>`}
+      ${cands.length || jcands.length ? `<div class="field" style="margin-top:12px"><label for="m-tx">Entries for exactly ${money(amt)}</label>
+        <select id="m-tx"><option value="">Select an entry…</option>${cands.length ? `<optgroup label="${dep ? 'Sales and Turo trips' : 'Expenses and bills'}">${cands.map((t) => `<option value="${esc(t.id)}">${[t.reference, t.supplier || t.customerName || t.desc, t.date, t.paidFrom ? 'paid from ' + t.paidFrom : settled(t) ? 'already recorded' : 'open'].filter(Boolean).map(esc).join(' · ')}</option>`).join('')}</optgroup>` : ''}${jcands.length ? `<optgroup label="Manual journal entries">${jcands.map((j) => `<option value="j:${esc(j.ref)}">${[j.ref, j.description, j.date].filter(Boolean).map(esc).join(' · ')}</option>`).join('')}</optgroup>` : ''}</select></div>
+        <p class="note" id="m-note" style="margin-top:8px">Only entries with exactly this amount are listed. If the entry is already recorded, it is only linked: nothing is posted again. If it is still open (a bill owing or a sale not received), the ${dep ? 'receipt' : 'payment'} is posted for you.</p>`
+        : `<div class="callout">${icon('alert')} Nothing posted matches exactly ${money(amt)}. Check the amount on the expense or bill, or use Post on this row to create the entry from here.</div>`}
       <p id="m-err" class="err" role="alert" hidden></p>
-      <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" data-confirm ${cands.length ? '' : 'disabled'}>Match</button></div></form>`;
+      <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" data-confirm ${cands.length || jcands.length ? '' : 'disabled'}>Match</button></div></form>`;
     document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
     const note = d.querySelector('#m-note');
-    d.addEventListener('change', (e) => { if (e.target.id !== 'm-tx' || !note) return; const t = data.transactions.find((x) => x.id === e.target.value); if (t) note.textContent = settled(t) ? 'Already recorded: this only links the bank row to it. Nothing is posted again.' : `Still open: this posts the ${dep ? 'receipt' : 'payment'} (${dep ? 'Dr bank / Cr receivable' : 'Dr Accounts payable / Cr bank'}).`; });
+    d.addEventListener('change', (e) => { if (e.target.id !== 'm-tx' || !note) return; const v = e.target.value, t = data.transactions.find((x) => x.id === v); if (v.startsWith('j:')) note.textContent = 'Manual journal entry: this only links the bank row to it. Nothing is posted again.'; else if (t) note.textContent = settled(t) ? 'Already recorded: this only links the bank row to it. Nothing is posted again.' : `Still open: this posts the ${dep ? 'receipt' : 'payment'} (${dep ? 'Dr bank / Cr receivable' : 'Dr Accounts payable / Cr bank'}).`; });
     d.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-close')) return d.close();
       if (!b.hasAttribute('data-confirm')) return;
       const fail = (m) => { const er = d.querySelector('#m-err'); er.textContent = m; er.hidden = false; };
-      const tx = data.transactions.find((t) => t.id === d.querySelector('#m-tx').value);
+      const pick = d.querySelector('#m-tx').value;
+      if (pick.startsWith('j:')) {
+        const ref = pick.slice(2); if (!journalCands(bank).some((j) => j.ref === ref)) return fail('That journal entry is no longer available.');
+        bank.matched = true; bank.matchedJournal = ref; bank.linkOnly = true; d.close(); store.save(data); route(); toast('Matched to the manual journal. Nothing was posted again'); return;
+      }
+      const tx = data.transactions.find((t) => t.id === pick);
       if (!tx) return fail('Choose a transaction to match.');
       try {
-        const m = L.buildBankMatch(bank, tx, bank.account || undefined);
+        const m = L.buildBankMatch(bank, tx.net && cents(tx.net) === want ? tx : { ...tx, net: amt }, bank.account || undefined);
         if (!m.link) {
           if (!bank.account) return fail('Choose the bank account for this row first, so the entry posts to the right bank.');
           if (data.journals.some((x) => x.ref === m.journal.ref)) return fail('A bank journal already exists for this transaction.');
@@ -123,7 +144,7 @@
       if (ref) { data.journals = data.journals.filter((j) => j.ref !== ref); if (tx.payRef === ref) { delete tx.paid; delete tx.payRef; } }
       delete tx.settledBy;
     }
-    bank.matched = false; delete bank.matchedTo; delete bank.journalRef; delete bank.linkOnly; store.save(data); route();
+    bank.matched = false; delete bank.matchedTo; delete bank.matchedJournal; delete bank.journalRef; delete bank.linkOnly; store.save(data); route();
     toast(wasLink ? 'Unmatched' : 'Unmatched. The bank journal was reversed');
   }
 
