@@ -9,8 +9,22 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (W) {
   'use strict';
   const PROFILE_KEY = 'turobook.v2.profile';
-  const cfg = () => { const c = W.TUROBOOK_CONFIG || {}; return { url: String(c.supabaseUrl || '').replace(/\/$/, ''), key: c.supabaseAnonKey || '' }; };
-  const configured = () => { const c = cfg(); return !!(c.url && c.key); };
+  const cfg = () => { const c = W.TUROBOOK_CONFIG || {}; return { url: String(c.supabaseUrl || '').replace(/\/$/, ''), key: c.supabaseAnonKey || '', api: String(c.apiUrl || '') }; };
+  /* PHP + MySQL (apiUrl set in app/config.js) takes priority over Supabase. */
+  const php = () => !!cfg().api;
+  const configured = () => { const c = cfg(); return !!(c.api || (c.url && c.key)); };
+
+  /* PHP API: same-origin JSON with the session in an HttpOnly cookie. Resolves { status, data }; status 0 = network failure. */
+  async function api(route, body) {
+    const base = cfg().api;
+    try {
+      const res = await W.fetch(base + (base.includes('?') ? '&' : '?') + 'r=' + route, { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Turobook': '1' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      let data = {}; try { data = await res.json(); } catch { /* empty */ }
+      return { status: res.status, data: data || {} };
+    } catch { return { status: 0, data: {} }; }
+  }
+  const apiError = (r) => ({ status: r.status, code: r.data.code, message: r.data.error });
   const NOT_LOADED = 'The sign-in service did not load. Check your connection and reload the page.';
 
   let client = null;
@@ -64,12 +78,18 @@
 
   /* ---------- Flows ---------- */
   async function getSession() {
+    if (php()) { const r = await api('auth/session'); return r.status === 200 && r.data.user ? { user: r.data.user } : null; }
     const c = sb(); if (!c) return null;
     try { const r = await c.auth.getSession(); return (r && r.data && r.data.session) || null; } catch { return null; }
   }
 
   async function signUp(f) {
     if (!configured()) { localProfile({ currency: 'CAD', country: 'Canada', ...readProfile(), businessName: f.businessName, ownerName: f.ownerName || '' }); return { status: 'preview' }; }
+    if (php()) {
+      const r = await api('auth/signup', { email: f.email.trim().toLowerCase(), password: f.password, business_name: f.businessName, owner_name: f.ownerName || '', plan: f.plan || 'accounting', interval: f.interval === 'yearly' ? 'yearly' : 'monthly' });
+      if (r.status !== 200) return { status: 'error', message: friendly(apiError(r)) };
+      return r.data.status === 'session' ? { status: 'session' } : { status: 'confirm' };
+    }
     const c = sb(); if (!c) return { status: 'error', message: NOT_LOADED };
     const options = { data: { business_name: f.businessName, owner_name: f.ownerName || '', plan: f.plan || 'accounting', interval: f.interval === 'yearly' ? 'yearly' : 'monthly' } };
     if (httpish()) options.emailRedirectTo = new URL('app/index.html', W.location.href).href;
@@ -80,6 +100,7 @@
 
   async function signIn(f) {
     if (!configured()) return { status: 'preview' };
+    if (php()) { const a = await api('auth/login', { email: f.email.trim().toLowerCase(), password: f.password }); return a.status === 200 ? { status: 'session' } : { status: 'error', message: friendly(apiError(a)) }; }
     const c = sb(); if (!c) return { status: 'error', message: NOT_LOADED };
     let r; try { r = await c.auth.signInWithPassword({ email: f.email.trim().toLowerCase(), password: f.password }); } catch (e) { return { status: 'error', message: friendly({ status: 0 }) }; }
     return r.error || !(r.data && r.data.session) ? { status: 'error', message: friendly(r.error) } : { status: 'session' };
@@ -89,6 +110,7 @@
       redirectTo must be in your Supabase project's allowed redirect URLs. */
   async function recover(email, redirectTo) {
     if (!configured()) return { status: 'preview' };
+    if (php()) { const a = await api('auth/forgot', { email: email.trim().toLowerCase() }); return a.status === 0 || a.status === 429 || a.status >= 500 ? { status: 'error', message: friendly(apiError(a)) } : { status: 'sent' }; }
     const c = sb(); if (!c) return { status: 'error', message: NOT_LOADED };
     let r; try { r = await c.auth.resetPasswordForEmail(email.trim().toLowerCase(), redirectTo ? { redirectTo } : undefined); } catch (e) { return { status: 'error', message: friendly({ status: 0 }) }; }
     const e = r && r.error;
@@ -103,10 +125,23 @@
     return p.get('error') || p.get('error_code') ? { error: p.get('error_description') || 'This link is invalid or has expired.' } : null;
   }
 
-  /** Sets a new password for the current session (the recovery link signs the person in). */
-  async function setPassword(password) {
+  /** PHP: the emailed link is reset.html?token=… Checks it without using it up. */
+  async function checkResetToken(token) {
+    if (!token) return false;
+    const r = await api('auth/reset_check', { token });
+    if (r.status === 0) throw new Error(friendly({ status: 0 }));
+    return r.status === 200 && r.data.valid === true;
+  }
+
+  /** Sets a new password. Supabase: for the current session (the recovery link signs the person in). PHP: with the emailed token. */
+  async function setPassword(password, token) {
     if (!configured()) return { status: 'preview' };
     const problem = passwordProblem(password); if (problem) return { status: 'error', message: problem };
+    if (php()) {
+      const r = await api('auth/reset', { token, password });
+      if (r.status === 200) return { status: 'ok' };
+      return { status: 'error', message: r.data.code === 'expired' ? 'This reset link has expired. Request a new one from the log in page.' : friendly(apiError(r)) };
+    }
     const c = sb(); if (!c) return { status: 'error', message: NOT_LOADED };
     if (!(await getSession())) return { status: 'error', message: 'This reset link has expired. Request a new one from the log in page.' };
     let r; try { r = await c.auth.updateUser({ password }); } catch (e) { return { status: 'error', message: friendly({ status: 0 }) }; }
@@ -114,7 +149,7 @@
     return { status: 'ok' };
   }
 
-  async function signOut() { const c = sb(); if (c) { try { await c.auth.signOut(); } catch { /* signing out locally is enough */ } } }
+  async function signOut() { if (php()) { await api('auth/logout', {}); return; } const c = sb(); if (c) { try { await c.auth.signOut(); } catch { /* signing out locally is enough */ } } }
 
-  return { configured, validEmail, passwordProblem, passwordStrength, safeNext, friendly, getSession, signUp, signIn, recover, recoveryFromHash, setPassword, signOut, PROFILE_KEY };
+  return { configured, php, checkResetToken, validEmail, passwordProblem, passwordStrength, safeNext, friendly, getSession, signUp, signIn, recover, recoveryFromHash, setPassword, signOut, PROFILE_KEY };
 });

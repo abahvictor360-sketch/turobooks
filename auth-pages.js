@@ -31,6 +31,7 @@
   /* ---------- Login ---------- */
   if (page === 'login') {
     const form = $('loginForm'), msg = $('formMsg'), submit = $('submit');
+    if (params.get('verified') === 'expired') show(msg, 'That confirmation link has expired or was already used. Log in, or sign up again to get a new link.', 'warn');
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); msg.hidden = true;
       const email = $('email').value, password = $('password').value; let bad = null;
@@ -97,20 +98,31 @@
     const bad = (text) => { $('badPanel').hidden = false; $('badText').textContent = text; };
     (async () => {
       if (preview) return bad('Password reset is not available in preview mode.');
+      let token = '';
+      if (A.php()) {                                       // PHP: the emailed link is reset.html?token=…
+        token = params.get('token') || '';
+        history.replaceState(null, '', location.pathname);   // keep the token out of the address bar and history
+        let ok = false; try { ok = await A.checkResetToken(token); } catch (e) { return bad(e.message); }
+        if (!ok) return bad(token ? 'This reset link has expired or was already used. Request a new one from the log in page.' : 'Open the reset link from your email, or request a new one from the log in page.');
+        return showForm();
+      }
       if (rec && rec.error) return bad(rec.error + ' Request a new link from the log in page.');
       const session = await A.getSession();               // consumes a valid recovery link and starts the session
       history.replaceState(null, '', location.pathname + location.search);   // keep the token out of the address bar and history
       if (!session) return bad(rec ? 'This reset link has expired. Request a new one from the log in page.' : 'Open the reset link from your email, or request a new one from the log in page.');
+      showForm();
+    function showForm() {
       $('resetPanel').hidden = false;
       const pw = $('password'), meter = $('meter'), form = $('resetForm'), msg = $('formMsg'), submit = $('submit');
       pw.addEventListener('input', () => { meter.dataset.s = A.passwordStrength(pw.value); if ($('password-e').textContent) setErr('password', A.passwordProblem(pw.value) || ''); });
       form.addEventListener('submit', async (e) => {
         e.preventDefault(); msg.hidden = true; const pp = A.passwordProblem(pw.value); setErr('password', pp || ''); if (pp) { pw.focus(); return; }
-        busy(submit, true, 'Save new password'); const r = await A.setPassword(pw.value); busy(submit, false, 'Save new password');
+        busy(submit, true, 'Save new password'); const r = await A.setPassword(pw.value, token); busy(submit, false, 'Save new password');
         if (r.status !== 'ok') { show(msg, r.message, 'bad'); return; }
         $('resetPanel').hidden = true; const d = $('donePanel'); d.hidden = false;
         d.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><h2 tabindex="-1">Password updated</h2><p>You are signed in with your new password.</p><p><a class="btn btn-primary" href="' + next + '">Open Turobook</a></p>'; d.querySelector('h2').focus();
       });
+    }
     })();
   }
 })();

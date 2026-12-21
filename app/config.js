@@ -3,6 +3,9 @@
    row. Never put the service_role key here. Leave both values empty to run without an account (data stays in this browser).
    A window.TUROBOOK_CONFIG defined before this file loads (for example by your host, or by a test) overrides these values. */
 window.TUROBOOK_CONFIG = Object.assign({
+  /* PHP + MySQL hosting (Hostinger, cPanel): set apiUrl to '/api/' after uploading the api folder and importing
+     database/turobook-mysql.sql (see docs/php-mysql.md). When apiUrl is set it is used instead of Supabase. */
+  apiUrl: '',
   supabaseUrl: 'https://mctrsqbupbptlrqjamid.supabase.co',
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1jdHJzcWJ1cGJwdGxycWphbWlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzcxNzYsImV4cCI6MjExMTA1MzE3Nn0.D-5VIyBUnfY9U78vh2sCW__KaaL4WziBZ9330xZvntM',
   table: 'turobook_workspaces',

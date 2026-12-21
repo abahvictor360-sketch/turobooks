@@ -56,10 +56,19 @@ revenue: it has no sign-in, only sees this browser's data, and says so on every 
 
 ## Tests
 ```
-node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js && node tests/turo-receipt.test.js
+node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js && node tests/turo-receipt.test.js && php tests/php-api.test.php
 ```
 `payroll.test.js` compares the port against the original MVP file when it is available.
 UI behaviour was verified end to end in a headless browser and audited with axe-core (WCAG 2 A/AA): no violations.
+
+## Two versions: Supabase or MySQL
+| Version | Package | Host | Guide |
+|---|---|---|---|
+| **Supabase** | `downloads/turobook-supabase-node.zip` | Any Node.js host (Hostinger "Node.js app"); `npm start`, no env variables | `docs/node-supabase.md` |
+| **MySQL** | `downloads/turobook-mysql-php.zip` + `downloads/turobook-mysql.sql` | PHP web hosting (Hostinger/cPanel `public_html`) | `docs/php-mysql.md` |
+
+`app/config.js` picks the version: `apiUrl: '/api/'` uses the PHP + MySQL API in `api/`; empty `apiUrl` uses Supabase.
+`bash scripts/build-packages.sh` rebuilds all three files. Tests: `php tests/php-api.test.php`, `node tests/server.test.js`.
 
 ## Supabase
 The app is connected to the Supabase project **digibiz** (`mctrsqbupbptlrqjamid`), shared with another app; Turobook

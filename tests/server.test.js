@@ -1,0 +1,27 @@
+/* Node server (server.js) for the Supabase version: clean links, private files blocked, no path traversal. */
+const assert = require('assert'); const http = require('http'); const server = require('../server.js');
+const get = (port, p, method = 'GET') => new Promise((ok, bad) => { const r = http.request({ port, path: p, method }, (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => ok({ status: res.statusCode, headers: res.headers, body: b })); }); r.on('error', bad); r.end(); });
+let n = 0; const t = async (name, fn) => { await fn(); n++; console.log('ok -', name); };
+server.listen(0, async () => {
+  const port = server.address().port;
+  try {
+    await t('home, clean links and the app folder', async () => {
+      assert.match((await get(port, '/')).body, /Turobook/i);
+      for (const p of ['/login', '/signup', '/pricing', '/reset']) { const r = await get(port, p); assert.strictEqual(r.status, 200, p); assert.match(r.headers['content-type'], /text\/html/); }
+      const a = await get(port, '/app'); assert.strictEqual(a.status, 301); assert.strictEqual(a.headers.location, '/app/');
+      assert.strictEqual((await get(port, '/app/')).status, 200);
+      const js = await get(port, '/app/config.js'); assert.strictEqual(js.status, 200); assert.match(js.headers['content-type'], /javascript/);
+    });
+    await t('security headers on every response', async () => { const r = await get(port, '/login'); assert.strictEqual(r.headers['x-frame-options'], 'DENY'); assert.strictEqual(r.headers['x-content-type-options'], 'nosniff'); });
+    await t('project files and the PHP API are not served', async () => {
+      for (const p of ['/api/config.sample.php', '/api/index.php', '/database/turobook-mysql.sql', '/docs/php-mysql.md', '/tests/ledger.test.js', '/supabase/migrations/README.md',
+        '/README.md', '/package.json', '/server.js', '/.htaccess', '/.git/config', '/admin/index.html', '/downloads/turobook-mysql.sql']) assert.strictEqual((await get(port, p)).status, 404, p);
+    });
+    await t('no path traversal', async () => {
+      for (const p of ['/../../etc/passwd', '/%2e%2e/%2e%2e/etc/passwd', '/app/..%2f..%2fetc%2fpasswd', '/%00']) assert.notStrictEqual((await get(port, p)).status, 200, p);
+    });
+    await t('only GET and HEAD', async () => { assert.strictEqual((await get(port, '/', 'POST')).status, 405); assert.strictEqual((await get(port, '/', 'HEAD')).status, 200); });
+    console.log(`${n} server tests passed`);
+  } catch (e) { console.error('FAIL', e.message); process.exitCode = 1; }
+  server.close();
+});
