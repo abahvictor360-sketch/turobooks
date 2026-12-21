@@ -61,11 +61,14 @@ node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.te
 `payroll.test.js` compares the port against the original MVP file when it is available.
 UI behaviour was verified end to end in a headless browser and audited with axe-core (WCAG 2 A/AA): no violations.
 
-## PHP + MySQL hosting (Hostinger, cPanel)
-Turobook can also run without Vercel or Supabase: import `database/turobook-mysql.sql` into MySQL, upload the site with the
-PHP API in `api/`, copy `api/config.sample.php` to `api/config.php`, and set `apiUrl: '/api/'` in `app/config.js`.
-`bash scripts/build-hostinger.sh` builds a ready-to-upload zip with that already set. Step-by-step guide: `docs/php-mysql.md`.
-PHP tests: `php tests/php-api.test.php`.
+## Two versions: Supabase or MySQL
+| Version | Package | Host | Guide |
+|---|---|---|---|
+| **Supabase** | `downloads/turobook-supabase-node.zip` | Any Node.js host (Hostinger "Node.js app"); `npm start`, no env variables | `docs/node-supabase.md` |
+| **MySQL** | `downloads/turobook-mysql-php.zip` + `downloads/turobook-mysql.sql` | PHP web hosting (Hostinger/cPanel `public_html`) | `docs/php-mysql.md` |
+
+`app/config.js` picks the version: `apiUrl: '/api/'` uses the PHP + MySQL API in `api/`; empty `apiUrl` uses Supabase.
+`bash scripts/build-packages.sh` rebuilds all three files. Tests: `php tests/php-api.test.php`, `node tests/server.test.js`.
 
 ## Supabase
 The app is connected to the Supabase project **digibiz** (`mctrsqbupbptlrqjamid`), shared with another app; Turobook

@@ -1,5 +1,7 @@
 # Running Turobook on PHP + MySQL (Hostinger, cPanel)
 
+This is the **MySQL version**. For the Supabase version on a Node.js host, see [`node-supabase.md`](node-supabase.md).
+
 Turobook can run on ordinary PHP hosting with a MySQL database instead of Vercel + Supabase. The browser app is unchanged;
 a small PHP API in `api/` does what Supabase did: accounts and sign-in, saving each account's books, the Admin page,
 landing-page leads and Stripe billing. The browser never connects to MySQL directly.
@@ -15,7 +17,7 @@ and MySQL 5.7+ or MariaDB 10.3+.
 | `api/` | The PHP API. `api/index.php` is the only file reachable from the web. |
 | `api/config.sample.php` | Settings template. Copy it to `api/config.php` and fill it in. |
 | `.htaccess` | Clean links (`/login`), security headers, and blocks project folders such as `database/` and `docs/`. |
-| `scripts/build-hostinger.sh` | Builds `dist/turobook-hostinger.zip` (website + API with `apiUrl` already set) and `dist/turobook-mysql.sql`. |
+| `scripts/build-packages.sh` | Builds `turobook-mysql-php.zip` (website + API with `apiUrl` already set), `turobook-mysql.sql`, and the Supabase/Node version `turobook-supabase-node.zip`, into `dist/` and `downloads/`. |
 
 ## Set up on Hostinger
 
@@ -23,7 +25,7 @@ and MySQL 5.7+ or MariaDB 10.3+.
    note the database name, user name and password (Hostinger prefixes them, e.g. `u123456789_turobook`).
 2. **Import the tables.** Next to the new database, open **phpMyAdmin** → select the database → **Import** →
    choose `turobook-mysql.sql` → **Go**. You should see nine `turobook_` tables.
-3. **Upload the site.** hPanel → **File Manager** → `public_html` → upload `turobook-hostinger.zip` → right-click → **Extract**.
+3. **Upload the site.** hPanel → **File Manager** → `public_html` → upload `turobook-mysql-php.zip` → right-click → **Extract**.
    (Delete Hostinger's placeholder `default.php`/`index.php` from `public_html` first if there is one.)
 4. **Fill in the settings.** In File Manager, open `public_html/api`, copy `config.sample.php` to `config.php`, and edit it:
    - `db`: host `localhost`, and the database name, user and password from step 1.
