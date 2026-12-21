@@ -25,3 +25,17 @@ server.listen(0, async () => {
   } catch (e) { console.error('FAIL', e.message); process.exitCode = 1; }
   server.close();
 });
+
+/* Settings from environment variables / .env (Hostinger's Node.js screen). */
+(() => {
+  const { browserConfig } = require('../server.js');
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), jwt = (role) => `${b64({ alg: 'HS256' })}.${b64({ role })}.sig`;
+  assert.deepStrictEqual(browserConfig({}), {});
+  assert.deepStrictEqual(browserConfig({ SUPABASE_URL: ' https://abc.supabase.co/ ', SUPABASE_ANON_KEY: jwt('anon'), REQUIRE_SUBSCRIPTION: 'true' }),
+    { supabaseUrl: 'https://abc.supabase.co', supabaseAnonKey: jwt('anon'), requireSubscription: true, apiUrl: '' });
+  assert.strictEqual(browserConfig({ REQUIRE_SUBSCRIPTION: 'false' }).requireSubscription, false);
+  assert.throws(() => browserConfig({ SUPABASE_ANON_KEY: jwt('service_role') }), /secret/);
+  assert.throws(() => browserConfig({ SUPABASE_ANON_KEY: 'sb_secret_abc' }), /secret/);
+  assert.throws(() => browserConfig({ SUPABASE_URL: 'http://abc.supabase.co' }), /https/);
+  console.log('ok - environment settings: public values only, secret keys refused');
+})();
