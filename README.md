@@ -56,10 +56,16 @@ revenue: it has no sign-in, only sees this browser's data, and says so on every 
 
 ## Tests
 ```
-node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js && node tests/turo-receipt.test.js
+node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js && node tests/turo-receipt.test.js && php tests/php-api.test.php
 ```
 `payroll.test.js` compares the port against the original MVP file when it is available.
 UI behaviour was verified end to end in a headless browser and audited with axe-core (WCAG 2 A/AA): no violations.
+
+## PHP + MySQL hosting (Hostinger, cPanel)
+Turobook can also run without Vercel or Supabase: import `database/turobook-mysql.sql` into MySQL, upload the site with the
+PHP API in `api/`, copy `api/config.sample.php` to `api/config.php`, and set `apiUrl: '/api/'` in `app/config.js`.
+`bash scripts/build-hostinger.sh` builds a ready-to-upload zip with that already set. Step-by-step guide: `docs/php-mysql.md`.
+PHP tests: `php tests/php-api.test.php`.
 
 ## Supabase
 The app is connected to the Supabase project **digibiz** (`mctrsqbupbptlrqjamid`), shared with another app; Turobook

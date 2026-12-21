@@ -1,0 +1,30 @@
+# Turobook on Apache hosting (Hostinger, cPanel). Vercel ignores this file; vercel.json does the same job there.
+Options -Indexes
+DirectoryIndex index.html index.php
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Force https:// — Hostinger: turn on "Force HTTPS" in hPanel instead. Elsewhere, uncomment these two lines once SSL works.
+  # RewriteCond %{HTTPS} off
+  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Project files that are not part of the website.
+  RewriteRule ^(database|docs|tests|scripts|supabase|design-system|admin|\.claude|\.git)(/|$) - [F,L]
+  RewriteRule ^(README\.md|vercel\.json|package\.json|\.gitignore)$ - [F,L]
+
+  # /app opens the app folder.
+  RewriteRule ^app$ /app/ [L,R=301]
+
+  # Clean links: /login serves login.html, /pricing serves pricing.html, ...
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}.html -f
+  RewriteRule ^(.+?)/?$ $1.html [L]
+</IfModule>

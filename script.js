@@ -70,7 +70,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 })();
 
 /* ---------- Sign-up / lead capture ----------
-   With Supabase configured (app/config.js) the lead is POSTed to the `turobook_leads` table through PostgREST using only the
+   With the PHP API (apiUrl) the lead goes to api/?r=lead. With Supabase configured (app/config.js) the lead is POSTed to the `turobook_leads` table through PostgREST using only the
    public anon key (insert-only policy, see supabase/migrations/20261201192310_turobook_leads.sql). Without it, leads are kept in this browser only. */
 (function () {
   const form = document.getElementById('leadForm'); if (!form) return;
@@ -82,6 +82,11 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const DB_PLAN = { accounting: 'host', payroll: 'fleet' };
   async function save(lead) {
     const cfg = window.TUROBOOK_CONFIG || {};
+    if (cfg.apiUrl) {                                         // PHP + MySQL: api/ lead route (insert only)
+      const res = await fetch(cfg.apiUrl + (cfg.apiUrl.includes('?') ? '&' : '?') + 'r=lead', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Turobook': '1' }, body: JSON.stringify({ email: lead.email, name: lead.name || null, vehicles: lead.vehicles || null, plan: lead.plan }) });
+      if (res.status === 201) return 'created'; if (res.status === 409) return 'duplicate'; if ([401, 403, 404, 503].includes(res.status)) return 'closed'; throw new Error('HTTP ' + res.status);
+    }
     if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
       const res = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/' + (cfg.leadsTable || 'turobook_leads'), { method: 'POST',
         headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
