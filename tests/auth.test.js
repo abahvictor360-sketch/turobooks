@@ -23,7 +23,8 @@ const err = (status, code, message) => ({ error: { status, code, message } });
   await t('email validation', () => { assert.ok(A.validEmail('a@b.co')); ['', 'a', 'a@b', '@b.co', 'a b@c.de'].forEach((e) => assert.ok(!A.validEmail(e), e)); });
   await t('safeNext only allows same-site relative paths', () => {
     assert.strictEqual(A.safeNext('app/index.html#/ledger'), 'app/index.html#/ledger'); assert.strictEqual(A.safeNext('app/index.html?viewAs=1b2c-3d'), 'app/index.html?viewAs=1b2c-3d');
-    ['https://evil.com', '//evil.com', 'javascript:alert(1)', '/\\evil.com', 'app/../../etc', '..', 'a b', undefined, '', 'data:text/html,x', 'app\\x'].forEach((x) => assert.strictEqual(A.safeNext(x), 'app/index.html', String(x)));
+    ['https://evil.com', '//evil.com', 'javascript:alert(1)', '/\\evil.com', 'app/../../etc', '..', 'a b', undefined, '', 'data:text/html,x', 'app\\x'].forEach((x) => assert.strictEqual(A.safeNext(x), '/app/', String(x)));
+    assert.strictEqual(A.safeNext('/app/?viewAs=1b2c-3d'), '/app/?viewAs=1b2c-3d');
     assert.strictEqual(A.safeNext('http://x', 'pricing.html'), 'pricing.html');
   });
   await t('error messages are friendly and never leak server text', () => {
@@ -48,7 +49,7 @@ const err = (status, code, message) => ({ error: { status, code, message } });
   await t('sign up: sends metadata and the app as the confirmation redirect', async () => {
     const w = world(CFG, { signUp: { data: { session: SESSION, user: SESSION.user }, error: null } });
     assert.strictEqual((await w.A.signUp({ email: ' Reece@Example.com ', password: 'Secret123', businessName: 'Abbeygrate Car Rental', ownerName: 'Reece', plan: 'accounting' })).status, 'session');
-    assert.deepStrictEqual(w.calls[0].args[0], { email: 'reece@example.com', password: 'Secret123', options: { data: { business_name: 'Abbeygrate Car Rental', owner_name: 'Reece', plan: 'accounting', interval: 'monthly' }, emailRedirectTo: 'https://turobook.example/app/index.html' } });
+    assert.deepStrictEqual(w.calls[0].args[0], { email: 'reece@example.com', password: 'Secret123', options: { data: { business_name: 'Abbeygrate Car Rental', owner_name: 'Reece', plan: 'accounting', interval: 'monthly' }, emailRedirectTo: 'https://turobook.example/app/' } });
   });
   await t('sign up needing email confirmation, existing email, rate limit, offline', async () => {
     assert.strictEqual((await world(CFG, { signUp: { data: { session: null, user: { id: 'u2' } }, error: null } }).A.signUp({ email: 'a@b.co', password: 'Secret123', businessName: 'X' })).status, 'confirm');
@@ -88,3 +89,45 @@ const err = (status, code, message) => ({ error: { status, code, message } });
   });
   console.log(`\n${n} passed`);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
+
+/* ---------- PHP + MySQL backend (apiUrl) ---------- */
+function phpWorld(routes) {
+  const sent = [];
+  const W = { TUROBOOK_CONFIG: { apiUrl: '/api/', supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: 'anon' }, location: { protocol: 'https:', href: 'https://t.example/login.html' },
+    localStorage: { getItem: () => null, setItem() {} },
+    fetch: async (url, opts) => { const route = new URL(url, 'https://t.example').searchParams.get('r'); sent.push({ route, opts, body: opts.body && JSON.parse(opts.body) });
+      const r = routes[route]; if (r === 'offline') throw new TypeError('Failed to fetch'); const [status, data] = r || [404, { error: 'Not found.' }]; return { status, json: async () => data }; } };
+  return { A: make(W), sent };
+}
+(async () => {
+  await t('php: apiUrl wins over Supabase and every write carries the CSRF header with cookies', async () => {
+    const { A, sent } = phpWorld({ 'auth/login': [200, { status: 'session' }] });
+    assert.ok(A.configured() && A.php());
+    assert.deepStrictEqual(await A.signIn({ email: ' Me@X.co ', password: 'Abbey2026' }), { status: 'session' });
+    assert.strictEqual(sent[0].opts.headers['X-Turobook'], '1'); assert.strictEqual(sent[0].opts.credentials, 'same-origin'); assert.strictEqual(sent[0].body.email, 'me@x.co');
+  });
+  await t('php: signup confirm / session / duplicate', async () => {
+    let w = phpWorld({ 'auth/signup': [200, { status: 'confirm' }] });
+    assert.deepStrictEqual(await w.A.signUp({ email: 'a@b.co', password: 'Abbey2026', businessName: 'Abbey', plan: 'payroll', interval: 'yearly' }), { status: 'confirm' });
+    assert.deepStrictEqual([w.sent[0].body.business_name, w.sent[0].body.plan, w.sent[0].body.interval], ['Abbey', 'payroll', 'yearly']);
+    w = phpWorld({ 'auth/signup': [200, { status: 'session' }] }); assert.strictEqual((await w.A.signUp({ email: 'a@b.co', password: 'Abbey2026', businessName: 'A' })).status, 'session');
+    w = phpWorld({ 'auth/signup': [409, { error: 'x', code: 'user_already_exists' }] }); assert.match((await w.A.signUp({ email: 'a@b.co', password: 'Abbey2026', businessName: 'A' })).message, /already exists/);
+  });
+  await t('php: login errors are friendly', async () => {
+    assert.match((await phpWorld({ 'auth/login': [403, { code: 'email_not_confirmed' }] }).A.signIn({ email: 'a@b.co', password: 'x' })).message, /confirm your email/);
+    assert.match((await phpWorld({ 'auth/login': [400, { code: 'invalid_credentials' }] }).A.signIn({ email: 'a@b.co', password: 'x' })).message, /incorrect/);
+    assert.match((await phpWorld({ 'auth/login': [429, { code: 'rate_limit' }] }).A.signIn({ email: 'a@b.co', password: 'x' })).message, /Too many/);
+    assert.match((await phpWorld({ 'auth/login': 'offline' }).A.signIn({ email: 'a@b.co', password: 'x' })).message, /could not reach/);
+  });
+  await t('php: session, recover always "sent", reset with token, sign out', async () => {
+    const { A, sent } = phpWorld({ 'auth/session': [200, { user: { id: 'u1' } }], 'auth/forgot': [200, { status: 'sent' }], 'auth/reset_check': [200, { valid: true }], 'auth/reset': [200, { status: 'ok' }], 'auth/logout': [200, { ok: true }] });
+    assert.deepStrictEqual(await A.getSession(), { user: { id: 'u1' } });
+    assert.deepStrictEqual(await A.recover('a@b.co'), { status: 'sent' });
+    assert.strictEqual(await A.checkResetToken('tok'), true); assert.strictEqual(await A.checkResetToken(''), false);
+    assert.deepStrictEqual(await A.setPassword('Newer2027', 'tok'), { status: 'ok' }); assert.strictEqual(sent.find((x) => x.route === 'auth/reset').body.token, 'tok');
+    await A.signOut(); assert.ok(sent.some((x) => x.route === 'auth/logout'));
+    assert.strictEqual((await phpWorld({ 'auth/reset': [400, { code: 'expired' }] }).A.setPassword('Newer2027', 'old')).message.includes('expired'), true);
+    assert.strictEqual(await phpWorld({ 'auth/session': [200, { user: null }] }).A.getSession(), null);
+  });
+  console.log('php auth tests passed');
+})();

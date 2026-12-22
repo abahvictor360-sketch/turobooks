@@ -1,8 +1,10 @@
 'use strict';
-/* Boot loader + Supabase storage adapter.
+/* Boot loader + account storage adapter.
    app.js reads its data synchronously when it runs, so the page scripts are loaded from here,
-   after sign-in and after the user's row has been fetched. Without a configured project the
-   scripts load straight away and the app keeps using localStorage (see `localRepo` in app.js). */
+   after sign-in and after the user's row has been fetched. Two account backends, chosen in app/config.js:
+     - PHP + MySQL (apiUrl set): the API in /api, for hosts such as Hostinger. Session is an HttpOnly cookie.
+     - Supabase (supabaseUrl + supabaseAnonKey set).
+   With neither, the scripts load straight away and the app keeps using localStorage (see `localRepo` in app.js). */
 (function () {
   const SELF = document.currentScript && document.currentScript.src;   // page scripts load next to this file, whatever URL the page was opened at (/app or /app/)
   const PAGE_SCRIPTS = ['transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'pdf.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'billing.js', 'settings.js', 'app.js'];
@@ -17,7 +19,8 @@
     })), Promise.resolve());
   }
 
-  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) { loadPageScripts(); return; }
+  const usePhp = !!cfg.apiUrl, useSupabase = !usePhp && !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
+  if (!usePhp && !useSupabase) { loadPageScripts(); return; }
 
   const appEl = document.querySelector('.app');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,12 +35,66 @@
   }
   const fatal = (msg) => screen(`<h1>Can't open your books</h1><p class="err" role="alert">${esc(msg)}</p><button class="btn btn-secondary" type="button" onclick="location.reload()">Try again</button>`);
 
-  if (!window.supabase || !window.supabase.createClient) { fatal('The sign-in service did not load. Check your connection and reload.'); return; }
-  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-  const TABLE = cfg.table || 'turobook_workspaces';
+  /* Signed-out visitors use the login page (login.html, signup.html, reset.html share this session). */
+  function toLogin() { location.replace('/login?next=' + encodeURIComponent('/app/' + location.search)); }
 
-  /* Signed-out visitors use the login page (login.html, signup.html, reset.html share this Supabase session). */
-  function toLogin() { location.replace('../login.html?next=' + encodeURIComponent('app/index.html' + location.search)); }
+  /* ---------- Backends: same small interface, so the boot below does not care which one is in use ---------- */
+  function phpBackend() {
+    const base = cfg.apiUrl;
+    async function call(route, method, body) {
+      let res;
+      try { res = await fetch(base + (base.includes('?') ? '&' : '?') + 'r=' + route, { method: method || 'GET', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Turobook': '1' }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+      catch { throw new Error('We could not reach the server. Check your connection and try again.'); }
+      let data = null; try { data = await res.json(); } catch { /* not JSON */ }
+      if (!res.ok) { const e = new Error((data && data.error) || `The server answered ${res.status}.`); e.status = res.status; throw e; }
+      return data;
+    }
+    let isAdmin = false;
+    return {
+      async getSession() { const r = await call('auth/session'); isAdmin = !!(r && r.isAdmin); return r && r.user ? { user: r.user } : null; },
+      async loadRow() { return (await call('workspace')).row; },
+      insertRow: (userId, row) => call('workspace', 'POST', { data: row.data, profile: row.profile }),
+      update: (userId, patch) => call('workspace', 'PUT', patch),
+      isAdmin: async () => isAdmin,
+      subscription: async () => (await call('subscription')).subscription,
+      invoke: (fn, body) => call({ 'turobook-checkout': 'billing/checkout', 'turobook-portal': 'billing/portal', 'turobook-admin-stripe': 'admin/stripe' }[fn], 'POST', body),
+      otherRow: (owner) => call('admin/workspace&owner=' + encodeURIComponent(owner)),
+      async adminUsers() { try { return { data: await call('admin/users'), error: null }; } catch (e) { return { data: null, error: e }; } },
+      async signOut() { try { await call('auth/logout', 'POST', {}); } catch { /* the cookie expires anyway */ } },
+      onSignedOut() { /* no cross-tab events: the next save in another tab gets "Please sign in again" */ },
+    };
+  }
+
+  function supabaseBackend() {
+    if (!window.supabase || !window.supabase.createClient) return null;
+    const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey), TABLE = cfg.table || 'turobook_workspaces';
+    const must = ({ data, error }) => { if (error) throw error; return data; };
+    return {
+      async getSession() { return must(await sb.auth.getSession()).session; },
+      async loadRow(userId) { return must(await sb.from(TABLE).select('data, profile').eq('owner', userId).maybeSingle()); },
+      async insertRow(userId, row) { must(await sb.from(TABLE).insert({ owner: userId, data: row.data, profile: row.profile })); },
+      async update(userId, patch) { const d = must(await sb.from(TABLE).update(patch).eq('owner', userId).select('owner')); if (!d || !d.length) throw new Error('Your workspace row was not found.'); },
+      async isAdmin() { const r = await sb.rpc('turobook_is_admin'); return !r.error && r.data === true; },
+      async subscription(userId) { const { data } = await sb.from('turobook_subscriptions').select('plan,status,billing_interval,trial_end,current_period_end,cancel_at_period_end,stripe_customer_id').eq('owner', userId).maybeSingle(); return data || null; },
+      async invoke(fn, body) {
+        const { data, error } = await sb.functions.invoke(fn, { body });
+        if (error) { let msg = ''; try { msg = (await error.context.json()).error; } catch { /* no body */ } throw new Error(msg || (fn === 'turobook-admin-stripe' ? 'The Stripe setup service is not available yet. Deploy the turobook-admin-stripe function first.' : 'Something went wrong. Please try again.')); }
+        return data;
+      },
+      async otherRow(owner) {
+        const row = must(await sb.from(TABLE).select('data, profile').eq('owner', owner).maybeSingle()); if (!row) throw new Error('That account has no books.');
+        const list = await sb.rpc('turobook_admin_users'); const who = (!list.error && (list.data || []).find((u) => u.owner === owner)) || { email: owner };
+        return { row, email: who.email };
+      },
+      adminUsers: () => sb.rpc('turobook_admin_users'),
+      async signOut() { await sb.auth.signOut(); },
+      onSignedOut(cb) { sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') cb(); }); },
+    };
+  }
+
+  const B = usePhp ? phpBackend() : supabaseBackend();
+  if (!B) { fatal('The sign-in service did not load. Check your connection and reload.'); return; }
 
   /* ---------- Repo backed by one row per user ---------- */
   function makeRepo(userId, row) {
@@ -50,12 +107,8 @@
       if (flushing) return flushing;
       if (!queued) return Promise.resolve();
       const patch = queued; queued = null; status('Saving…');
-      flushing = sb.from(TABLE).update(patch).eq('owner', userId).select('owner')
-        .then(({ data, error }) => {
-          if (error) throw error;
-          if (!data || !data.length) throw new Error('Your workspace row was not found.');
-          status('');
-        })
+      flushing = B.update(userId, patch)
+        .then(() => status(''))
         .catch((e) => {
           queued = Object.assign(patch, queued || {});            // keep the unsaved change for a retry
           status(`Not saved: ${esc(e.message || e)} <button type="button" class="linkbtn" data-retry>Retry</button>`, true);
@@ -74,11 +127,11 @@
       profile: () => row.profile,
       save(d) { row.data = d; return enqueue({ data: d }); },
       saveProfile(p) { row.profile = p; return enqueue({ profile: p }); },
-      async signOut() { await flush().catch(() => {}); await sb.auth.signOut(); location.reload(); },
+      async signOut() { leaving = true; await flush().catch(() => {}); await B.signOut(); toLogin(); },
     };
   }
 
-  /* Admin "view books": another user's row, read-only. RLS also forbids admins from writing it. */
+  /* Admin "view books": another user's row, read-only. The server also forbids admins from writing it. */
   function makeReadOnlyRepo(row, email) {
     const bar = document.createElement('div'); bar.className = 'viewas'; bar.setAttribute('role', 'status');
     bar.innerHTML = `Viewing the books of <b>${esc(email)}</b>. Read-only: changes are not saved. <a href="${location.pathname}#/admin">Back to my books</a>`;
@@ -88,32 +141,26 @@
       return Promise.resolve();
     };
     return { load: () => row.data, profile: () => row.profile, save: blocked, saveProfile: blocked, readOnly: true,
-      async signOut() { await sb.auth.signOut(); location.href = location.pathname; } };
+      async signOut() { leaving = true; await B.signOut(); toLogin(); } };
   }
 
-  let started = false;
-  /* What the account pays for comes from public.turobook_subscriptions, which only the Stripe webhook can write.
-     Turobook admins get everything on their own account so they can test. */
+  let started = false, leaving = false;
+  /* What the account pays for is written only by the Stripe webhook. Turobook admins get everything on their own account so they can test. */
   const LIVE = ['trialing', 'active', 'past_due'];
-  async function setupBilling(sb, userId, isAdmin) {
+  async function setupBilling(userId, isAdmin) {
     const read = async () => {
-      const { data: sub } = await sb.from('turobook_subscriptions').select('plan,status,billing_interval,trial_end,current_period_end,cancel_at_period_end,stripe_customer_id').eq('owner', userId).maybeSingle();
+      const sub = await B.subscription(userId).catch(() => null);
       window.TUROBOOK_SUB = sub || null;
       window.TUROBOOK_LIVE = !!(sub && sub.plan && LIVE.includes(sub.status));
       window.TUROBOOK_PLAN_ID = isAdmin ? 'payroll' : window.TUROBOOK_LIVE ? sub.plan : 'accounting';
     };
     const go = async (fn, body) => {
-      const { data, error } = await sb.functions.invoke(fn, { body });
-      if (error) { let msg = ''; try { msg = (await error.context.json()).error; } catch { /* no body */ } throw new Error(msg || 'Something went wrong. Please try again.'); }
+      const data = await B.invoke(fn, body);
       if (!data || !data.url) throw new Error('Billing is not available right now.');
       location.href = data.url;
     };
     await read();
-    const adminStripe = async (action, extra) => {      // admins only: the function checks again on the server
-      const { data, error } = await sb.functions.invoke('turobook-admin-stripe', { body: { action, ...extra } });
-      if (error) { let msg = ''; try { msg = (await error.context.json()).error; } catch { /* no body */ } throw new Error(msg || 'The Stripe setup service is not available yet. Deploy the turobook-admin-stripe function first.'); }
-      return data;
-    };
+    const adminStripe = (action, extra) => B.invoke('turobook-admin-stripe', { action, ...extra });   // admins only: the server checks again
     window.TUROBOOK_BILLING = { refresh: read, isAdmin, adminStripe, checkout: (plan, interval) => go('turobook-checkout', { plan, interval }), portal: () => go('turobook-portal', {}) };
   }
 
@@ -121,8 +168,8 @@
     if (started) return; started = true;
     screen('<p class="muted" role="status">Opening your books…</p>');
     const userId = session.user.id;
-    let { data: row, error } = await sb.from(TABLE).select('data, profile').eq('owner', userId).maybeSingle();
-    if (error) { started = false; return fatal(error.message); }
+    let row;
+    try { row = await B.loadRow(userId); } catch (e) { started = false; return fatal(e.message); }
     if (!row) {
       let local = null;
       try { local = JSON.parse(localStorage.getItem(LOCAL_KEY)); } catch { /* none */ }
@@ -134,28 +181,23 @@
         row.data = local;
         try { row.profile = JSON.parse(localStorage.getItem(LOCAL_KEY + '.profile')) || row.profile; } catch { /* none */ }
       }
-      const ins = await sb.from(TABLE).insert({ owner: userId, data: row.data, profile: row.profile });
-      if (ins.error) { started = false; return fatal(ins.error.message); }
+      try { await B.insertRow(userId, row); } catch (e) { started = false; return fatal(e.message); }
     }
     const um = session.user.user_metadata || {};
     window.TUROBOOK_INTENDED_INTERVAL = um.interval === 'yearly' ? 'yearly' : 'monthly';
     window.TUROBOOK_INTENDED_PLAN = um.plan || '';   // only a hint for which plan to offer first; it never grants access
-    const adm = await sb.rpc('turobook_is_admin');
-    const isAdmin = !adm.error && adm.data === true;
-    await setupBilling(sb, userId, isAdmin);
+    const isAdmin = await B.isAdmin().catch(() => false);
+    await setupBilling(userId, isAdmin);
     const viewAs = new URLSearchParams(location.search).get('viewAs');
     if (viewAs && viewAs !== userId) {
       if (!isAdmin) { started = false; return fatal('Only a Turobook admin can open another account\'s books.'); }
-      const other = await sb.from(TABLE).select('data, profile').eq('owner', viewAs).maybeSingle();
-      if (other.error || !other.data) { started = false; return fatal(other.error ? other.error.message : 'That account has no books.'); }
-      const list = await sb.rpc('turobook_admin_users');
-      const who = (!list.error && (list.data || []).find((u) => u.owner === viewAs)) || { email: viewAs };
-      window.TUROBOOK_REPO = makeReadOnlyRepo(other.data, who.email);
+      let other; try { other = await B.otherRow(viewAs); } catch (e) { started = false; return fatal(e.message); }
+      window.TUROBOOK_REPO = makeReadOnlyRepo(other.row, other.email);
     } else {
       window.TUROBOOK_REPO = makeRepo(userId, row);
     }
     if (isAdmin) {
-      window.TUROBOOK_ADMIN = { userId, listUsers: () => sb.rpc('turobook_admin_users'),
+      window.TUROBOOK_ADMIN = { userId, listUsers: () => B.adminUsers(),
         viewUrl: (owner) => `${location.pathname}?viewAs=${encodeURIComponent(owner)}#/dashboard` };
     }
     const auth = document.getElementById('auth'); if (auth) auth.remove();
@@ -174,13 +216,7 @@
     }
   }
 
-  sb.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT' && started) location.reload();               // signed out in another tab
-    if (session && !started && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) setTimeout(() => start(session));
-  });
+  B.onSignedOut(() => { if (started && !leaving) location.reload(); });  // signed out in another tab (Supabase)
   screen('<p class="muted" role="status">Loading…</p>');
-  sb.auth.getSession().then(({ data, error }) => {
-    if (error) return fatal(error.message);
-    if (data.session) start(data.session); else if (!started) toLogin();
-  });
+  B.getSession().then((session) => { if (session) start(session); else if (!started) toLogin(); }, (e) => fatal(e.message));
 })();

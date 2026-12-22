@@ -12,10 +12,10 @@ double-entry journals, reconcile the bank and run financial reports.
   because its files use absolute paths so that `/app` and `/app/` both work.
 - **Admin console:** `admin/index.html`: leads, businesses, plans, MRR and an activity log for running Turobook itself.
 
-## Addresses (Vercel)
-`vercel.json` turns on clean URLs: `/pricing`, `/login`, `/signup`, `/reset` and `/app`. Links in the code still say `pricing.html`, `app/index.html` and so on
-(so the site also works from any plain static server); Vercel redirects those to the clean address, keeping the query string and `#` part.
-It also keeps `README.md`, `docs/`, `tests/`, `design-system/`, `admin/` and `.claude/` from being served, and adds basic security headers.
+## Addresses
+Every page uses clean addresses: `/` (home), `/pricing`, `/login`, `/signup`, `/reset` and `/app/`. Old `.html` addresses redirect to them
+on every host: `vercel.json` (Vercel), `server.js` (Node.js) and `.htaccess` (Apache / PHP hosting).
+The same files keep `README.md`, `docs/`, `tests/`, `design-system/`, `admin/` and `.claude/` from being served, and add basic security headers.
 
 ## What is in the app
 Dashboard · Documents & imports · Transactions (Turo trips, expense receipts, bank) · Bills & Expenses (bills, expenses, suppliers) ·
@@ -56,10 +56,19 @@ revenue: it has no sign-in, only sees this browser's data, and says so on every 
 
 ## Tests
 ```
-node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js && node tests/turo-receipt.test.js
+node tests/ledger.test.js && node tests/reports.test.js && node tests/payroll.test.js && node tests/admin.test.js && node tests/auth.test.js && node tests/landing.test.js && node tests/turo-receipt.test.js && php tests/php-api.test.php
 ```
 `payroll.test.js` compares the port against the original MVP file when it is available.
 UI behaviour was verified end to end in a headless browser and audited with axe-core (WCAG 2 A/AA): no violations.
+
+## Two versions: Supabase or MySQL
+| Version | Package | Host | Guide |
+|---|---|---|---|
+| **Supabase** | `downloads/turobook-supabase-node.zip` | Any Node.js host (Hostinger "Node.js app"); `npm start`, no env variables | `docs/node-supabase.md` |
+| **MySQL** | `downloads/turobook-mysql-php.zip` + `downloads/turobook-mysql.sql` | PHP web hosting (Hostinger/cPanel `public_html`) | `docs/php-mysql.md` |
+
+`app/config.js` picks the version: `apiUrl: '/api/'` uses the PHP + MySQL API in `api/`; empty `apiUrl` uses Supabase.
+`bash scripts/build-packages.sh` rebuilds all three files. Tests: `php tests/php-api.test.php`, `node tests/server.test.js`.
 
 ## Supabase
 The app is connected to the Supabase project **digibiz** (`mctrsqbupbptlrqjamid`), shared with another app; Turobook

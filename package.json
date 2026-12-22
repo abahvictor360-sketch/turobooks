@@ -1,0 +1,15 @@
+{
+  "name": "turobook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turobook accounting for Turo hosts. Node server for the Supabase version; the PHP + MySQL version lives in api/.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node -e \"console.log('Static site: nothing to build')\"",
+    "test": "node tests/server.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

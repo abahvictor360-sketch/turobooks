@@ -1,0 +1,9 @@
+# Only index.php is reachable from the web. config.php (database password) and lib/ are blocked.
+Options -Indexes
+<FilesMatch "^(config|config\.sample)\.php$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^lib/ - [F,L]
+</IfModule>

@@ -49,7 +49,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       <p class="plan-blurb">${p.blurb || ''}</p>
       <p class="price">${dollar}${perMonth(p, annual)}<span>/ month</span></p>
       <p class="billing">${annual ? `Billed ${dollar}${yearly(p)} a year` : 'Billed monthly'}</p>
-      <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="signup.html?plan=${p.id}${annual ? '&interval=yearly' : ''}">${p.cta}</a>
+      <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="/signup?plan=${p.id}${annual ? '&interval=yearly' : ''}">${p.cta}</a>
       <p class="incl">${p === base ? 'Includes' : 'Everything in ' + base.name + ', plus'}</p>
       <ul>${p.features.filter((f) => !/^Everything in/.test(f)).map((f) => `<li>${f}</li>`).join('')}</ul>
     </article>`).join('');
@@ -70,7 +70,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 })();
 
 /* ---------- Sign-up / lead capture ----------
-   With Supabase configured (app/config.js) the lead is POSTed to the `turobook_leads` table through PostgREST using only the
+   With the PHP API (apiUrl) the lead goes to api/?r=lead. With Supabase configured (app/config.js) the lead is POSTed to the `turobook_leads` table through PostgREST using only the
    public anon key (insert-only policy, see supabase/migrations/20261201192310_turobook_leads.sql). Without it, leads are kept in this browser only. */
 (function () {
   const form = document.getElementById('leadForm'); if (!form) return;
@@ -82,6 +82,11 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const DB_PLAN = { accounting: 'host', payroll: 'fleet' };
   async function save(lead) {
     const cfg = window.TUROBOOK_CONFIG || {};
+    if (cfg.apiUrl) {                                         // PHP + MySQL: api/ lead route (insert only)
+      const res = await fetch(cfg.apiUrl + (cfg.apiUrl.includes('?') ? '&' : '?') + 'r=lead', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Turobook': '1' }, body: JSON.stringify({ email: lead.email, name: lead.name || null, vehicles: lead.vehicles || null, plan: lead.plan }) });
+      if (res.status === 201) return 'created'; if (res.status === 409) return 'duplicate'; if ([401, 403, 404, 503].includes(res.status)) return 'closed'; throw new Error('HTTP ' + res.status);
+    }
     if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
       const res = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/' + (cfg.leadsTable || 'turobook_leads'), { method: 'POST',
         headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
@@ -103,7 +108,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
       const r = await save({ email, name: form.name.value.trim(), vehicles: form.vehicles.value, plan: document.getElementById('lead-plan').value });
-      if (r === 'closed') { msg.className = 'lead-msg bad'; msg.innerHTML = 'Email sign-ups are not open yet. <a href="signup.html">Create an account</a> to get started.'; btn.disabled = false; btn.textContent = 'Keep me posted'; return; }
+      if (r === 'closed') { msg.className = 'lead-msg bad'; msg.innerHTML = 'Email sign-ups are not open yet. <a href="/signup">Create an account</a> to get started.'; btn.disabled = false; btn.textContent = 'Keep me posted'; return; }
       say(r === 'duplicate' ? 'You are already on the list. We have updated your details.' : 'Thanks! You are on the list and we will be in touch.', true);
       if (r === 'created') form.reset();
     } catch { say('Something went wrong. Please try again in a moment.', false); }
