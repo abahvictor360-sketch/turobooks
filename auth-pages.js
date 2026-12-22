@@ -52,7 +52,7 @@
       e.preventDefault(); const m = $('recoverMsg'), email = $('rEmail').value; m.hidden = true;
       if (!A.validEmail(email)) { setErr('rEmail', 'Enter a valid email address.'); $('rEmail').focus(); return; } setErr('rEmail', '');
       busy($('rSubmit'), true, 'Send reset link');
-      const redirect = /^https?:$/.test(location.protocol) ? new URL('reset.html', location.href).href : undefined;
+      const redirect = /^https?:$/.test(location.protocol) ? new URL('/reset', location.href).href : undefined;
       const r = await A.recover(email, redirect); busy($('rSubmit'), false, 'Send reset link');
       if (r.status === 'sent') show(m, 'If an account exists for that email, a reset link is on its way. Check your inbox.', 'ok');
       else if (r.status === 'preview') show(m, 'Password reset is not available in preview mode.', 'warn');
@@ -86,7 +86,7 @@
       const r = await A.signUp(f);
       if (r.status === 'session') { done('Your account is ready', 'Taking you to your workspace…', next, 'Open Turobook'); setTimeout(() => (location.href = next), 1200); return; }
       busy(submit, false, 'Create account');
-      if (r.status === 'confirm') done('Check your email', 'We sent a confirmation link to ' + f.email.trim() + '. Open it to finish creating your account, then log in.', 'login.html', 'Go to log in');
+      if (r.status === 'confirm') done('Check your email', 'We sent a confirmation link to ' + f.email.trim() + '. Open it to finish creating your account, then log in.', '/login', 'Go to log in');
       else if (r.status === 'preview') done('Your workspace is ready', 'Preview mode: it lives in this browser only, and nothing was sent to a server.', next, 'Open Turobook');
       else show(msg, r.message, 'bad');
     });

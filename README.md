@@ -12,10 +12,10 @@ double-entry journals, reconcile the bank and run financial reports.
   because its files use absolute paths so that `/app` and `/app/` both work.
 - **Admin console:** `admin/index.html`: leads, businesses, plans, MRR and an activity log for running Turobook itself.
 
-## Addresses (Vercel)
-`vercel.json` turns on clean URLs: `/pricing`, `/login`, `/signup`, `/reset` and `/app`. Links in the code still say `pricing.html`, `app/index.html` and so on
-(so the site also works from any plain static server); Vercel redirects those to the clean address, keeping the query string and `#` part.
-It also keeps `README.md`, `docs/`, `tests/`, `design-system/`, `admin/` and `.claude/` from being served, and adds basic security headers.
+## Addresses
+Every page uses clean addresses: `/` (home), `/pricing`, `/login`, `/signup`, `/reset` and `/app/`. Old `.html` addresses redirect to them
+on every host: `vercel.json` (Vercel), `server.js` (Node.js) and `.htaccess` (Apache / PHP hosting).
+The same files keep `README.md`, `docs/`, `tests/`, `design-system/`, `admin/` and `.claude/` from being served, and add basic security headers.
 
 ## What is in the app
 Dashboard · Documents & imports · Transactions (Turo trips, expense receipts, bank) · Bills & Expenses (bills, expenses, suppliers) ·

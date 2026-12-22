@@ -36,7 +36,7 @@
   const fatal = (msg) => screen(`<h1>Can't open your books</h1><p class="err" role="alert">${esc(msg)}</p><button class="btn btn-secondary" type="button" onclick="location.reload()">Try again</button>`);
 
   /* Signed-out visitors use the login page (login.html, signup.html, reset.html share this session). */
-  function toLogin() { location.replace('../login.html?next=' + encodeURIComponent('app/index.html' + location.search)); }
+  function toLogin() { location.replace('/login?next=' + encodeURIComponent('/app/' + location.search)); }
 
   /* ---------- Backends: same small interface, so the boot below does not care which one is in use ---------- */
   function phpBackend() {
