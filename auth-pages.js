@@ -22,7 +22,16 @@
   }
 
   const setErr = (id, msg) => { const i = $(id), e = $(id + '-e'); if (!i || !e) return; e.textContent = msg || ''; if (msg) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); };
-  const show = (el, text, kind, html) => { el.className = 'msg ' + kind; if (html) el.innerHTML = html; else el.textContent = text; el.hidden = false; };
+  /* Form messages float above the page (top centre) so they are seen wherever the form is scrolled; they fade after a few seconds, or on a click. */
+  const timers = new WeakMap();
+  const show = (el, text, kind, html) => {
+    const floating = el.id === 'formMsg' || el.id === 'recoverMsg';
+    if (floating && el.parentNode !== document.body) document.body.appendChild(el);   // a blurred card would otherwise act as the 'fixed' frame
+    el.className = 'msg ' + kind + (floating ? ' float' : ''); if (html) el.innerHTML = html; else el.textContent = text; el.hidden = false;
+    if (!floating) return;
+    clearTimeout(timers.get(el)); el.title = 'Click to dismiss'; el.onclick = () => { el.hidden = true; };
+    if (!(html && /<a /.test(html))) timers.set(el, setTimeout(() => { el.hidden = true; }, kind === 'bad' ? 8000 : 6000));
+  };
   const busy = (btn, on, label) => { btn.disabled = on; btn.textContent = on ? 'Please wait…' : label; };
 
   const toggle = $('togglePw');

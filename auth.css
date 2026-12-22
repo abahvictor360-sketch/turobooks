@@ -65,3 +65,10 @@ form{display:grid;gap:14px;margin-top:20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 [hidden]{display:none!important}
+
+/* Floating form messages */
+.msg.float{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:100;width:max-content;max-width:min(92vw,460px);padding:13px 18px;border-radius:14px;cursor:pointer;
+  box-shadow:0 14px 40px rgba(20,40,90,.22),0 2px 6px rgba(20,40,90,.12);border:1px solid rgba(20,40,90,.08);animation:msgIn .22s ease-out}
+.msg.float.bad{background:#fff1f0;border-color:#f5c2be}.msg.float.ok{background:#effaf3;border-color:#bfe5cd}
+@keyframes msgIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.msg.float{animation:none}}

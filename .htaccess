@@ -1,0 +1,20 @@
+# Apache / LiteSpeed (Hostinger) equivalent of vercel.json. Harmless on other hosts.
+Options -Indexes
+DirectoryIndex index.html
+
+# Keep source, docs, tests and server code private (vercel.json redirects these on Vercel).
+RewriteEngine On
+RewriteRule ^(docs|tests|design-system|admin|supabase|scripts|\.git|\.claude)(/|$) - [F,L]
+RewriteRule \.(md|mjs|sql|ts)$ - [F,L]
+
+# Clean URLs: /login -> login.html, /signup -> signup.html, /pricing -> pricing.html
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^(.+)$ $1.html [L]
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

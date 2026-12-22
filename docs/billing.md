@@ -53,3 +53,12 @@ Edit `plans.js`, then create new prices (a changed amount needs a new Stripe pri
 
 ## Tests
 `node tests/billing.test.js` (signature check, price → plan mapping), `node tests/billing-functions.test.js` (the three functions with Stripe and the database faked, no network). The migration was also run against a scratch Postgres: webhook ordering, owner lookup by customer, a plan user editing employees, a free user blocked from adding employees, and no one able to write their own subscription.
+
+
+## Hosting on Hostinger (turobook.oasisorchardtech.com)
+
+The site is plain static files, so it also runs on Hostinger. Upload the whole repository to `public_html` (the `.htaccess` file is needed: it hides `docs`, `tests`, `supabase`, `scripts`, `.git` and adds clean URLs). Then, so sign-up emails and Stripe return to the right place:
+
+1. Supabase, Authentication, URL Configuration: set **Site URL** to `https://turobook.oasisorchardtech.com` and add `https://turobook.oasisorchardtech.com/**` to **Redirect URLs**.
+2. Supabase, Edge Functions, Secrets: set `SITE_URL` to `https://turobook.oasisorchardtech.com` (Stripe checkout and the billing portal return there; the default is the old Vercel address).
+3. Stripe webhook URL does not change (it points at the Supabase function).
