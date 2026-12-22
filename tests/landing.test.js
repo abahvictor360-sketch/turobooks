@@ -25,7 +25,7 @@ t('statement examples match the reports engine', () => {
 });
 t('pricing is no longer on the landing page, and the pricing page has it', () => {
   assert.ok(!/id="plans"/.test(html) && !/class="price"/.test(html), 'landing must not contain plan cards');
-  assert.ok(html.includes('href="pricing.html"'));
+  assert.ok(html.includes('href="/pricing"')); assert.ok(!/href="[^"]*\.html/.test(html), 'links hide .html');
   assert.ok(!/\$29|\$49/.test(html), 'no prices on the landing page');
   const p = fs.readFileSync(path.join(__dirname, '..', 'pricing.html'), 'utf8'); assert.ok(p.includes('id="plans"') && p.includes('id="matrix"'));
 });

@@ -12,6 +12,12 @@ server.listen(0, async () => {
       assert.strictEqual((await get(port, '/app/')).status, 200);
       const js = await get(port, '/app/config.js'); assert.strictEqual(js.status, 200); assert.match(js.headers['content-type'], /javascript/);
     });
+    await t('.html is hidden: old addresses redirect to clean ones', async () => {
+      for (const [from, to] of [['/login.html', '/login'], ['/signup.html?plan=payroll', '/signup?plan=payroll'], ['/reset.html?token=abc', '/reset?token=abc'], ['/pricing.html', '/pricing'], ['/index.html', '/'], ['/app/index.html', '/app/']]) {
+        const r = await get(port, from); assert.strictEqual(r.status, 301, from); assert.strictEqual(r.headers.location, to, from);
+      }
+      assert.strictEqual((await get(port, '/nope.html')).status, 404);
+    });
     await t('security headers on every response', async () => { const r = await get(port, '/login'); assert.strictEqual(r.headers['x-frame-options'], 'DENY'); assert.strictEqual(r.headers['x-content-type-options'], 'nosniff'); });
     await t('project files and the PHP API are not served', async () => {
       for (const p of ['/api/config.sample.php', '/api/index.php', '/database/turobook-mysql.sql', '/docs/php-mysql.md', '/tests/ledger.test.js', '/supabase/migrations/README.md',

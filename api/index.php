@@ -96,7 +96,7 @@ function auth_logout(): void { end_session(); out(['ok' => true]); }
 /* The link in the confirmation email: confirms, signs the person in and opens the app. */
 function auth_verify(): void {
     $row = take_token((string)($_GET['token'] ?? ''), 'verify');
-    if (!$row) { header('Location: ' . site_url() . '/login.html?verified=expired'); exit; }
+    if (!$row) { header('Location: ' . site_url() . '/login?verified=expired'); exit; }
     q('UPDATE turobook_users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?', [now(), $row['user_id']]);
     start_session($row['user_id']);
     header('Location: ' . site_url() . '/app/'); exit;
@@ -116,7 +116,7 @@ function auth_forgot(): void {
     if ($u) {
         limit('forgot:' . $email, 5, 3600);
         $t = issue_token($u['id'], 'reset', 3600);
-        send_mail($u['email'], 'Reset your Turobook password', "Someone asked to reset the password for your Turobook account.\n\nChoose a new password here:\n" . site_url() . '/reset.html?token=' . $t
+        send_mail($u['email'], 'Reset your Turobook password', "Someone asked to reset the password for your Turobook account.\n\nChoose a new password here:\n" . site_url() . '/reset?token=' . $t
             . "\n\nThe link works for 1 hour. If it was not you, ignore this email: your password stays the same.");
     }
     out(['status' => 'sent']);

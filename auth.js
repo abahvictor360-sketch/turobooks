@@ -57,7 +57,7 @@
   }
   /** Only same-site relative paths are allowed as a post-login destination (blocks open redirects). */
   function safeNext(next, fallback) {
-    fallback = fallback || 'app/index.html';
+    fallback = fallback || '/app/';
     if (typeof next !== 'string' || !next || next.length > 200) return fallback;
     if (/^[a-z][a-z0-9+.-]*:/i.test(next) || next.startsWith('//') || next.startsWith('\\') || next.includes('\\') || /(^|\/)\.\.(\/|$)/.test(next)) return fallback;
     return /^[A-Za-z0-9_\-./]+(\?[A-Za-z0-9_\-=&%.]*)?(#[A-Za-z0-9_\-/]*)?$/.test(next) ? next : fallback;
@@ -92,7 +92,7 @@
     }
     const c = sb(); if (!c) return { status: 'error', message: NOT_LOADED };
     const options = { data: { business_name: f.businessName, owner_name: f.ownerName || '', plan: f.plan || 'accounting', interval: f.interval === 'yearly' ? 'yearly' : 'monthly' } };
-    if (httpish()) options.emailRedirectTo = new URL('app/index.html', W.location.href).href;
+    if (httpish()) options.emailRedirectTo = new URL('/app/', W.location.href).href;
     let r; try { r = await c.auth.signUp({ email: f.email.trim().toLowerCase(), password: f.password, options }); } catch (e) { return { status: 'error', message: friendly({ status: 0 }) }; }
     if (r.error) return { status: 'error', message: friendly(r.error) };
     return r.data && r.data.session ? { status: 'session' } : { status: 'confirm' };

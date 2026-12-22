@@ -75,6 +75,12 @@ const server = http.createServer((req, res) => {
   const target = path.normalize(path.join(ROOT, pathname));
   if (target !== ROOT && !target.startsWith(ROOT + path.sep)) return send(res, 404, 'Not found');   // no ../ escapes
 
+  /* Hide .html: /login.html -> /login, /index.html -> /, /app/index.html -> /app/ (the query string is kept). */
+  if (/\.html$/i.test(pathname) && isFile(target)) {
+    const clean = pathname.replace(/\.html$/i, '').replace(/(^|\/)index$/i, '$1');
+    return send(res, 301, '', null, { Location: (clean || '/') + (new URL(req.url, 'http://x').search) });
+  }
+
   if (isDir(target)) {
     if (!pathname.endsWith('/')) return send(res, 301, '', null, { Location: pathname + '/' });     // /app -> /app/ so relative assets load
     return isFile(path.join(target, 'index.html')) ? file(res, path.join(target, 'index.html'), req.method) : send(res, 404, 'Not found');

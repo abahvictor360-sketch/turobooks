@@ -49,7 +49,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       <p class="plan-blurb">${p.blurb || ''}</p>
       <p class="price">${dollar}${perMonth(p, annual)}<span>/ month</span></p>
       <p class="billing">${annual ? `Billed ${dollar}${yearly(p)} a year` : 'Billed monthly'}</p>
-      <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="signup.html?plan=${p.id}${annual ? '&interval=yearly' : ''}">${p.cta}</a>
+      <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="/signup?plan=${p.id}${annual ? '&interval=yearly' : ''}">${p.cta}</a>
       <p class="incl">${p === base ? 'Includes' : 'Everything in ' + base.name + ', plus'}</p>
       <ul>${p.features.filter((f) => !/^Everything in/.test(f)).map((f) => `<li>${f}</li>`).join('')}</ul>
     </article>`).join('');
@@ -108,7 +108,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
       const r = await save({ email, name: form.name.value.trim(), vehicles: form.vehicles.value, plan: document.getElementById('lead-plan').value });
-      if (r === 'closed') { msg.className = 'lead-msg bad'; msg.innerHTML = 'Email sign-ups are not open yet. <a href="signup.html">Create an account</a> to get started.'; btn.disabled = false; btn.textContent = 'Keep me posted'; return; }
+      if (r === 'closed') { msg.className = 'lead-msg bad'; msg.innerHTML = 'Email sign-ups are not open yet. <a href="/signup">Create an account</a> to get started.'; btn.disabled = false; btn.textContent = 'Keep me posted'; return; }
       say(r === 'duplicate' ? 'You are already on the list. We have updated your details.' : 'Thanks! You are on the list and we will be in touch.', true);
       if (r === 'created') form.reset();
     } catch { say('Something went wrong. Please try again in a moment.', false); }

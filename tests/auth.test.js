@@ -23,7 +23,8 @@ const err = (status, code, message) => ({ error: { status, code, message } });
   await t('email validation', () => { assert.ok(A.validEmail('a@b.co')); ['', 'a', 'a@b', '@b.co', 'a b@c.de'].forEach((e) => assert.ok(!A.validEmail(e), e)); });
   await t('safeNext only allows same-site relative paths', () => {
     assert.strictEqual(A.safeNext('app/index.html#/ledger'), 'app/index.html#/ledger'); assert.strictEqual(A.safeNext('app/index.html?viewAs=1b2c-3d'), 'app/index.html?viewAs=1b2c-3d');
-    ['https://evil.com', '//evil.com', 'javascript:alert(1)', '/\\evil.com', 'app/../../etc', '..', 'a b', undefined, '', 'data:text/html,x', 'app\\x'].forEach((x) => assert.strictEqual(A.safeNext(x), 'app/index.html', String(x)));
+    ['https://evil.com', '//evil.com', 'javascript:alert(1)', '/\\evil.com', 'app/../../etc', '..', 'a b', undefined, '', 'data:text/html,x', 'app\\x'].forEach((x) => assert.strictEqual(A.safeNext(x), '/app/', String(x)));
+    assert.strictEqual(A.safeNext('/app/?viewAs=1b2c-3d'), '/app/?viewAs=1b2c-3d');
     assert.strictEqual(A.safeNext('http://x', 'pricing.html'), 'pricing.html');
   });
   await t('error messages are friendly and never leak server text', () => {
@@ -48,7 +49,7 @@ const err = (status, code, message) => ({ error: { status, code, message } });
   await t('sign up: sends metadata and the app as the confirmation redirect', async () => {
     const w = world(CFG, { signUp: { data: { session: SESSION, user: SESSION.user }, error: null } });
     assert.strictEqual((await w.A.signUp({ email: ' Reece@Example.com ', password: 'Secret123', businessName: 'Abbeygrate Car Rental', ownerName: 'Reece', plan: 'accounting' })).status, 'session');
-    assert.deepStrictEqual(w.calls[0].args[0], { email: 'reece@example.com', password: 'Secret123', options: { data: { business_name: 'Abbeygrate Car Rental', owner_name: 'Reece', plan: 'accounting', interval: 'monthly' }, emailRedirectTo: 'https://turobook.example/app/index.html' } });
+    assert.deepStrictEqual(w.calls[0].args[0], { email: 'reece@example.com', password: 'Secret123', options: { data: { business_name: 'Abbeygrate Car Rental', owner_name: 'Reece', plan: 'accounting', interval: 'monthly' }, emailRedirectTo: 'https://turobook.example/app/' } });
   });
   await t('sign up needing email confirmation, existing email, rate limit, offline', async () => {
     assert.strictEqual((await world(CFG, { signUp: { data: { session: null, user: { id: 'u2' } }, error: null } }).A.signUp({ email: 'a@b.co', password: 'Secret123', businessName: 'X' })).status, 'confirm');

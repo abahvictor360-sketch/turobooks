@@ -17,14 +17,14 @@ Only the public anon key is used in the browser. Never put the `service_role` ke
 Subscriptions (Accounting, Accounting + Payroll) are Stripe-backed: see [`billing.md`](billing.md). Uses `turobook_subscriptions`, three Edge Functions and a payroll write guard.
 
 ## Sign-in flow
-1. A visitor opens `app/index.html`. With no session, `app/supabase-repo.js` sends them to `login.html?next=app/index.html`.
+1. A visitor opens `/app/`. With no session, `app/supabase-repo.js` sends them to `/login?next=/app/`.
 2. `login.html` / `signup.html` call Supabase Auth. Sign-up passes `business_name`, `owner_name` and the chosen `plan` as user metadata.
 3. The app opens with the same session. For a brand-new account it creates the workspace row and seeds the profile from that metadata
    (it also offers to copy any data saved in this browser before the account existed).
 4. `reset.html` handles the password-reset email link; the link signs the person in so they can choose a new password.
 
 Settings to check in the Supabase dashboard (Authentication):
-* **URL configuration:** Site URL = your domain. Add `https://YOUR-DOMAIN/app/index.html` (email confirmation) and `https://YOUR-DOMAIN/reset.html` (password reset) to **Redirect URLs**. These are the `.html` addresses the code sends; Vercel then shows the clean `/app` and `/reset`, keeping the sign-in token in the address.
+* **URL configuration:** Site URL = your domain. Add `https://YOUR-DOMAIN/**` to **Redirect URLs** (or exactly `https://YOUR-DOMAIN/app/` for email confirmation and `https://YOUR-DOMAIN/reset` for password reset). The code sends these clean addresses, so no redirect can drop the sign-in token.
 * **Email provider:** keep "Confirm email" on; minimum password length 8 (the form requires letters and a number).
 * **Attack protection:** enable CAPTCHA and keep default rate limits. Configure custom SMTP and brand the email templates before launch.
 
