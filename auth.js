@@ -83,6 +83,17 @@
     try { const r = await c.auth.getSession(); return (r && r.data && r.data.session) || null; } catch { return null; }
   }
 
+  /** Send the confirmation email again (Supabase mode only). */
+  async function resend(email) {
+    if (!configured() || php()) return { status: 'error', message: 'Resending is not available here.' };
+    const c = sb(); if (!c) return { status: 'error', message: NOT_LOADED };
+    try {
+      const o = { type: 'signup', email: String(email || '').trim() }; if (httpish()) o.options = { emailRedirectTo: new URL('app/index.html', W.location.href).href };
+      const r = await c.auth.resend(o);
+      return r.error ? { status: 'error', message: friendly(r.error) } : { status: 'sent' };
+    } catch (e) { return { status: 'error', message: friendly(e) }; }
+  }
+
   async function signUp(f) {
     if (!configured()) { localProfile({ currency: 'CAD', country: 'Canada', ...readProfile(), businessName: f.businessName, ownerName: f.ownerName || '' }); return { status: 'preview' }; }
     if (php()) {
@@ -151,5 +162,5 @@
 
   async function signOut() { if (php()) { await api('auth/logout', {}); return; } const c = sb(); if (c) { try { await c.auth.signOut(); } catch { /* signing out locally is enough */ } } }
 
-  return { configured, php, checkResetToken, validEmail, passwordProblem, passwordStrength, safeNext, friendly, getSession, signUp, signIn, recover, recoveryFromHash, setPassword, signOut, PROFILE_KEY };
+  return { configured, php, checkResetToken, validEmail, passwordProblem, passwordStrength, safeNext, friendly, getSession, signUp, resend, signIn, recover, recoveryFromHash, setPassword, signOut, PROFILE_KEY };
 });

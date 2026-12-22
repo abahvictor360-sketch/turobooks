@@ -95,7 +95,14 @@
       const r = await A.signUp(f);
       if (r.status === 'session') { done('Your account is ready', 'Taking you to your workspace…', next, 'Open Turobook'); setTimeout(() => (location.href = next), 1200); return; }
       busy(submit, false, 'Create account');
-      if (r.status === 'confirm') done('Check your email', 'We sent a confirmation link to ' + f.email.trim() + '. Open it to finish creating your account, then log in.', '/login', 'Go to log in');
+      if (r.status === 'confirm') {
+        done('Check your email', 'We sent a confirmation link to ' + f.email.trim() + '. Open it to finish creating your account, then log in. If it does not arrive within a few minutes, check your spam folder.', '/login', 'Go to log in');
+        if (!A.php()) {
+          const d = $('donePanel'), b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.style.marginTop = '10px'; b.textContent = 'Resend the email';
+          b.addEventListener('click', async () => { b.disabled = true; const x = await A.resend(f.email); show(msg, x.status === 'sent' ? 'Confirmation email sent again.' : x.message, x.status === 'sent' ? 'ok' : 'bad'); setTimeout(() => { b.disabled = false; }, 30000); });
+          d.appendChild(b);
+        }
+      }
       else if (r.status === 'preview') done('Your workspace is ready', 'Preview mode: it lives in this browser only, and nothing was sent to a server.', next, 'Open Turobook');
       else show(msg, r.message, 'bad');
     });
