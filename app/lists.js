@@ -55,7 +55,7 @@
   const accUsed = (a) => data.journals.some((j) => j.lines.some((l) => l.account === a.name)) || usedInTx((t) => (t.lineItems || []).some((x) => x.account === a.name));
   C.register({
     id: 'accounts', title: 'Chart of accounts', sub: 'Your accounting categories and account codes.', addLabel: 'Add account', itemLabel: 'account', icon: 'list', collection: 'accounts',
-    intro: 'Accounts with posted activity keep their name and type so history stays accurate.',
+    intro: 'You can rename an account or change its type at any time: past entries follow the account. Only the built-in system accounts are locked.',
     canDelete: (a) => (L.SYSTEM_ACCOUNTS.includes(a.name) ? 'This account is used by the system and cannot be deleted.' : accUsed(a) ? 'This account has activity and cannot be deleted.' : null),
     columns: () => [...(usesCodes() ? [{ label: 'Code', get: (a) => esc(a.code || '') }] : []), { label: 'Account name', get: (a) => `<b>${esc(a.name)}</b>${L.SYSTEM_ACCOUNTS.includes(a.name) ? ' <span class="pill">System</span>' : ''}` }, { label: 'Type', get: (a) => { const v = L.subOf(a), o = L.ACCOUNT_KINDS.flatMap(([, l]) => l).find(([x]) => x === v); return esc(o ? o[1] : a.type); } },
       { label: 'Balance', num: true, get: (a) => money(L.accountBalances(data.journals, data.accounts).get(a.name) || 0) }],
@@ -63,9 +63,17 @@
       <span class="note">${usesCodes() ? 'New accounts get the next free code for you to accept or change. You can also leave the code blank.' : 'Accounts are listed by name only. Codes you entered earlier are kept and return if you turn this back on.'}</span></div>`,
     defaults: () => ({ type: 'Asset', code: usesCodes() ? L.nextAccountCode(data.accounts, 'Asset') : '' }),
     fields: [{ key: 'code', label: 'Account code (optional)', showIf: () => usesCodes(), help: 'Suggested for you. Change it, or clear it to add the account without a code.' },
-      { key: 'name', label: 'Account name', required: true, lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)) },
-      { key: 'subtype', label: 'Account type', type: 'select', options: L.ACCOUNT_KINDS.map(([g, l]) => ({ group: g, options: l })), value: (r) => (r.id || r.subtype ? L.subOf(r) : 'Cash and cash equivalents'), lockIf: (r, ed) => ed && (L.SYSTEM_ACCOUNTS.includes(r.name) || accUsed(r)),
+      { key: 'name', label: 'Account name', required: true, lockIf: (r, ed) => ed && L.SYSTEM_ACCOUNTS.includes(r.name) },
+      { key: 'subtype', label: 'Account type', type: 'select', options: L.ACCOUNT_KINDS.map(([g, l]) => ({ group: g, options: l })), value: (r) => (r.id || r.subtype ? L.subOf(r) : 'Cash and cash equivalents'), lockIf: (r, ed) => ed && L.SYSTEM_ACCOUNTS.includes(r.name),
         help: 'Pick the sub-type the account belongs under. It decides where the account is reported.' }],
+    onSaved(a, old) {   // a renamed account carries its history with it
+      if (!old || old.name === a.name) return;
+      const n = old.name, to = a.name;
+      data.journals.forEach((j) => j.lines.forEach((l) => { if (l.account === n) l.account = to; }));
+      data.transactions.forEach((t) => { (t.lineItems || []).forEach((x) => { if (x.account === n) x.account = to; }); if (t.paidFrom === n) t.paidFrom = to; });
+      (data.bank || []).forEach((b) => { if (b.account === n) b.account = to; if (b.category === n) b.category = to; });
+      (data.taxCodes || []).forEach((c) => Object.keys(c).forEach((k) => { if (/account/i.test(k) && c[k] === n) c[k] = to; }));
+    },
     normalize(a, old) {   // the main type follows the chosen sub-type; unchanged accounts keep their saved group
       if (old && a.subtype === L.subOf(old)) { a.subtype = old.subtype; a.type = old.type; return; }
       a.type = L.typeOfSub(a.subtype) || a.type;

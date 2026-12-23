@@ -8,7 +8,7 @@
   const BANKACC = 'Business bank account';
   let impAcct = '';   // the bank or card account the next import belongs to; blank until chosen so nothing defaults to one account
   const bankOf = (b) => b.account || (b.matched ? BANKACC : '');   // rows imported before accounts existed and not yet posted must be assigned one
-  const acctOpts = () => `<option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === impAcct ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}`;
+  const acctOpts = () => `<option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === impAcct ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}<option value="__newbank">+ Add new bank account…</option>`;
   const catOptions = (sel, bank) => `<option value="">Choose account…</option>${L.ACCOUNT_KINDS.map(([g]) => { const list = data.accounts.filter((a) => a.type === g && a.name !== (bank || BANKACC)); return list.length ? `<optgroup label="${esc(g)}">${list.map((a) => `<option value="${esc(a.name)}" ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}<option value="__new">+ Add new account…</option>`;
   /* Suggest the account used last time for the same description. */
   const suggest = (b) => { const p = data.bank.filter((x) => x.category && x.desc === b.desc).pop(); return p ? p.category : ''; };
@@ -29,7 +29,7 @@
       const action = b.matched
         ? `<button class="btn btn-secondary btn-sm" data-unmatch="${esc(b.id)}">${b.category ? 'Undo posting' : 'Unmatch'}</button>`
         : `<div class="bank-act"><select class="bank-cat wide" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b), bankOf(b))}</select> <select class="bank-cat sm" data-banktax="${esc(b.id)}" aria-label="Tax for ${esc(b.desc)} (amount includes tax)">${taxOptions(suggestTax(b))}</select> <select class="bank-cat sm" data-bankmode="${esc(b.id)}" aria-label="Tax included or excluded for ${esc(b.desc)}"><option value="included" ${suggestMode(b) === 'included' ? 'selected' : ''}>Tax included</option><option value="excluded" ${suggestMode(b) === 'excluded' ? 'selected' : ''}>Tax excluded</option></select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` +  ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match</button>` + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button></div>`;
-      return `<tr><td>${esc(b.date)}</td><td>${b.matched ? esc(bankOf(b)) : `<select class="bank-cat acct" data-bankacct="${esc(b.id)}" aria-label="Bank account for ${esc(b.desc)}"><option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === b.account ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`}</td><td class="wrap-cell">${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
+      return `<tr><td>${esc(b.date)}</td><td>${b.matched ? esc(bankOf(b)) : `<select class="bank-cat acct" data-bankacct="${esc(b.id)}" aria-label="Bank account for ${esc(b.desc)}"><option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === b.account ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}<option value="__newbank">+ Add new bank account…</option></select>`}</td><td class="wrap-cell">${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
         <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}${b.taxCode && b.taxCode !== 'NO-TAX' ? ' · ' + esc(b.taxCode) + (b.taxMode === 'excluded' ? ' (excl.)' : '') : ''}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : esc(b.matchedJournal || '')}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
     }).join('');
     return `
@@ -156,6 +156,12 @@
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { bank: view });
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
     change(e) {
+      const addBank = (after) => window.addAccountInline('asset', (acc) => { if (acc) after(acc.name); route(); }, { chooser: true });
+      if (e.target.id === 'imp-acct' && e.target.value === '__newbank') return addBank((n) => { impAcct = n; });
+      if (e.target.matches && e.target.matches('[data-bankacct]') && e.target.value === '__newbank') {
+        const b = data.bank.find((x) => x.id === e.target.dataset.bankacct); if (!b) return;
+        return addBank((n) => { b.account = n; store.save(data); });
+      }
       if (e.target.id === 'imp-acct') impAcct = e.target.value;
       if (e.target.matches && e.target.matches('[data-bankacct]')) {
         const b = data.bank.find((x) => x.id === e.target.dataset.bankacct); if (!b) return;
