@@ -78,7 +78,8 @@
       async isAdmin() { const r = await sb.rpc('turobook_is_admin'); return !r.error && r.data === true; },
       async subscription(userId) { const { data } = await sb.from('turobook_subscriptions').select('plan,status,billing_interval,trial_end,current_period_end,cancel_at_period_end,stripe_customer_id').eq('owner', userId).maybeSingle(); return data || null; },
       async invoke(fn, body) {
-        const { data, error } = await sb.functions.invoke(fn, { body });
+        const slugs = (window.TUROBOOK_CONFIG && window.TUROBOOK_CONFIG.functionSlugs) || {};   // the dashboard editor can give a function a random address: map name to it in config.js
+        const { data, error } = await sb.functions.invoke(slugs[fn] || fn, { body });
         if (error) { let msg = ''; try { msg = (await error.context.json()).error; } catch { /* no body */ } throw new Error(msg || (fn === 'turobook-admin-stripe' ? 'The Stripe setup service is not available yet. Deploy the turobook-admin-stripe function first.' : 'Something went wrong. Please try again.')); }
         return data;
       },

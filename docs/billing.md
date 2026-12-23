@@ -66,3 +66,7 @@ The site is plain static files, so it also runs on Hostinger. Upload the whole r
 ## Deploying without the command line
 
 The dashboard editor cannot bundle `supabase/functions/_shared`, so `node supabase/build-dashboard-paste.mjs` writes one self-contained file per function to `supabase/dashboard-paste/`. In Supabase, Edge Functions, Deploy a new function, Via Editor: use the exact function name, paste the matching file, deploy. Then switch **Verify JWT** off for `turobook-stripe-webhook` only. Regenerate the files after changing anything under `supabase/functions`.
+
+## If a function has a random address
+
+The dashboard editor can deploy a function under a random address (for example `quick-response-ab12`) instead of its name. The function list shows the real address in the URL column. Either redeploy with the CLI (`supabase functions deploy <name>`, which uses the name), or map the names in `app/config.js` under `functionSlugs` and add a Supabase function secret `WEBHOOK_SLUG` holding the webhook function's address, then redeploy `turobook-admin-stripe`.

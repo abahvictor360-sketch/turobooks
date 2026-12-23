@@ -151,7 +151,7 @@ const siteUrl = () => (Deno.env.get('SITE_URL') || 'https://turobook.vercel.app'
 
 
 
-const webhookUrl = () => `${need('SUPABASE_URL')}/functions/v1/turobook-stripe-webhook`;
+const webhookUrl = () => `${need('SUPABASE_URL')}/functions/v1/${Deno.env.get('WEBHOOK_SLUG') || 'turobook-stripe-webhook'}`;
 const savedKey = async () => { try { return (await rpc('turobook_secret_get', { p_name: 'stripe_secret_key' })) || null; } catch (_) { return null; } };
 const hasHookSecret = async () => { try { return !!(await rpc('turobook_secret_get', { p_name: 'stripe_webhook_secret' })); } catch (_) { return false; } };
 

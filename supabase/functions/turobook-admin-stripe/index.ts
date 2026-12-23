@@ -5,7 +5,7 @@ import { stripeForm } from '../_shared/billing.js';
 import { WEBHOOK_EVENTS, validSecretKey, validWebhookSecret, keyMode, last4, priceDefs, portalConfig } from '../_shared/stripe-admin.js';
 import { cors, json, need, stripeWith, secret, rpc, allState, setState, clearState, isAdmin } from '../_shared/http.js';
 
-const webhookUrl = () => `${need('SUPABASE_URL')}/functions/v1/turobook-stripe-webhook`;
+const webhookUrl = () => `${need('SUPABASE_URL')}/functions/v1/${Deno.env.get('WEBHOOK_SLUG') || 'turobook-stripe-webhook'}`;
 const savedKey = async () => { try { return (await rpc('turobook_secret_get', { p_name: 'stripe_secret_key' })) || null; } catch (_) { return null; } };
 const hasHookSecret = async () => { try { return !!(await rpc('turobook_secret_get', { p_name: 'stripe_webhook_secret' })); } catch (_) { return false; } };
 
