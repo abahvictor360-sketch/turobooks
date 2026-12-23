@@ -85,4 +85,12 @@ t('balance sheet: accumulated depreciation sits in the same group as the asset i
   assert.strictEqual(at('Accumulated depreciation - delivery vans').amount, -2500); assert.strictEqual(at('Total Office Equipment').amount, 1500);
   assert.strictEqual(at('Total Other fixed assets').amount, 7500); assert.strictEqual(at('Total Property, plant and equipment').amount, 9000);
 });
+
+t('balance sheet: an accumulated depreciation account can be tied to the asset it depreciates, whatever it is called', () => {
+  const A = [...L.DEFAULT_ACCOUNTS, { name: 'Company car', type: 'Asset', subtype: 'Property, plant and equipment' }, { name: 'Wear and tear total', type: 'Asset', subtype: 'Accumulated depreciation', contraOf: 'Company car' }, { name: 'Opening equity', type: 'Equity' }];
+  const J = [{ ref: 'x', date: '2026-01-05', lines: [{ account: 'Company car', debit: 1000, credit: 0 }, { account: 'Wear and tear total', debit: 0, credit: 50 }, { account: 'Opening equity', debit: 0, credit: 950 }] }];
+  const b = R.balanceSheet(J, A); const labels = b.rows.map((r) => r.label), at = (l) => b.rows.find((r) => r.label === l);
+  assert.ok(b.balanced); assert.ok(!labels.includes('Other fixed assets'));
+  assert.strictEqual(at('Total Motor Vehicles').amount, 950);
+});
 console.log(`\n${n} passed`);

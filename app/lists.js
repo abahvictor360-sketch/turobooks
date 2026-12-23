@@ -65,10 +65,14 @@
     fields: [{ key: 'code', label: 'Account code (optional)', showIf: () => usesCodes(), help: 'Suggested for you. Change it, or clear it to add the account without a code.' },
       { key: 'name', label: 'Account name', required: true, lockIf: (r, ed) => ed && L.SYSTEM_ACCOUNTS.includes(r.name) },
       { key: 'subtype', label: 'Account type', type: 'select', options: L.ACCOUNT_KINDS.map(([g, l]) => ({ group: g, options: l })), value: (r) => (r.id || r.subtype ? L.subOf(r) : 'Cash and cash equivalents'), lockIf: (r, ed) => ed && L.SYSTEM_ACCOUNTS.includes(r.name),
-        help: 'Pick the sub-type the account belongs under. It decides where the account is reported.' }],
+        help: 'Pick the sub-type the account belongs under. It decides where the account is reported.' },
+      { key: 'contraOf', label: 'Depreciation for (accumulated depreciation only)', type: 'select', full: true,
+        options: (r) => [['', 'Work it out from the account name'], ...data.accounts.filter((a) => a.type === 'Asset' && L.subOf(a) === 'Property, plant and equipment' && a.name !== r.name).map((a) => [a.name, a.name])],
+        help: 'For an accumulated depreciation account: choose the asset it belongs to, so it is shown in that asset\'s group on the Balance Sheet.' }],
     onSaved(a, old) {   // a renamed account carries its history with it
       if (!old || old.name === a.name) return;
       const n = old.name, to = a.name;
+      data.accounts.forEach((x) => { if (x.contraOf === n) x.contraOf = to; });
       data.journals.forEach((j) => j.lines.forEach((l) => { if (l.account === n) l.account = to; }));
       data.transactions.forEach((t) => { (t.lineItems || []).forEach((x) => { if (x.account === n) x.account = to; }); if (t.paidFrom === n) t.paidFrom = to; });
       (data.bank || []).forEach((b) => { if (b.account === n) b.account = to; if (b.category === n) b.category = to; });
