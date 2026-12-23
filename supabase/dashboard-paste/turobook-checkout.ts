@@ -168,11 +168,14 @@ Deno.serve(async (req: Request) => {
       const c = await stripe('customers', { method: 'POST', form: stripeForm({ email: user.email, metadata: { owner: user.id } }) });
       customer = c.id; await rpc('turobook_set_customer', { p_owner: user.id, p_customer: customer });
     }
-    const site = siteUrl();
+    const site = siteUrl(), trial = !(row && row.stripe_subscription_id);
     const session = await stripe('checkout/sessions', { method: 'POST', form: stripeForm({
       mode: 'subscription', customer, client_reference_id: user.id, allow_promotion_codes: 'true',
       line_items: [{ price: price.id, quantity: 1 }],
-      subscription_data: { metadata: { owner: user.id, plan }, ...(row && row.stripe_subscription_id ? {} : { trial_period_days: TRIAL_DAYS }) },   // one free trial per account
+      // One free trial per account, started WITHOUT a card. If no card has been added when the trial ends, Stripe cancels the subscription.
+      // A returning account (no trial) pays at once, so a card is required for it.
+      ...(trial ? { payment_method_collection: 'if_required' } : {}),
+      subscription_data: { metadata: { owner: user.id, plan }, ...(trial ? { trial_period_days: TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' } } } : {}) },
       success_url: `${site}/app?billing=success#/billing`, cancel_url: `${site}/app?billing=cancelled#/billing`,
     }) });
     return json({ url: session.url });

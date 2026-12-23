@@ -1,6 +1,6 @@
 # Billing with Stripe
 
-Two subscriptions, both billed monthly or yearly in CAD with a 14-day free trial (card taken at checkout, charged when the trial ends):
+Two subscriptions, both billed monthly or yearly in CAD with a 14-day free trial (no card needed to start; the account adds one before the trial ends or the subscription is cancelled by Stripe):
 
 | Plan id | Name | Includes |
 |---|---|---|

@@ -14,7 +14,7 @@
   function status(sub) {
     const live = window.TUROBOOK_LIVE;
     if (!sub || !sub.plan) return { pill: '', text: 'No subscription yet' };
-    if (sub.status === 'trialing') return { pill: 'ok', text: `Free trial${sub.trial_end ? ` until ${fmt(sub.trial_end)}` : ''}` };
+    if (sub.status === 'trialing') return { pill: 'ok', text: `Free trial${sub.trial_end ? ` until ${fmt(sub.trial_end)}` : ''}. Add a card in Manage billing before then to keep your plan.` };
     if (sub.status === 'past_due') return { pill: 'bad', text: 'Payment failed. Update your card to keep access.' };
     if (live && sub.cancel_at_period_end) return { pill: 'warn', text: `Cancels on ${fmt(sub.current_period_end)}` };
     if (live) return { pill: 'ok', text: `Active${sub.current_period_end ? ` · renews ${fmt(sub.current_period_end)}` : ''}` };
@@ -31,7 +31,7 @@
         <p class="note">${S.interval === 'yearly' ? `Billed ${D}${yearly(p)} a year` : 'Billed monthly'} · CAD</p>
         <ul class="bill-feats">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
         <button type="button" class="btn btn-primary" data-bill-start="${p.id}" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Opening checkout…' : 'Start 14-day free trial'}</button></article>`).join('')}</div>
-      <p class="note">You enter a card at checkout and are not charged until the trial ends. Cancel any time before then.</p>`;
+      <p class="note">No card needed to start. Add one before the 14 days end to keep your plan, or the trial simply ends. Cancel any time.</p>`;
   }
 
   function billing() {

@@ -33,14 +33,14 @@ const rpcCalls = () => calls.filter((c) => c.url.includes('/rpc/') && !/turobook
     fresh(); const r = await checkout(post({ plan: 'payroll', interval: 'yearly' })); assert.strictEqual(r.status, 200); assert.strictEqual((await r.json()).url, 'https://checkout.test/s');
     assert.ok(calls.some((c) => c.url.includes('lookup_keys[]=turobook_payroll_yearly')));
     const s = new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).init.body);
-    assert.strictEqual(s.get('subscription_data[trial_period_days]'), '14'); assert.strictEqual(s.get('client_reference_id'), OWNER); assert.strictEqual(s.get('customer'), 'cus_new');
+    assert.strictEqual(s.get('subscription_data[trial_period_days]'), '14'); assert.strictEqual(s.get('payment_method_collection'), 'if_required'); assert.strictEqual(s.get('subscription_data[trial_settings][end_behavior][missing_payment_method]'), 'cancel'); assert.strictEqual(s.get('client_reference_id'), OWNER); assert.strictEqual(s.get('customer'), 'cus_new');
     assert.strictEqual(s.get('subscription_data[metadata][owner]'), OWNER); assert.strictEqual(s.get('success_url'), 'https://site.test/app?billing=success#/billing');
     assert.strictEqual(rpcCalls()[0].url.split('/').pop(), 'turobook_set_customer');
   });
   await t('checkout: no second free trial once the account has had a subscription; existing customer reused', async () => {
     fresh({ row: { stripe_customer_id: 'cus_old', stripe_subscription_id: 'sub_old', status: 'canceled', plan: 'accounting' } });
     const r = await checkout(post({ plan: 'accounting', interval: 'monthly' })); assert.strictEqual(r.status, 200);
-    const s = new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).init.body); assert.ok(!s.has('subscription_data[trial_period_days]')); assert.strictEqual(s.get('customer'), 'cus_old');
+    const s = new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).init.body); assert.ok(!s.has('subscription_data[trial_period_days]')); assert.ok(!s.has('payment_method_collection')); assert.strictEqual(s.get('customer'), 'cus_old');
     assert.ok(!calls.some((c) => c.url.endsWith('/v1/customers')));
   });
   await t('checkout: refuses unknown plans, signed-out and unconfirmed users, live subscribers, and missing Stripe prices', async () => {
