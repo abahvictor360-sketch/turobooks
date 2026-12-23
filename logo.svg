@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Turobook">
+  <defs><linearGradient id="tbg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1e40af"/></linearGradient></defs>
+  <rect width="64" height="64" rx="16" fill="url(#tbg)"/>
+  <path d="M32 21C26 17.5 18.5 17.5 12.5 19.5V46C18.5 44 26 44 32 47.5Z" fill="#fff"/>
+  <path d="M32 21C38 17.5 45.5 17.5 51.5 19.5V46C45.5 44 38 44 32 47.5Z" fill="#fff" fill-opacity=".9"/>
+  <path d="M32 21V47.5" stroke="#1e40af" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M18 27h9M18 32h9M18 37h7" stroke="#93c5fd" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M37.5 39.5l4-4.5 3.2 2.6 5.3-7.4" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M45.6 29.4H50.4V34.2" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

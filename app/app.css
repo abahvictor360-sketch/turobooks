@@ -292,3 +292,5 @@ td .bank-cat.acct{width:100%;min-width:140px}
 .plan-edit-card legend{font-weight:700;padding:0 6px}
 .plan-edit textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--color-line);border-radius:10px;background:#fff}
 .plan-edit .chk{display:flex;gap:8px;align-items:center;margin-top:26px}
+
+.brand{display:flex;align-items:center;gap:10px}.logo-mark{width:30px;height:30px;flex:none;border-radius:8px;display:block}

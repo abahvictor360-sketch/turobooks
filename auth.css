@@ -72,3 +72,5 @@ form{display:grid;gap:14px;margin-top:20px}
 .msg.float.bad{background:#fff1f0;border-color:#f5c2be}.msg.float.ok{background:#effaf3;border-color:#bfe5cd}
 @keyframes msgIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.msg.float{animation:none}}
+
+.logo{display:inline-flex;align-items:center;gap:9px;text-decoration:none;color:inherit}.logo-mark{width:30px;height:30px;flex:none;border-radius:8px;display:block}

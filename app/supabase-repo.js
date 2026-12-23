@@ -30,7 +30,7 @@
     appEl.hidden = true;
     let el = document.getElementById('auth');
     if (!el) { el = document.createElement('main'); el.id = 'auth'; el.className = 'auth'; document.body.insertBefore(el, appEl); }
-    el.innerHTML = `<div class="auth-card glass"><p class="brand">Turobook</p>${html}</div>`;
+    el.innerHTML = `<div class="auth-card glass"><p class="brand"><img class="logo-mark" src="/logo.svg" alt="" width="30" height="30"><span>Turobook</span></p>${html}</div>`;
     return el;
   }
   const fatal = (msg) => screen(`<h1>Can't open your books</h1><p class="err" role="alert">${esc(msg)}</p><button class="btn btn-secondary" type="button" onclick="location.reload()">Try again</button>`);
