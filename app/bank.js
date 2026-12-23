@@ -29,7 +29,7 @@
       const action = b.matched
         ? `<button class="btn btn-secondary btn-sm" data-unmatch="${esc(b.id)}">${b.category ? 'Undo posting' : 'Unmatch'}</button>`
         : `<div class="bank-act"><select class="bank-cat wide" data-bankcat="${esc(b.id)}" aria-label="Account for ${esc(b.desc)}">${catOptions(suggest(b), bankOf(b))}</select> <select class="bank-cat sm" data-banktax="${esc(b.id)}" aria-label="Tax for ${esc(b.desc)} (amount includes tax)">${taxOptions(suggestTax(b))}</select> <select class="bank-cat sm" data-bankmode="${esc(b.id)}" aria-label="Tax included or excluded for ${esc(b.desc)}"><option value="included" ${suggestMode(b) === 'included' ? 'selected' : ''}>Tax included</option><option value="excluded" ${suggestMode(b) === 'excluded' ? 'selected' : ''}>Tax excluded</option></select> <button class="btn btn-primary btn-sm" data-post="${esc(b.id)}">Post</button>` +  ` <button class="btn btn-secondary btn-sm" data-match="${esc(b.id)}">Match</button>` + ` <button class="btn-ghost" data-rmbank="${esc(b.id)}" aria-label="Remove row ${esc(b.desc)}">${icon('trash')}</button></div>`;
-      return `<tr><td>${esc(b.date)}</td><td>${b.matched ? esc(bankOf(b)) : `<select class="bank-cat acct" data-bankacct="${esc(b.id)}" aria-label="Bank account for ${esc(b.desc)}"><option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === b.account ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}<option value="__newbank">+ Add new bank account…</option></select>`}</td><td class="wrap-cell">${esc(b.desc)}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
+      return `<tr><td>${esc(b.date)}</td><td>${b.matched ? esc(bankOf(b)) : `<select class="bank-cat acct" data-bankacct="${esc(b.id)}" aria-label="Bank account for ${esc(b.desc)}"><option value="">Choose bank account…</option>${L.bankAccounts(data.accounts).map((a) => `<option value="${esc(a.name)}" ${a.name === b.account ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}<option value="__newbank">+ Add new bank account…</option></select>`}</td><td class="wrap-cell">${b.matched ? esc(b.desc) : `<textarea class="bank-cat bank-desc" rows="2" data-bankdesc="${esc(b.id)}" aria-label="Description (editable)" maxlength="300">${esc(b.desc)}</textarea>`}</td><td class="num ${b.amount > 0 ? 'in' : ''}">${b.amount > 0 ? '+' : ''}${money(b.amount)}</td>
         <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}${b.taxCode && b.taxCode !== 'NO-TAX' ? ' · ' + esc(b.taxCode) + (b.taxMode === 'excluded' ? ' (excl.)' : '') : ''}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : esc(b.matchedJournal || '')}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
     }).join('');
     return `
@@ -60,7 +60,7 @@
       const amt = parseFloat((r[ai] || '').replace(/[$,\s]/g, ''));
       if (!Number.isFinite(amt) || amt === 0) { bad++; continue; }
       const rec = { id: uid(), date: (r[di] || today()).trim(), desc: (r[mi] || 'Bank import').trim(), amount: L.r2(amt), matched: false, source: file.name, account: impAcct };
-      if (data.bank.some((b) => b.date === rec.date && b.desc === rec.desc && b.amount === rec.amount && bankOf(b) === impAcct)) { dup++; continue; }
+      if (data.bank.some((b) => b.date === rec.date && (b.desc === rec.desc || b.origDesc === rec.desc) && b.amount === rec.amount && bankOf(b) === impAcct)) { dup++; continue; }
       data.bank.push(rec); added++;
     }
     if (added) data.documents.push({ id: uid(), name: file.name, type: 'CSV', date: today(), status: 'Imported' });
@@ -161,6 +161,12 @@
       if (e.target.matches && e.target.matches('[data-bankacct]') && e.target.value === '__newbank') {
         const b = data.bank.find((x) => x.id === e.target.dataset.bankacct); if (!b) return;
         return addBank((n) => { b.account = n; store.save(data); });
+      }
+      if (e.target.matches && e.target.matches('[data-bankdesc]')) {   // fix a bank's wording before posting; the original is kept so re-importing the file does not duplicate the row
+        const b = data.bank.find((x) => x.id === e.target.dataset.bankdesc); if (!b || b.matched) return;
+        const v = e.target.value.replace(/\s+/g, ' ').trim(); if (!v) { e.target.value = b.desc; return toast('The description cannot be empty'); }
+        if (v !== b.desc) { if (b.origDesc === undefined) b.origDesc = b.desc; b.desc = v; store.save(data); }
+        e.target.value = v; return;
       }
       if (e.target.id === 'imp-acct') impAcct = e.target.value;
       if (e.target.matches && e.target.matches('[data-bankacct]')) {
