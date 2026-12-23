@@ -91,8 +91,11 @@ function portalConfig(products) {
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const need = (name) => { const v = Deno.env.get(name); if (!v) throw new Error(`Missing function secret ${name}`); return v; };
+/* Supabase's classic env keys, or the newer JSON dictionaries (SUPABASE_SECRET_KEYS / SUPABASE_PUBLISHABLE_KEYS) some projects now provide. */
+const keyFrom = (legacy, dict) => { const v = Deno.env.get(legacy); if (v) return v; try { const d = JSON.parse(Deno.env.get(dict) || '{}'); const k = d.default || Object.values(d)[0]; if (k) return String(k); } catch { /* fall through */ } throw new Error(`Missing function secret ${legacy}`); };
+const serviceKey = () => keyFrom('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS'), anonKey = () => keyFrom('SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEYS');
 const base = () => `${need('SUPABASE_URL')}/rest/v1`;
-const svc = () => ({ apikey: need('SUPABASE_SERVICE_ROLE_KEY'), Authorization: `Bearer ${need('SUPABASE_SERVICE_ROLE_KEY')}`, 'Content-Type': 'application/json' });
+const svc = () => { const k = serviceKey(); return { apikey: k, ...(k.startsWith('sb_') ? {} : { Authorization: `Bearer ${k}` }), 'Content-Type': 'application/json' }; };
 async function stripeWith(key, path, { method = 'GET', form } = {}) {
   const res = await fetch(`https://api.stripe.com/v1/${path}`, { method, headers: { Authorization: `Bearer ${key}`, ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, body: form });
   const data = await res.json(); if (!res.ok) throw new Error((data.error && data.error.message) || `Stripe ${res.status}`); return data;
@@ -122,13 +125,13 @@ async function clearState(keys) {
 /* Only a confirmed-email account on the admin list may use the admin function. The database decides, with the person's own token. */
 async function isAdmin(req) {
   const auth = req.headers.get('Authorization') || '';
-  const res = await fetch(`${base()}/rpc/turobook_is_admin`, { method: 'POST', headers: { Authorization: auth, apikey: need('SUPABASE_ANON_KEY'), 'Content-Type': 'application/json' }, body: '{}' });
+  const res = await fetch(`${base()}/rpc/turobook_is_admin`, { method: 'POST', headers: { Authorization: auth, apikey: anonKey(), 'Content-Type': 'application/json' }, body: '{}' });
   return res.ok && (await res.json()) === true;
 }
 /* The signed-in person, from the JWT the browser sent. Only a confirmed email may start billing. */
 async function currentUser(req) {
   const auth = req.headers.get('Authorization') || ''; if (!/^Bearer .+/.test(auth)) return null;
-  const res = await fetch(`${need('SUPABASE_URL')}/auth/v1/user`, { headers: { Authorization: auth, apikey: need('SUPABASE_ANON_KEY') } });
+  const res = await fetch(`${need('SUPABASE_URL')}/auth/v1/user`, { headers: { Authorization: auth, apikey: anonKey() } });
   if (!res.ok) return null; const u = await res.json(); return u && u.id && u.email_confirmed_at ? u : null;
 }
 async function subscriptionRow(owner) {
