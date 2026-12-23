@@ -100,5 +100,5 @@ Deno.serve(async (req: Request) => {
       }
       default: return json({ error: 'Unknown action' }, 400);
     }
-  } catch (e) { console.error('admin-stripe', (e as Error).message); return json({ error: (e as Error).message.startsWith('Missing function secret') ? 'The server is not set up for this yet.' : 'Something went wrong. Please try again.' }, 500); }
+  } catch (e) { console.error('admin-stripe', (e as Error).message); return json({ error: `Setup problem: ${(e as Error).message}` }, 500); }   // only admins reach this function, so the real reason is shown
 });
