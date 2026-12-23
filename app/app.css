@@ -287,3 +287,8 @@ td .bank-cat.acct{width:100%;min-width:140px}
 .bank-desc{width:100%;min-width:150px;min-height:40px;resize:vertical;padding:8px 10px;font:inherit;line-height:1.35;height:auto}
 
 .secret-input{-webkit-text-security:disc;text-security:disc}
+
+.plan-edit-card{border:1px solid var(--color-line);border-radius:14px;padding:14px 16px;margin:0 0 14px;min-width:0}
+.plan-edit-card legend{font-weight:700;padding:0 6px}
+.plan-edit textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--color-line);border-radius:10px;background:#fff}
+.plan-edit .chk{display:flex;gap:8px;align-items:center;margin-top:26px}

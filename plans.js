@@ -32,4 +32,35 @@
   const normalizePlan = (id) => (PLANS.some((p) => p.id === id) ? id : LEGACY[id] || 'accounting');
   const planHas = (id, module) => (PLANS.find((p) => p.id === normalizePlan(id)) || PLANS[0]).modules.includes(module);
   if (typeof module !== 'undefined' && module.exports) module.exports = { PLANS, MATRIX, ANNUAL_DISCOUNT, normalizePlan, planHas }; else { root.TUROBOOK_PLANS = PLANS; root.TUROBOOK_MATRIX = MATRIX; root.TUROBOOK_ANNUAL_DISCOUNT = ANNUAL_DISCOUNT; root.TUROBOOK_PLAN_TOOLS = { normalizePlan, planHas }; }
+
+  /* Admin-edited names, prices and features (table turobook_plan_settings) are laid over the defaults above. The last copy is kept in
+     localStorage so pages draw the right figures at once; a fresh copy is fetched in the background and the page reloads once if it changed. */
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    const KEY = 'turobook_plan_overrides', clean = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n);
+    const apply = (o) => {
+      if (!o || typeof o !== 'object') return;
+      if (typeof o.discount === 'number' && o.discount >= 0 && o.discount < 0.9) root.TUROBOOK_ANNUAL_DISCOUNT = o.discount;
+      (Array.isArray(o.plans) ? o.plans : []).forEach((x) => {
+        const p = PLANS.find((q) => q.id === (x && x.id)); if (!p) return;
+        if (clean(x.name, 60)) p.name = clean(x.name, 60);
+        if (Number.isFinite(x.price) && x.price >= 1 && x.price <= 10000) p.price = x.price;
+        if (typeof x.blurb === 'string') p.blurb = clean(x.blurb, 200);
+        if (Array.isArray(x.features) && x.features.some((f) => clean(f, 120))) p.features = x.features.map((f) => clean(f, 120)).filter(Boolean).slice(0, 12);
+        if (clean(x.cta, 40)) p.cta = clean(x.cta, 40);
+        if (typeof x.popular === 'boolean') p.popular = x.popular;
+      });
+    };
+    let cached = null; try { cached = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { cached = null; }
+    const shown = JSON.stringify(cached); apply(cached);
+    root.TUROBOOK_PLAN_EDIT = { apply, remember: (o) => { try { o ? localStorage.setItem(KEY, JSON.stringify(o)) : localStorage.removeItem(KEY); } catch (e) { /* storage off */ } } };
+    window.addEventListener('DOMContentLoaded', () => {
+      const c = window.TUROBOOK_CONFIG || {}; if (c.apiUrl || !c.supabaseUrl || !c.supabaseAnonKey) return;
+      fetch(c.supabaseUrl + '/rest/v1/turobook_plan_settings?id=eq.1&select=data', { headers: { apikey: c.supabaseAnonKey, Authorization: 'Bearer ' + c.supabaseAnonKey } })
+        .then((r) => (r.ok ? r.json() : null)).then((rows) => {
+          if (!rows) return; const fresh = rows[0] ? rows[0].data : null, now = JSON.stringify(fresh);
+          root.TUROBOOK_PLAN_EDIT.remember(fresh);
+          if (now !== shown && sessionStorage.getItem('tb_plans_reload') !== now) { sessionStorage.setItem('tb_plans_reload', now); location.reload(); }
+        }).catch(() => {});
+    });
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

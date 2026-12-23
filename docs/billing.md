@@ -25,7 +25,7 @@ browser (Manage billing) ──► turobook-portal ──► Stripe customer por
 * `requireSubscription` in `app/config.js` (default `false`): when `true`, an account without a live subscription sees only Billing and Settings. Left off, Accounting stays usable without a subscription; turn it on when you want a paywall.
 
 ## Easiest way: set Stripe up from the Admin page
-1. Apply both migrations (`20261203000000_turobook_billing.sql` and `20261203010000_turobook_stripe_admin.sql`) and deploy the four functions (`turobook-checkout`, `turobook-portal`, `turobook-admin-stripe`, and `turobook-stripe-webhook` with `--no-verify-jwt`).
+1. Apply both migrations (`20261203000000_turobook_billing.sql` and `20261203010000_turobook_stripe_admin.sql`; and `20261223000000_turobook_plan_settings.sql` if you want admins to edit plans and prices) and deploy the four functions (`turobook-checkout`, `turobook-portal`, `turobook-admin-stripe`, and `turobook-stripe-webhook` with `--no-verify-jwt`).
 2. Sign in as an admin → **Admin → Stripe billing**. Paste the Stripe secret key (start with `sk_test_…`). It is checked with Stripe and stored in Supabase Vault; it is never shown again (only the mode and last 4 characters).
 3. Press **Set up products, prices, webhook and portal**. This creates the two products, the four prices (from `plans.js`), the customer portal, and the webhook endpoint, and saves the webhook signing secret in Vault. It is safe to press again after changing prices.
 4. If the webhook already existed in Stripe, paste its signing secret (`whsec_…`) in the box that appears.

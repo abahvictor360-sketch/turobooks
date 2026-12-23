@@ -76,6 +76,7 @@
       async insertRow(userId, row) { must(await sb.from(TABLE).insert({ owner: userId, data: row.data, profile: row.profile })); },
       async update(userId, patch) { const d = must(await sb.from(TABLE).update(patch).eq('owner', userId).select('owner')); if (!d || !d.length) throw new Error('Your workspace row was not found.'); },
       async isAdmin() { const r = await sb.rpc('turobook_is_admin'); return !r.error && r.data === true; },
+      async savePlans(data) { if (data) must(await sb.from('turobook_plan_settings').upsert({ id: 1, data, updated_at: new Date().toISOString() })); else must(await sb.from('turobook_plan_settings').delete().eq('id', 1)); },
       async subscription(userId) { const { data } = await sb.from('turobook_subscriptions').select('plan,status,billing_interval,trial_end,current_period_end,cancel_at_period_end,stripe_customer_id').eq('owner', userId).maybeSingle(); return data || null; },
       async invoke(fn, body) {
         const slugs = (window.TUROBOOK_CONFIG && window.TUROBOOK_CONFIG.functionSlugs) || {};   // the dashboard editor can give a function a random address: map name to it in config.js
@@ -162,7 +163,7 @@
     };
     await read();
     const adminStripe = (action, extra) => B.invoke('turobook-admin-stripe', { action, ...extra });   // admins only: the server checks again
-    window.TUROBOOK_BILLING = { refresh: read, isAdmin, adminStripe, checkout: (plan, interval) => go('turobook-checkout', { plan, interval }), portal: () => go('turobook-portal', {}) };
+    window.TUROBOOK_BILLING = { refresh: read, isAdmin, adminStripe, savePlans: (d) => B.savePlans(d), checkout: (plan, interval) => go('turobook-checkout', { plan, interval }), portal: () => go('turobook-portal', {}) };
   }
 
   async function start(session) {
