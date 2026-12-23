@@ -45,7 +45,7 @@
     ${live ? '<p class="note warn" role="note">This is a live key: real cards will be charged.</p>' : s.connected ? '<p class="note" role="note">Test mode: nothing real is charged. Use the card 4242 4242 4242 4242.</p>' : ''}
     <form id="stripe-key" class="fieldgrid" autocomplete="off">
       <div class="field full"><label for="sk">${s.connected ? 'Replace the secret key' : 'Stripe secret key'} (starts with sk_test_ or sk_live_)</label>
-        <input id="sk" type="password" autocomplete="off" spellcheck="false" placeholder="sk_test_…" required></div>
+        <input id="sk" type="text" class="secret-input" name="stripe-api-secret" autocomplete="off" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore spellcheck="false" placeholder="sk_test_…" required></div>
       <div class="field full"><button class="btn btn-primary" type="submit">Check and save key</button></div>
     </form>
     <div class="btnrow">
@@ -53,7 +53,7 @@
       ${s.connected ? '<button class="btn btn-secondary" id="stripe-remove" type="button">Disconnect Stripe</button>' : ''}
     </div>
     ${s.webhookExists && !s.webhook ? `<form id="stripe-hook" class="fieldgrid" autocomplete="off"><div class="field full"><label for="wh">Webhook signing secret (starts with whsec_), from Stripe → Developers → Webhooks</label>
-      <input id="wh" type="password" autocomplete="off" spellcheck="false" placeholder="whsec_…" required></div><div class="field full"><button class="btn btn-secondary" type="submit">Save signing secret</button></div></form>` : ''}
+      <input id="wh" type="text" class="secret-input" name="stripe-webhook-secret" autocomplete="off" data-lpignore="true" data-1p-ignore spellcheck="false" placeholder="whsec_…" required></div><div class="field full"><button class="btn btn-secondary" type="submit">Save signing secret</button></div></form>` : ''}
     <p class="sub-t">Webhook address: <code>${esc(s.webhookUrl)}</code></p>
     <p class="sub-t">Prices come from the pricing page (CAD). Change them in <code>plans.js</code>, then press the update button.</p>
     <div id="stripe-log" class="sub-t" role="status" aria-live="polite"></div>`;

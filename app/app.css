@@ -285,3 +285,5 @@ td .bank-cat.acct{width:100%;min-width:140px}
 .wrap-cell{white-space:normal;overflow-wrap:anywhere;word-break:break-word;max-width:260px;min-width:120px}
 
 .bank-desc{width:100%;min-width:150px;min-height:40px;resize:vertical;padding:8px 10px;font:inherit;line-height:1.35;height:auto}
+
+.secret-input{-webkit-text-security:disc;text-security:disc}
