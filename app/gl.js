@@ -36,8 +36,9 @@
     <div id="gl-table">${table()}</div>`;
   }
 
+  const accOpts = (sel) => `${data.accounts.map((a) => `<option value="${esc(a.name)}" ${a.name === sel ? 'selected' : ''}>${esc(acctLabel(a))}</option>`).join('')}<option value="__new">+ Add new account…</option>`;
   function lineRow(x = {}) {
-    return `<tr class="jl"><td><select class="jl-acc" aria-label="Account"><option value="">— Account —</option>${data.accounts.map((a) => `<option value="${esc(a.name)}" ${a.name === x.account ? 'selected' : ''}>${esc(acctLabel(a))}</option>`).join('')}</select></td>
+    return `<tr class="jl"><td><select class="jl-acc" aria-label="Account"><option value="">— Account —</option>${accOpts(x.account)}</select></td>
       <td><input class="jl-desc" aria-label="Line description" value="${esc(x.description || '')}"></td>
       <td><input class="jl-dr num-in" aria-label="Debit" type="number" min="0" step="0.01" value="${x.debit || ''}"></td><td><input class="jl-cr num-in" aria-label="Credit" type="number" min="0" step="0.01" value="${x.credit || ''}"></td>
       <td><button type="button" class="btn-ghost" data-rm aria-label="Remove line">${icon('trash')}</button></td></tr>`;
@@ -59,6 +60,14 @@
       d.querySelector('#t-dr').textContent = money(dr); d.querySelector('#t-cr').textContent = money(cr);
       d.querySelector('#mj-diff').textContent = dr === cr ? (dr ? 'Balanced.' : '') : `Out of balance by ${money(Math.abs(dr - cr))}.`; };
     d.addEventListener('input', upd);
+    d.addEventListener('change', (e) => {
+      if (!e.target.classList || !e.target.classList.contains('jl-acc') || e.target.value !== '__new') return;
+      const sel = e.target; sel.value = '';
+      window.addAccountInline('asset', (acc) => {
+        d.querySelectorAll('.jl-acc').forEach((x) => { const cur = x === sel && acc ? acc.name : x.value; x.innerHTML = `<option value="">— Account —</option>${accOpts(cur)}`; });
+        if (acc) sel.value = acc.name;
+      }, { all: true });
+    });
     d.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-close')) return d.close();

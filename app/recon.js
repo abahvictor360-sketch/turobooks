@@ -5,7 +5,7 @@
   let stmtDate = '', stmtBal = '', checked = new Set(), acct = DEFAULT;
   const acctRec = () => data.accounts.find((a) => a.name === acct);
   const isCard = () => (acctRec() || {}).type === 'Liability';   // a card statement shows what is owed, so credits count as positive
-  const accOptions = () => { const l = L.bankAccounts(data.accounts); if (!l.some((a) => a.name === acct)) acct = (l[0] || { name: DEFAULT }).name; return l.map((a) => `<option value="${esc(a.name)}" ${a.name === acct ? 'selected' : ''}>${esc(a.name)}</option>`).join(''); };
+  const accOptions = () => { const l = L.bankAccounts(data.accounts); if (!l.some((a) => a.name === acct)) acct = (l[0] || { name: DEFAULT }).name; return l.map((a) => `<option value="${esc(a.name)}" ${a.name === acct ? 'selected' : ''}>${esc(a.name)}</option>`).join('') + '<option value="__newbank">+ Add new bank account…</option>'; };
 
   const allLines = () => data.journals.flatMap((j) => j.lines.map((l, i) => ({ key: `${j.ref}#${i}`, date: j.date, ref: j.ref, desc: l.description || j.description || '', amount: L.r2(isCard() ? l.credit - l.debit : l.debit - l.credit), account: l.account }))).filter((x) => x.account === acct);
   const reconciledKeys = () => new Set(data.reconciliations.flatMap((r) => r.keys));
@@ -43,6 +43,7 @@
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { reconciliation: view });
   (window.TB_HOOKS = window.TB_HOOKS || []).push({
     change(e) {
+      if (e.target.id === 'rc-acct' && e.target.value === '__newbank') { return window.addAccountInline('asset', (a) => { if (a) { acct = a.name; checked = new Set(); stmtBal = ''; } route(); }, { chooser: true }); }
       if (e.target.id === 'rc-acct') { acct = e.target.value; checked = new Set(); stmtBal = ''; route(); }
       if (e.target.id === 'rc-date') { stmtDate = e.target.value; checked = new Set(); route(); }
       if (e.target.dataset && e.target.dataset.tick) { e.target.checked ? checked.add(e.target.dataset.tick) : checked.delete(e.target.dataset.tick); refresh(); }
