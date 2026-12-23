@@ -140,7 +140,8 @@ async function subscriptionRow(owner) {
 }
 async function rpc(name, args) {
   const res = await fetch(`${base()}/rpc/${name}`, { method: 'POST', headers: svc(), body: JSON.stringify(args) });
-  if (!res.ok) throw new Error(`${name} failed: ${res.status}`); return res.json();
+  if (!res.ok) throw new Error(`${name} failed: ${res.status}`);
+  const text = await res.text(); return text ? JSON.parse(text) : null;   // functions that return nothing reply with an empty body
 }
 const siteUrl = () => (Deno.env.get('SITE_URL') || 'https://turobook.vercel.app').replace(/\/$/, '');
 

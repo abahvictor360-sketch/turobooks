@@ -4,7 +4,7 @@ const ENV = { SUPABASE_URL: 'https://sb.test', SUPABASE_ANON_KEY: 'anon', SUPABA
 const OWNER = '11111111-2222-3333-4444-555555555555';
 let handler, calls, state;
 globalThis.Deno = { serve: (fn) => { handler = fn; }, env: { get: (k) => ENV[k] } };
-const reply = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
+const reply = (body, status = 200) => ({ ok: status < 300, status, json: async () => body, text: async () => (body === undefined || body === null ? '' : JSON.stringify(body)) });
 globalThis.fetch = async (url, init = {}) => {
   url = String(url); calls.push({ url, init });
   if (url.endsWith('/auth/v1/user')) return state.user ? reply(state.user) : reply({}, 401);
