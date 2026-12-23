@@ -75,4 +75,14 @@ t('balance sheet follows the full report layout: cash, receivables, property/pla
   assert.strictEqual(at('Retained Earnings').amount, 300); assert.strictEqual(at('Profit for the year').amount, 200); assert.strictEqual(at('Total Equity').amount, 1500);
   const early = R.balanceSheet(J2, A2, '2025-12-31'); assert.strictEqual(early.rows.find((r) => r.label === 'Profit for the year').amount, 300); assert.strictEqual(early.rows.find((r) => r.label === 'Retained Earnings').amount, 0);
 });
+
+t('balance sheet: accumulated depreciation sits in the same group as the asset it depreciates and reduces the group total', () => {
+  const A = [...L.DEFAULT_ACCOUNTS, { name: 'Delivery vans', type: 'Asset', subtype: 'Property, plant and equipment' }, { name: 'Accumulated depreciation - delivery vans', type: 'Asset', subtype: 'Accumulated depreciation' }, { name: 'Shop equipment', type: 'Asset', subtype: 'Property, plant and equipment' }, { name: 'Accumulated Depreciation Shop equipment', type: 'Asset', subtype: 'Property, plant and equipment' }, { name: 'Opening equity', type: 'Equity' }];
+  const J = [{ ref: 'x', date: '2026-01-05', lines: [{ account: 'Delivery vans', debit: 10000, credit: 0 }, { account: 'Shop equipment', debit: 2000, credit: 0 }, { account: 'Accumulated depreciation - delivery vans', debit: 0, credit: 2500 }, { account: 'Accumulated Depreciation Shop equipment', debit: 0, credit: 500 }, { account: 'Opening equity', debit: 0, credit: 9000 }] }];
+  const b = R.balanceSheet(J, A); const labels = b.rows.map((r) => r.label), at = (l) => b.rows.find((r) => r.label === l);
+  assert.ok(b.balanced);
+  assert.ok(!labels.includes('Accumulated Depreciation'), 'no separate group');
+  assert.strictEqual(at('Accumulated depreciation - delivery vans').amount, -2500); assert.strictEqual(at('Total Office Equipment').amount, 1500);
+  assert.strictEqual(at('Total Other fixed assets').amount, 7500); assert.strictEqual(at('Total Property, plant and equipment').amount, 9000);
+});
 console.log(`\n${n} passed`);

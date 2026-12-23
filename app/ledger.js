@@ -19,7 +19,7 @@
 
   /* Account types as people pick them: the main category is only a heading, accounts are created under a sub-type. [stored value, label] */
   const ACCOUNT_KINDS = [
-    ['Asset', [['Cash and cash equivalents', 'Bank'], ['Accounts receivable', 'Accounts receivable (A/R)'], ['Other current asset', 'Current assets'], ['Property, plant and equipment', 'Property, plant and equipment'], ['Other non-current asset', 'Long-term Assets']]],
+    ['Asset', [['Cash and cash equivalents', 'Bank'], ['Accounts receivable', 'Accounts receivable (A/R)'], ['Other current asset', 'Current assets'], ['Property, plant and equipment', 'Property, plant and equipment: Cost'], ['Accumulated depreciation', 'Property, plant and equipment: Accumulated depreciation'], ['Other non-current asset', 'Long-term Assets']]],
     ['Liability', [['Credit card', 'Credit Card'], ['Accounts payable', 'Accounts payable (A/P)'], ['Other current liability', 'Other Current Liabilities'], ['Other non-current liability', 'Long-term Liabilities']]],
     ['Equity', [['Equity', 'Equity']]],
     ['Income', [['Income', 'Income'], ['Other income', 'Other Income']]],
@@ -32,7 +32,7 @@
     const st = SUB_ALIAS[a.subtype] || a.subtype;
     if (st && typeOfSub(st) === a.type) return st;
     const n = a.name || '';
-    if (a.type === 'Asset') return /cash|bank|chequing|checking|savings|undeposited|clearing/i.test(n) ? 'Cash and cash equivalents' : /receivable/i.test(n) ? 'Accounts receivable' : /vehicle|equipment|furniture/i.test(n) ? 'Property, plant and equipment' : 'Other current asset';
+    if (a.type === 'Asset') return /accumulated\s+depreciation|accum\.?\s*dep/i.test(n) ? 'Accumulated depreciation' : /cash|bank|chequing|checking|savings|undeposited|clearing/i.test(n) ? 'Cash and cash equivalents' : /receivable/i.test(n) ? 'Accounts receivable' : /vehicle|equipment|furniture/i.test(n) ? 'Property, plant and equipment' : 'Other current asset';
     if (a.type === 'Liability') return /^accounts payable/i.test(n) ? 'Accounts payable' : /credit card|line of credit|visa|mastercard|amex/i.test(n) ? 'Credit card' : /loan|mortgage|lease/i.test(n) ? 'Other non-current liability' : 'Other current liability';
     return { Equity: 'Equity', Income: 'Income', Expense: 'Expenses' }[a.type] || '';
   }

@@ -137,4 +137,13 @@ t('bank match to a posted expense: already paid links only; open bill posts a pa
   assert.deepStrictEqual(L.buildBankMatch({ amount: 50, date: 'd' }, { status: 'Posted', transactionType: 'sale', net: 50, reference: 'S1', paid: true }), { link: true });
   assert.throws(() => L.buildBankMatch({ amount: 113 }, bill), /only match/);
 });
+
+t('account types: Property, plant and equipment has Cost and Accumulated depreciation sub-types, both Asset accounts', () => {
+  const asset = L.ACCOUNT_KINDS.find(([g]) => g === 'Asset')[1].map(([v, label]) => [v, label]);
+  assert.ok(asset.some(([v, l]) => v === 'Property, plant and equipment' && /Cost/.test(l)));
+  assert.ok(asset.some(([v, l]) => v === 'Accumulated depreciation' && /Accumulated depreciation/.test(l)));
+  assert.strictEqual(L.typeOfSub('Accumulated depreciation'), 'Asset');
+  assert.strictEqual(L.subOf({ type: 'Asset', name: 'Accumulated Depreciation - trucks' }), 'Accumulated depreciation');
+  assert.strictEqual(L.subOf({ type: 'Asset', name: 'Trucks', subtype: 'Property, plant and equipment' }), 'Property, plant and equipment');
+});
 console.log(`\n${n} passed`);

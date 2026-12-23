@@ -13,9 +13,10 @@
 
   /* Where an account sits on the balance sheet. A saved `subtype` wins; otherwise it is worked out from the name. */
   const RE = { cash: /cash|bank|chequing|checking|savings|undeposited|clearing|turo receivable/i, ar: /receivable/i, otherCur: /prepaid|inventory|recoverable|deposit|input tax/i,
-    veh: /vehicle|motor|\bcars?\b|automobile/i, equip: /equipment/i, furn: /furniture/i, loan: /loan|financ(e|ing)|mortgage|lease/i };
+    veh: /vehicle|motor|\bcars?\b|automobile/i, equip: /equipment/i, furn: /furniture/i, loan: /loan|financ(e|ing)|mortgage|lease/i, accdep: /accumulated\s+depreciation|accum\.?\s*dep/i };
   const assetClass = (a) => {
     const st = a.subtype;
+    if (st === 'Accumulated depreciation' || (st === 'Property, plant and equipment' || !st) && RE.accdep.test(a.name)) return RE.veh.test(a.name) ? 'veh' : RE.equip.test(a.name) ? 'equip' : RE.furn.test(a.name) ? 'furn' : 'fixed';   // sits in the same group as the asset it depreciates
     if (st === 'Cash and cash equivalents') return 'cash'; if (st === 'Accounts receivable') return 'ar'; if (st === 'Other current asset') return 'otherCur';
     if (st === 'Property, plant and equipment') return RE.veh.test(a.name) ? 'veh' : RE.equip.test(a.name) ? 'equip' : RE.furn.test(a.name) ? 'furn' : 'fixed';
     if (st === 'Motor vehicles') return 'veh'; if (st === 'Office equipment') return 'equip'; if (st === 'Office furniture') return 'furn'; if (st === 'Other fixed asset') return 'fixed'; if (st === 'Other non-current asset') return 'otherNon';
