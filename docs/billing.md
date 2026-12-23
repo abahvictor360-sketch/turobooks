@@ -62,3 +62,7 @@ The site is plain static files, so it also runs on Hostinger. Upload the whole r
 1. Supabase, Authentication, URL Configuration: set **Site URL** to `https://turobook.oasisorchardtech.com` and add `https://turobook.oasisorchardtech.com/**` to **Redirect URLs**.
 2. Supabase, Edge Functions, Secrets: set `SITE_URL` to `https://turobook.oasisorchardtech.com` (Stripe checkout and the billing portal return there; the default is the old Vercel address).
 3. Stripe webhook URL does not change (it points at the Supabase function).
+
+## Deploying without the command line
+
+The dashboard editor cannot bundle `supabase/functions/_shared`, so `node supabase/build-dashboard-paste.mjs` writes one self-contained file per function to `supabase/dashboard-paste/`. In Supabase, Edge Functions, Deploy a new function, Via Editor: use the exact function name, paste the matching file, deploy. Then switch **Verify JWT** off for `turobook-stripe-webhook` only. Regenerate the files after changing anything under `supabase/functions`.
