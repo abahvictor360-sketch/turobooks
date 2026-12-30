@@ -3,15 +3,15 @@
 (function (root) {
   /* Two subscriptions. "accounting" is the books without payroll; "payroll" is the same books plus the Payroll module. */
   const PLANS = [
-    { id: 'accounting', name: 'Accounting', price: 29, unit: 'month', modules: ['accounting'], blurb: 'The complete books for Turo hosts and rental fleets, without payroll.',
-      features: ['Turo receipt upload and bulk upload', 'Bank import and reconciliation', 'Per-vehicle profit', 'Bills, invoices and reports'], cta: 'Start free trial' },
+    { id: 'accounting', name: 'Accounting', price: 29, unit: 'month', modules: ['accounting'], blurb: 'Complete books for your business, without payroll.',
+      features: ['Invoices, bills and expense receipts', 'Bank import and reconciliation', 'Financial reports and sales tax', 'Turo trips and per-vehicle profit'], cta: 'Start free trial' },
     { id: 'payroll', name: 'Accounting + Payroll', price: 49, unit: 'month', popular: true, modules: ['accounting', 'payroll'], blurb: 'Everything in Accounting, plus payroll for the people who work for you.',
       features: ['Everything in Accounting', 'Employees and pay runs', 'CPP, EI and income-tax estimates', 'Payroll journals posted for you'], cta: 'Start free trial' },
   ];
   /* Feature comparison. true = included, false = not included, string = a note. Proposed, not final. */
   const MATRIX = [
     ['Accounting', null],
-    ['Turo receipt upload, bulk upload and review', { accounting: true, payroll: true }],
+    ['Receipt upload and review before posting', { accounting: true, payroll: true }],
     ['Balanced double-entry journals', { accounting: true, payroll: true }],
     ['General ledger and manual journals', { accounting: true, payroll: true }],
     ['Financial reports (balance sheet, P&L, cash flow, sales tax)', { accounting: true, payroll: true }],
@@ -19,8 +19,8 @@
     ['Bank import, matching and reconciliation', { accounting: true, payroll: true }],
     ['Tax codes (GST/HST and custom)', { accounting: true, payroll: true }],
     ['Business', null],
-    ['Per-vehicle profit and loss', { accounting: true, payroll: true }],
     ['Bills, invoices and sales orders', { accounting: true, payroll: true }],
+    ['Turo receipts (one or many) and per-vehicle profit', { accounting: true, payroll: true }],
     ['Payroll', null],
     ['Employees and pay runs', { accounting: false, payroll: true }],
     ['Payroll (CPP, EI and income-tax estimates)', { accounting: false, payroll: true }],
@@ -46,6 +46,8 @@
      localStorage so pages draw the right figures at once; a fresh copy is fetched in the background and the page reloads once if it changed. */
   if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
     const KEY = 'turobook_plan_overrides', clean = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n);
+    /* Saved copies of the first wording (written for Turo hosts only) follow the new default; anything an admin wrote stays as it is. */
+    const OLD_BLURB = 'The complete books for Turo hosts and rental fleets, without payroll.', OLD_FEATURES = 'Turo receipt upload and bulk upload|Bank import and reconciliation|Per-vehicle profit|Bills, invoices and reports';
     const apply = (o) => {
       if (!o || typeof o !== 'object') return;
       if (typeof o.discount === 'number' && o.discount >= 0 && o.discount < 0.9) root.TUROBOOK_ANNUAL_DISCOUNT = o.discount;
@@ -54,8 +56,8 @@
         const p = PLANS.find((q) => q.id === (x && x.id)); if (!p) return;
         if (clean(x.name, 60)) p.name = clean(x.name, 60);
         if (Number.isFinite(x.price) && x.price >= 1 && x.price <= 10000) p.price = x.price;
-        if (typeof x.blurb === 'string') p.blurb = clean(x.blurb, 200);
-        if (Array.isArray(x.features) && x.features.some((f) => clean(f, 120))) p.features = x.features.map((f) => clean(f, 120)).filter(Boolean).slice(0, 12);
+        if (typeof x.blurb === 'string' && x.blurb !== OLD_BLURB) p.blurb = clean(x.blurb, 200);
+        if (Array.isArray(x.features) && x.features.join('|') !== OLD_FEATURES && x.features.some((f) => clean(f, 120))) p.features = x.features.map((f) => clean(f, 120)).filter(Boolean).slice(0, 12);
         if (clean(x.cta, 40)) p.cta = clean(x.cta, 40);
         if (typeof x.popular === 'boolean') p.popular = x.popular;
       });

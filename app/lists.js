@@ -49,7 +49,7 @@
     empty: { title: 'No suppliers yet', text: 'Add the vendors you buy from, such as repair shops, fuel and insurance providers.' } });
   C.register({ id: 'customers', title: 'Customers', sub: 'Maintain customer records and contact details independently from suppliers.', addLabel: 'Add customer', collection: 'customers', ...contact(false),
     columns: [{ label: 'Customer', get: (c) => `<b>${esc(c.name)}</b>` }, { label: 'Email', get: (c) => cell(c.email) }, { label: 'Phone', get: (c) => cell(c.phone) }, { label: 'City / address', get: (c) => cell([c.city, c.address].filter(Boolean).join(' · ')) }, { label: 'Status', get: (c) => status(c.status) }],
-    empty: { title: 'No customers yet', text: 'Add customers you invoice outside of Turo.' } });
+    empty: { title: 'No customers yet', text: 'Add the customers you sell to and invoice.' } });
 
   /* ---- Chart of accounts ---- */
   const accUsed = (a) => data.journals.some((j) => j.lines.some((l) => l.account === a.name)) || usedInTx((t) => (t.lineItems || []).some((x) => x.account === a.name));

@@ -4,24 +4,24 @@ const L = require('../app/ledger.js'), R = require('../app/reports.js'), { PLANS
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok -', name); };
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const body = html.slice(html.indexOf('id="accounting"'), html.indexOf('id="features"'));
-const money = (v) => v.toFixed(2);
 
-const lines = L.linesFromTuro({ tripPrice: 500, fees: 100, feeTax: 13 });
-const { journal, summary } = L.buildJournal('R1', '2026-01-01', 'trip', lines, L.DEFAULT_TAX_CODES);
+const line = (kind, account, amount) => ({ name: account, kind, account, amount, taxCode: 'HST13', taxMode: 'exclusive', rate: 13 });
+const accounts = [...L.DEFAULT_ACCOUNTS, { code: '4900', name: 'Service revenue', type: 'Income' }, { code: '5900', name: 'Software', type: 'Expense' }];
+const invoice = L.buildJournal('INV', '2026-01-01', 'invoice', [line('income', 'Service revenue', 1000)], L.DEFAULT_TAX_CODES, 'Accounts receivable').journal;
+const bill = L.buildJournal('BILL', '2026-01-01', 'bill', [line('expense', 'Software', 200)], L.DEFAULT_TAX_CODES, 'Accounts payable').journal;
+const comma = (v) => v.toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ',');
 
 t('journal example on the landing page matches the engine', () => {
-  const byAccount = (a, b) => a[0].localeCompare(b[0]);   // the page lists debits first; the engine's row order differs, the entries must not
-  assert.deepStrictEqual(journal.lines.map((l) => [l.account, l.debit, l.credit]).sort(byAccount), [['HST recoverable', 13, 0], ['Rental revenue', 0, 500], ['Turo platform fees', 100, 0], ['Turo receivable', 387, 0]]);
-  journal.lines.forEach((l) => { assert.ok(body.includes(`<td>${l.account}</td>`), l.account); const amt = l.debit || l.credit; assert.ok(body.includes(`>${money(amt)}<`), money(amt)); });
-  assert.strictEqual(journal.debit, 500); assert.strictEqual(journal.credit, 500); assert.ok(body.includes('<td class="n">500.00</td><td class="n">500.00</td>'));
+  assert.deepStrictEqual(invoice.lines.map((l) => [l.account, l.debit, l.credit]), [['Accounts receivable', 1130, 0], ['Service revenue', 0, 1000], ['Taxes payable', 0, 130]]);
+  invoice.lines.forEach((l) => assert.ok(body.includes(l.debit ? `<td>${l.account}</td><td class="n">${comma(l.debit)}</td>` : `<td>${l.account}</td><td class="n"></td><td class="n">${comma(l.credit)}</td>`), l.account));
+  assert.strictEqual(invoice.debit, 1130); assert.strictEqual(invoice.credit, 1130); assert.ok(body.includes('<td class="n">1,130.00</td><td class="n">1,130.00</td>'));
 });
 t('statement examples match the reports engine', () => {
-  const A = L.DEFAULT_ACCOUNTS, J = [{ ...journal, date: '2026-01-01' }];
-  const pl = R.profitLoss(J, A); assert.strictEqual(pl.net, 400);
-  const bs = R.balanceSheet(J, A); assert.ok(bs.balanced); assert.strictEqual(bs.totalAssets, 400);
-  const tax = R.salesTax(J, A, L.DEFAULT_TAX_CODES); assert.strictEqual(tax.net, -13);
-  for (const s of ['$500.00', '−$100.00', '$400.00', '$387.00', '$13.00', '$0.00', 'Net refundable']) assert.ok(body.includes(s), s);
-  assert.strictEqual(summary.clearing, 387);
+  const J = [invoice, bill].map((j) => ({ ...j, date: '2026-01-01' }));
+  assert.strictEqual(R.profitLoss(J, accounts).net, 800);
+  const bs = R.balanceSheet(J, accounts); assert.ok(bs.balanced); assert.strictEqual(bs.totalAssets, 1156);
+  assert.strictEqual(R.salesTax(J, accounts, L.DEFAULT_TAX_CODES).net, 104);
+  for (const s of ['$1,000.00', '−$200.00', '$800.00', '$1,130.00', '$26.00', '$1,156.00', '$130.00', '$104.00', 'Net payable']) assert.ok(body.includes(s), s);
 });
 t('the support phone number is the same everywhere and dials what it shows', () => {
   ['index.html', 'pricing.html', 'app/support.js'].forEach((f) => { const found = [...fs.readFileSync(path.join(__dirname, '..', f), 'utf8').matchAll(/href="tel:([^"]+)">([^<]+)</g)]; assert.ok(found.length, f); found.forEach((m) => { assert.strictEqual(m[1], '+15068001429'); assert.strictEqual(m[2].replace(/ /g, ''), m[1]); }); });

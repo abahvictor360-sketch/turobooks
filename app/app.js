@@ -123,12 +123,12 @@ function dashboard() {
     return `<tr><td>${esc(t.date)}</td><td class="wrap-cell">${esc(t.desc)}</td><td>${esc(t.type)}</td><td class="num">${money(amt)}</td><td><span class="pill ${cls}">${esc(t.status)}</span></td></tr>`;
   }).join('');
   return `
-  <div class="pagehead"><div><h1>${greet}</h1><p class="sub-t">Here's your rental business financial overview.</p></div>
+  <div class="pagehead"><div><h1>${greet}</h1><p class="sub-t">Here's your business financial overview.</p></div>
     <div class="actions"><a class="btn btn-secondary" href="#/documents">${icon('upload')}Upload documents</a><div class="addmenu"><button class="btn btn-primary" id="addTxBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="addTxMenu">${icon('plus')}Add transaction${icon('chev')}</button>
       <div class="addmenu-pop" id="addTxMenu" hidden role="group" aria-label="What do you want to add?"><button type="button" data-action="add-tx" data-kind="turo">Turo trip<span>A Turo reservation and its earnings</span></button><button type="button" data-action="add-tx" data-kind="expense">Expense<span>A receipt or supplier invoice</span></button><a href="#/documents">Bank statement<span>Import a CSV from your bank</span></a></div></div></div></div>
   <div class="grid stats">
-    <div class="panel stat"><div class="label">Rental revenue</div><div class="value">${money(revenue)}</div><div class="note ok">From posted transactions</div></div>
-    <div class="panel stat"><div class="label">Operating expenses</div><div class="value">${money(expenses)}</div><div class="note">Including platform fees</div></div>
+    <div class="panel stat"><div class="label">Revenue</div><div class="value">${money(revenue)}</div><div class="note ok">From posted transactions</div></div>
+    <div class="panel stat"><div class="label">Operating expenses</div><div class="value">${money(expenses)}</div><div class="note">Bills, receipts and fees</div></div>
     <div class="panel stat"><div class="label">Net profit</div><div class="value">${money(profit)}</div><div class="note ok">Before other operating costs</div></div>
     ${pending.length ? `<button type="button" class="panel stat stat-btn" data-pending aria-haspopup="dialog"><span class="label">Pending review</span><span class="value">${pending.length}</span><span class="note warn">Requires your approval · See list</span></button>`
       : '<div class="panel stat"><div class="label">Pending review</div><div class="value">0</div><div class="note warn">All caught up</div></div>'}
@@ -136,7 +136,7 @@ function dashboard() {
   <div class="grid two">
     <section class="panel" aria-labelledby="h-recent"><h2 id="h-recent">Recent activity</h2><p class="note" style="margin:-4px 0 8px">Latest 10 transactions</p>
       ${rows ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
-             : `<div class="empty">${icon('upload')}<h3>No activity yet</h3><p>Upload a Turo receipt to create your first entry.</p></div>`}
+             : `<div class="empty">${icon('upload')}<h3>No activity yet</h3><p>Create an invoice, record a bill or upload a receipt to make your first entry.</p></div>`}
     </section>
     <section class="panel" aria-labelledby="h-snap"><h2 id="h-snap">Revenue &amp; expense snapshot</h2>
       <div class="bars">
