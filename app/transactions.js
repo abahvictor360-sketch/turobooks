@@ -28,12 +28,16 @@
   const isBill = (t) => t.source === 'Manual bill';
   const defaultPaidFrom = (t) => t.paidFrom || '';    // blank until a person chooses: never guess the account
   function paidHtml(t) {
+    if (kindOf(t) === 'sale') {   // money in: into a bank account now, or owed by the customer
+      const cur = t.paidFrom || '', list = L.bankAccounts(data.accounts).filter((a) => a.type === 'Asset').map((a) => a.name); if (cur && !list.includes(cur)) list.push(cur);
+      return `<option value="">Not received yet: keep in Accounts receivable</option>${list.map((n) => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>Received into ${esc(n)}</option>`).join('')}<option value="__newbank">+ Add bank account…</option>`;
+    }
     const cur = defaultPaidFrom(t), opt = (a) => `<option value="${esc(a.name)}" ${a.name === cur ? 'selected' : ''}>${esc(acctLabel(a))}</option>`;
     const banks = paidOptions().filter((a) => a.type === 'Asset'), other = paidOptions().filter((a) => a.type !== 'Asset');
     return (isBill(t) ? '<option value="">Not paid yet: owed to the supplier (Accounts payable)</option>' : '<option value="">— Select bank account —</option>') + banks.map(opt).join('')
       + (other.length ? `<optgroup label="Credit card, loan or owner">${other.map(opt).join('')}</optgroup>` : '') + '<option value="__newbank">+ Add bank account or credit card…</option>';
   }
-  const clearingOf = (t, chosen) => (kindOf(t) === 'expense' && (chosen !== undefined ? chosen : t.paidFrom) ? (chosen !== undefined ? chosen : t.paidFrom) : CFG[kindOf(t)].clearing);
+  const clearingOf = (t, chosen) => (kindOf(t) !== 'turo' && (chosen !== undefined ? chosen : t.paidFrom) ? (chosen !== undefined ? chosen : t.paidFrom) : CFG[kindOf(t)].clearing);
   const kindOf = (t) => (t.transactionType === 'expense' ? 'expense' : t.transactionType === 'sale' ? 'sale' : 'turo');
   const total = (t, k) => L.r2((t.lineItems || []).filter((x) => x.kind === k).reduce((a, x) => a + L.calculateLine(x).total, 0));
   const spent = (t) => L.r2(total(t, 'expense') + total(t, 'asset'));   // what a receipt or bill cost: expenses plus anything bought as an asset, tax included
@@ -158,7 +162,7 @@
     const s = L.summarize(lines);
     dlg.querySelector('#sum').innerHTML = [['Income (incl. tax)', s.income], ['Expenses (incl. tax)', s.expense], ['Assets (incl. tax)', s.asset], ['Liabilities (incl. tax)', s.liability],
       ['Input tax', s.taxIn], ['Output tax', s.taxOut]].map(([l, v]) => `<div><span>${l}</span><b>${money(v)}</b></div>`).join('')
-      + `<div class="sum-total"><span>${(kindOf(current) === 'expense' && dlg.querySelector('#f-paid') && dlg.querySelector('#f-paid').value) ? 'Paid from ' + dlg.querySelector('#f-paid').value : (kindOf(current) === 'expense' && !isBill(current) && dlg.querySelector('#f-paid')) ? 'Paid from: not chosen yet' : CFG[kindOf(current)].due[s.clearing >= 0 ? 0 : 1]}</span><b>${money(Math.abs(s.clearing))}</b></div>`;
+      + `<div class="sum-total"><span>${kindOf(current) === 'sale' && dlg.querySelector('#f-paid').value ? 'Received into ' + esc(dlg.querySelector('#f-paid').value) : (kindOf(current) === 'expense' && dlg.querySelector('#f-paid') && dlg.querySelector('#f-paid').value) ? 'Paid from ' + esc(dlg.querySelector('#f-paid').value) : (kindOf(current) === 'expense' && !isBill(current) && dlg.querySelector('#f-paid')) ? 'Paid from: not chosen yet' : CFG[kindOf(current)].due[s.clearing >= 0 ? 0 : 1]}</span><b>${money(Math.abs(s.clearing))}</b></div>`;
     const warn = L.turoChecks(readTuro(dlg));
     dlg.querySelector('#checks').innerHTML = warn.map((w) => `<div class="callout">${icon('alert')} ${esc(w)}</div>`).join('');
     const prev = dlg.querySelector('#journal');
@@ -169,6 +173,15 @@
     } catch (e) { prev.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
   }
 
+  /* The invoice or bill a transaction was made from. Its row follows whatever is changed on the transaction. */
+  const docOf = (t) => data.invoices.find((x) => x.transactionId === t.id) || data.bills.find((x) => x.transactionId === t.id);
+  function syncDoc(t, dueDate) {
+    const doc = docOf(t); if (!doc) return;
+    const sale = kindOf(t) === 'sale';
+    Object.assign(doc, { date: t.date, reference: t.reference || doc.reference, party: (sale ? t.customerName : t.supplier) || doc.party, description: t.desc || doc.description, amount: sale ? total(t, 'income') : spent(t), ...(dueDate === undefined ? {} : { dueDate }) });
+    if (sale && /^Invoice /.test(t.source || '')) t.source = 'Invoice ' + doc.reference;
+  }
+  const dueOf = (d) => (d.querySelector('#f-due') ? d.querySelector('#f-due').value : undefined);
   function dialog(t) {
     const kind = kindOf(t), isT = kind === 'turo';
     const lines = (t.lineItems && t.lineItems.length) ? t.lineItems : (isT && L.linesFromTuro(t).length ? L.linesFromTuro(t) : [isT ? {} : { kind: kind === 'sale' ? 'income' : 'expense' }]);
@@ -186,7 +199,8 @@
         <div class="field full"><label for="f-desc">Description</label><input id="f-desc" value="${esc(t.desc || '')}"></div>
         <div class="field"><label for="f-veh">Vehicle</label><select id="f-veh">${linkedOptions('f-veh', t.vehicle)}</select></div>
         ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : kind === 'sale' ? `<div class="field"><label for="f-customer">Customer</label><select id="f-customer">${linkedOptions('f-customer', t.customerName)}</select></div>` : `<div class="field"><label for="f-supplier">Supplier</label><select id="f-supplier">${linkedOptions('f-supplier', t.supplier)}</select></div>`}
-        ${kind === 'expense' ? `<div class="field full"><label for="f-paid">${isBill(t) ? 'Paid from' : 'Paid from (bank account)'}</label><select id="f-paid">${paidHtml(t)}</select><div class="note" style="margin-top:4px">${isBill(t) ? 'Leave on "Not paid yet" for a bill you will pay later; otherwise pick where the money came from.' : 'This receipt is already paid, so choose the bank account (or card) it came out of. It does not go to Accounts payable.'}</div></div>` : ''}
+        ${docOf(t) ? `<div class="field full"><label for="f-due">Due date</label><input id="f-due" type="date" value="${esc(docOf(t).dueDate || '')}"></div>` : ''}
+        ${kind === 'expense' ? `<div class="field full"><label for="f-paid">${isBill(t) ? 'Paid from' : 'Paid from (bank account)'}</label><select id="f-paid">${paidHtml(t)}</select><div class="note" style="margin-top:4px">${isBill(t) ? 'Leave on "Not paid yet" for a bill you will pay later; otherwise pick where the money came from.' : 'This receipt is already paid, so choose the bank account (or card) it came out of. It does not go to Accounts payable.'}</div></div>` : kind === 'sale' ? `<div class="field full"><label for="f-paid">Payment from customer</label><select id="f-paid">${paidHtml(t)}</select><div class="note" style="margin-top:4px">Choose a bank account only if the full amount was received on the transaction date. Otherwise leave it as not received, and use Record receipt when the customer pays.</div></div>` : ''}
       </div>
       ${isT ? `<details class="turo" open><summary>Turo invoice details <span class="note">optional, used to cross-check the lines</span></summary>
         <div class="fieldgrid">${TURO_FIELDS.map(([k, l]) => `<div class="field"><label for="turo-${k}">${l}</label><input id="turo-${k}" data-turo="${k}" type="number" min="0" step="0.01" value="${t[k] ?? ''}"></div>`).join('')}</div>
@@ -200,7 +214,7 @@
       <p id="err" class="err" role="alert" hidden></p>
       <div class="dlg-foot">${!posted && !currentNew ? '<button type="button" class="btn btn-danger" data-reject>Reject</button>' : ''}<span class="grow"></span>
         <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-        <button type="button" class="btn btn-secondary" data-save>Save draft</button>
+        ${posted ? '' : '<button type="button" class="btn btn-secondary" data-save>Save draft</button>'}
         <button type="button" class="btn btn-primary" data-post>${posted ? 'Save changes' : 'Post to ledger'}</button></div></form>`;
     return d;
   }
@@ -227,7 +241,7 @@
     d.addEventListener('change', (e) => {
       if (e.target.id === 'f-paid' && e.target.value === '__newbank') {
         const sel = e.target, prev = sel.dataset.prev || '';
-        addAccountInline('asset', (acc) => { current.paidFrom = acc ? acc.name : prev; sel.innerHTML = paidHtml(current); sel.value = current.paidFrom; sel.dataset.prev = current.paidFrom; refresh(d); sel.focus(); }, { chooser: true });
+        addAccountInline('asset', (acc) => { const paidFrom = acc ? acc.name : prev; sel.innerHTML = paidHtml({ ...current, paidFrom }); sel.value = paidFrom; sel.dataset.prev = paidFrom; refresh(d); sel.focus(); }, kindOf(current) === 'sale' ? { types: ['Asset'] } : { chooser: true });
         return;
       }
       if (LINKED[e.target.id] && e.target.value === '__newlinked') {
@@ -264,6 +278,7 @@
       else if (b.hasAttribute('data-save')) {
         collect(d); t.lineItems = readLines(d);
         if (!t.reference) return fail(d, 'Enter a reference to save.');
+        syncDoc(t, dueOf(d));
         if (isNew) { t.status = 'Pending review'; data.transactions.push(t); }
         finish(d, 'Draft saved');
       } else if (b.hasAttribute('data-post')) post(d, t, isNew);
@@ -276,6 +291,7 @@
     if (t.paid) return 'This transaction has a recorded payment. Undo the payment first to change amounts.';
     if (kindOf(t) === 'expense' && !isBill(t) && !t.paidFrom) return 'Choose the bank account this was paid from (Paid from).';
     if (kindOf(t) === 'expense' && t.paidFrom && !data.accounts.some((a) => a.name === t.paidFrom)) return 'The account chosen in Paid from no longer exists. Choose another.';
+    if (kindOf(t) === 'sale' && t.paidFrom && !data.accounts.some((a) => a.name === t.paidFrom)) return 'The account chosen in Payment from customer no longer exists. Choose another.';
     if (!t.reference) return 'Enter a reference before posting.';
     if (!t.date) return 'Choose a transaction date.';
     const prior = t._postedRef ? data.journals.find((j) => j.ref === t._postedRef) : undefined;
@@ -298,9 +314,11 @@
     return !!prior;
   }
   function post(d, t, isNew) {
+    const was = structuredClone(t), undo = () => { Object.keys(t).forEach((k) => delete t[k]); Object.assign(t, was); };   // a refused save leaves the record as it was
     const raw = collect(d);
-    const err = validate(t); if (err) return fail(d, err);
-    let replaced; try { replaced = commit(t, raw, isNew); } catch (e) { return fail(d, e.message); }
+    const err = validate(t); if (err) { undo(); return fail(d, err); }
+    let replaced; try { replaced = commit(t, raw, isNew); } catch (e) { undo(); return fail(d, e.message); }
+    syncDoc(t, dueOf(d));
     finish(d, replaced ? 'Changes saved. The journal was updated, not duplicated.' : 'Posted to the general ledger');
   }
   window.TB_TX = { validate, commit };

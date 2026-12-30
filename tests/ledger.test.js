@@ -178,4 +178,10 @@ t('journal history: keeps the earlier version, follows a changed reference, and 
   assert.deepStrictEqual(log.map((e) => e.action), ['Edited', 'Deleted', 'Edited', 'Deleted', 'Restored']);
   assert.deepStrictEqual(L.journalHistory(log, 'B').map((e) => e.at), ['t5', 't4', 't3', 't1']); assert.deepStrictEqual(L.journalHistory(log, 'A').map((e) => e.at), ['t1']); assert.deepStrictEqual(L.journalHistory(undefined, 'A'), []);
 });
+t('receipts and payments use the chosen bank account, and the business account by default', () => {
+  const by = (j) => Object.fromEntries(j.lines.map((l) => [l.account, l.debit - l.credit]));
+  assert.deepStrictEqual(by(L.buildPayment('receivable', 'I', 'd', 50, '', 'Savings')), { Savings: 50, 'Accounts receivable': -50 });
+  assert.deepStrictEqual(by(L.buildPayment('payable', 'I', 'd', 50, '', 'Visa')), { Visa: -50, 'Accounts payable': 50 });
+  assert.deepStrictEqual(by(L.buildPayment('receivable', 'I', 'd', 50)), { 'Business bank account': 50, 'Accounts receivable': -50 });
+});
 console.log(`\n${n} passed`);

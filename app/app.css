@@ -129,13 +129,13 @@ th.num{text-align:right}
 .callout{margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--color-warning-bg);color:#6b4408;font-size:12.5px;line-height:1.5}
 
 /* Dialog + transaction review */
-.dlg{border:0;padding:0;border-radius:var(--radius-lg);width:min(1040px,calc(100vw - 24px));max-height:calc(100vh - 24px);background:rgba(255,255,255,.97);box-shadow:0 30px 80px rgba(10,30,90,.35);color:var(--color-ink)}
+.dlg{border:0;padding:0;border-radius:var(--radius-lg);width:min(1040px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);background:rgba(255,255,255,.97);box-shadow:0 30px 80px rgba(10,30,90,.35);color:var(--color-ink)}
 .dlg::backdrop{background:rgba(10,25,60,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .dlg-body{padding:22px;display:block}
 .dlg-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .dlg-head h2{font-size:19px;margin:0}
 .dlg-h3{font-size:13px;margin:16px 0 8px}
-.dlg-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:18px -22px -22px;padding:14px 22px;border-top:1px solid var(--color-line);position:sticky;bottom:0;background:rgba(255,255,255,.98);border-radius:0 0 var(--radius-lg) var(--radius-lg)}
+.dlg-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:18px -22px -22px;padding:14px 22px;border-top:1px solid var(--color-line);position:sticky;bottom:0;z-index:6;background:rgba(255,255,255,.98);border-radius:0 0 var(--radius-lg) var(--radius-lg)}
 .grow{flex:1}
 .fieldgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .field label{display:block;font-size:12px;color:var(--color-muted);margin-bottom:5px;font-weight:500}

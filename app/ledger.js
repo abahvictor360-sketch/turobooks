@@ -167,13 +167,13 @@
   }
 
   /** Full payment of a posted payable/receivable. kind: 'payable' (Dr AP, Cr bank) | 'receivable' (Dr bank, Cr AR). */
-  function buildPayment(kind, ref, date, amount, description) {
+  function buildPayment(kind, ref, date, amount, description, bankAccount) {
     const amt = r2(amount);
     if (!(amt > 0)) throw new Error('Enter a payment amount greater than zero.');
     if (!date) throw new Error('Choose a payment date.');
-    const ap = kind === 'payable', other = ap ? 'Accounts payable' : 'Accounts receivable';
+    const bk = bankAccount || 'Business bank account', ap = kind === 'payable', other = ap ? 'Accounts payable' : 'Accounts receivable';
     return { ref: 'PAY-' + ref, date, description: description || (ap ? 'Payment · ' : 'Receipt · ') + ref,
-      lines: [{ account: ap ? other : 'Business bank account', debit: amt, credit: 0, description: ref }, { account: ap ? 'Business bank account' : other, debit: 0, credit: amt, description: ref }], debit: amt, credit: amt };
+      lines: [{ account: ap ? other : bk, debit: amt, credit: 0, description: ref }, { account: ap ? bk : other, debit: 0, credit: amt, description: ref }], debit: amt, credit: amt };
   }
 
   /** A manual journal: >= 2 lines, each line debit XOR credit, totals equal. */

@@ -64,7 +64,7 @@
     defaults: () => ({ type: 'Asset', code: usesCodes() ? L.nextAccountCode(data.accounts, 'Asset') : '' }),
     fields: [{ key: 'code', label: 'Account code (optional)', showIf: () => usesCodes(), help: 'Suggested for you. Change it, or clear it to add the account without a code.' },
       { key: 'name', label: 'Account name', required: true, lockIf: (r, ed) => ed && L.SYSTEM_ACCOUNTS.includes(r.name) },
-      { key: 'subtype', label: 'Account type', type: 'select', options: L.ACCOUNT_KINDS.map(([g, l]) => ({ group: g, options: l })), value: (r) => (r.id || r.subtype ? L.subOf(r) : 'Cash and cash equivalents'), lockIf: (r, ed) => ed && L.SYSTEM_ACCOUNTS.includes(r.name),
+      { key: 'subtype', label: 'Account type', type: 'select', options: (r) => L.ACCOUNT_KINDS.filter(([g]) => !r.onlyTypes || r.onlyTypes.includes(g)).map(([g, l]) => ({ group: g, options: l })), value: (r) => (r.id || r.subtype ? L.subOf(r) : 'Cash and cash equivalents'), lockIf: (r, ed) => ed && L.SYSTEM_ACCOUNTS.includes(r.name),
         help: 'Pick the sub-type the account belongs under. It decides where the account is reported.' },
       { key: 'contraOf', label: 'Depreciation for', type: 'select', full: true,
         options: (r) => [['', 'Match by account name'], ...data.accounts.filter((a) => a.type === 'Asset' && L.subOf(a) === 'Property, plant and equipment' && a.name !== r.name).map((a) => [a.name, a.name])],
@@ -79,6 +79,7 @@
       (data.taxCodes || []).forEach((c) => Object.keys(c).forEach((k) => { if (/account/i.test(k) && c[k] === n) c[k] = to; }));
     },
     normalize(a, old) {   // the main type follows the chosen sub-type; unchanged accounts keep their saved group
+      delete a.onlyTypes;   // only limits the form when it is opened from another form's dropdown
       if (old && a.subtype === L.subOf(old)) { a.subtype = old.subtype; a.type = old.type; return; }
       a.type = L.typeOfSub(a.subtype) || a.type;
     },
