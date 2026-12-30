@@ -120,23 +120,24 @@
   /* ---------- Payments ---------- */
   function payDialog(t) {
     const kind = t.transactionType === 'sale' ? 'receivable' : 'payable', amt = Math.abs(t.net || 0);
-    const bankOpts = (sel) => { const l = L.bankAccounts(data.accounts).filter((a) => kind === 'payable' || a.type === 'Asset').map((a) => a.name); if (sel && !l.includes(sel)) l.push(sel); return l.map((n) => `<option value="${esc(n)}" ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__newbank">+ Add new account…</option>'; };
+    const bankOpts = (sel) => { const l = L.bankAccounts(data.accounts).filter((a) => kind === 'payable' || a.type === 'Asset').map((a) => a.name); if (sel && !l.includes(sel)) l.push(sel); return '<option value="">— Choose account —</option>' + l.map((n) => `<option value="${esc(n)}" ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__newbank">+ Add new account…</option>'; };
     const d = document.createElement('dialog'); d.className = 'dlg narrow'; d.setAttribute('aria-labelledby', 'pay-title');
     d.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="pay-title">${kind === 'receivable' ? 'Record receipt' : 'Record payment'}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
       <p><b>${esc(t.reference)}</b> · ${esc(t.desc || '')}<br><span class="note">${kind === 'receivable' ? 'Received from' : 'Paid to'} ${esc(t.customerName || t.supplier || 'party')}</span></p>
       <div class="fieldgrid" style="margin-top:12px"><div class="field"><label for="pay-date">${kind === 'receivable' ? 'Receipt' : 'Payment'} date</label><input id="pay-date" type="date" value="${today()}"></div>
       <div class="field"><label for="pay-amt">Amount</label><input id="pay-amt" value="${money(amt)}" disabled></div>
-      <div class="field full"><label for="pay-acct">${kind === 'receivable' ? 'Received into' : 'Paid from'}</label><select id="pay-acct">${bankOpts('Business bank account')}</select></div></div>
+      <div class="field full"><label for="pay-acct">${kind === 'receivable' ? 'Received into' : 'Paid from'} <span aria-hidden="true">*</span></label><select id="pay-acct">${bankOpts('')}</select></div></div>
       <p class="note" style="margin-top:10px"><span id="pay-post"></span> The full outstanding amount is settled.</p>
       <p id="pay-err" class="err" role="alert" hidden></p>
       <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" data-confirm>Post ${kind === 'receivable' ? 'receipt' : 'payment'}</button></div></form>`;
     document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
     const acct = d.querySelector('#pay-acct'); let prev = acct.value;
-    const note = () => { prev = acct.value; d.querySelector('#pay-post').textContent = kind === 'receivable' ? `Posts Dr ${prev} / Cr Accounts receivable.` : `Posts Dr Accounts payable / Cr ${prev}.`; };
+    const note = () => { prev = acct.value; d.querySelector('#pay-post').textContent = !prev ? (kind === 'receivable' ? 'Choose the account the money went into.' : 'Choose the bank account or credit card this was paid from.') : kind === 'receivable' ? `Posts Dr ${prev} / Cr Accounts receivable.` : `Posts Dr Accounts payable / Cr ${prev}.`; };
     acct.addEventListener('change', () => { if (acct.value !== '__newbank') return note(); window.addAccountInline('asset', (a) => { acct.innerHTML = bankOpts(a ? a.name : prev); note(); acct.focus(); }, kind === 'receivable' ? { types: ['Asset'] } : { chooser: true }); }); note();
     d.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-close')) return d.close(); if (!b.hasAttribute('data-confirm')) return;
       const fail = (m) => { const er = d.querySelector('#pay-err'); er.textContent = m; er.hidden = false; };
+      if (!acct.value) { acct.focus(); return fail(kind === 'receivable' ? 'Choose the account the money was received into.' : 'Choose the account this was paid from.'); }
       try {
         const j = L.buildPayment(kind, t.reference, d.querySelector('#pay-date').value, amt, '', acct.value);
         if (data.journals.some((x) => x.ref === j.ref)) return fail('A payment journal already exists for this reference.');
