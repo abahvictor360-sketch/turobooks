@@ -31,7 +31,16 @@
   const LEGACY = { starter: 'accounting', host: 'accounting', fleet: 'payroll' };
   const normalizePlan = (id) => (PLANS.some((p) => p.id === id) ? id : LEGACY[id] || 'accounting');
   const planHas = (id, module) => (PLANS.find((p) => p.id === normalizePlan(id)) || PLANS[0]).modules.includes(module);
-  if (typeof module !== 'undefined' && module.exports) module.exports = { PLANS, MATRIX, ANNUAL_DISCOUNT, normalizePlan, planHas }; else { root.TUROBOOK_PLANS = PLANS; root.TUROBOOK_MATRIX = MATRIX; root.TUROBOOK_ANNUAL_DISCOUNT = ANNUAL_DISCOUNT; root.TUROBOOK_PLAN_TOOLS = { normalizePlan, planHas }; }
+  /* Tax on the subscription itself (HST, GST, VAT...), switched on and off by an admin. `inclusive`: the prices already contain it. */
+  const TAX = { on: false, name: 'HST', rate: 13, inclusive: false };
+  const cleanTax = (t) => {
+    const name = String((t && t.name) || '').replace(/[<>]/g, '').trim().slice(0, 30), rate = Number(t && t.rate);
+    if (!t || !name || !(rate > 0 && rate <= 50)) return null;
+    return { on: t.on === true, name, rate: Math.round(rate * 1000) / 1000, inclusive: t.inclusive === true };
+  };
+  /* The line under a price of `amount` dollars; empty while tax is off. */
+  const taxNote = (amount, t = TAX) => (!t.on ? '' : t.inclusive ? `Includes ${t.name} (${t.rate}%)` : `+ ${t.name} (${t.rate}%) = ${String.fromCharCode(36)}${(amount + Math.round(amount * t.rate + 1e-6) / 100).toFixed(2)}`);
+  if (typeof module !== 'undefined' && module.exports) module.exports = { PLANS, MATRIX, ANNUAL_DISCOUNT, normalizePlan, planHas, cleanTax, taxNote }; else { root.TUROBOOK_PLANS = PLANS; root.TUROBOOK_MATRIX = MATRIX; root.TUROBOOK_ANNUAL_DISCOUNT = ANNUAL_DISCOUNT; root.TUROBOOK_TAX = TAX; root.TUROBOOK_PLAN_TOOLS = { normalizePlan, planHas, cleanTax, taxNote }; }
 
   /* Admin-edited names, prices and features (table turobook_plan_settings) are laid over the defaults above. The last copy is kept in
      localStorage so pages draw the right figures at once; a fresh copy is fetched in the background and the page reloads once if it changed. */
@@ -40,6 +49,7 @@
     const apply = (o) => {
       if (!o || typeof o !== 'object') return;
       if (typeof o.discount === 'number' && o.discount >= 0 && o.discount < 0.9) root.TUROBOOK_ANNUAL_DISCOUNT = o.discount;
+      const tax = cleanTax(o.tax); if (tax) Object.assign(TAX, tax);
       (Array.isArray(o.plans) ? o.plans : []).forEach((x) => {
         const p = PLANS.find((q) => q.id === (x && x.id)); if (!p) return;
         if (clean(x.name, 60)) p.name = clean(x.name, 60);

@@ -39,7 +39,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 (function () {
   const dollar = String.fromCharCode(36), plans = window.TUROBOOK_PLANS, box = document.getElementById('plans'), SAVE = window.TUROBOOK_ANNUAL_DISCOUNT || 0;
   const yearly = (p) => Math.round(p.price * 12 * (1 - SAVE)), perMonth = (p, annual) => (annual ? Math.round(yearly(p) / 12) : p.price);
-  const base = plans && plans[0];
+  const base = plans && plans[0], tax = window.TUROBOOK_TAX || {}, taxNote = (window.TUROBOOK_PLAN_TOOLS || {}).taxNote || (() => '');
   function drawPlans(annual) {
     if (!box || !plans) return;
     box.innerHTML = plans.map((p) => `
@@ -49,6 +49,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       <p class="plan-blurb">${p.blurb || ''}</p>
       <p class="price">${dollar}${perMonth(p, annual)}<span>/ month</span></p>
       <p class="billing">${annual ? `Billed ${dollar}${yearly(p)} a year` : 'Billed monthly'}</p>
+      ${tax.on ? `<p class="billing">${taxNote(annual ? yearly(p) : p.price)}${tax.inclusive ? '' : annual ? ' a year' : ' a month'}</p>` : ''}
       <a class="btn ${p.popular ? 'btn-white' : 'btn-outline'}" href="/signup?plan=${p.id}${annual ? '&interval=yearly' : ''}">${p.cta}</a>
       <p class="incl">${p === base ? 'Includes' : 'Everything in ' + base.name + ', plus'}</p>
       <ul>${p.features.filter((f) => !/^Everything in/.test(f)).map((f) => `<li>${f}</li>`).join('')}</ul>
@@ -56,6 +57,8 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const add = document.getElementById('addon-price'); if (add && plans[1]) add.textContent = dollar + (perMonth(plans[1], annual) - perMonth(base, annual));
   }
   drawPlans(false);
+  const save = document.querySelector('[data-billing="annual"] .save'); if (save) { save.textContent = `Save ${Math.round(SAVE * 100)}%`; save.hidden = !(SAVE > 0); }
+  const taxLine = document.getElementById('tax-line'); if (taxLine && tax.on) taxLine.textContent = tax.inclusive ? ` All prices include ${tax.name} (${tax.rate}%).` : ` ${tax.name} (${tax.rate}%) is added at checkout.`;
   document.querySelectorAll('[data-billing]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-billing]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
     drawPlans(b.dataset.billing === 'annual');

@@ -71,8 +71,8 @@
 
   /* ---------- Sign up ---------- */
   if (page === 'signup') {
-    const dollar = String.fromCharCode(36), plans = window.TUROBOOK_PLANS || [], sel = $('plan');
-    sel.innerHTML = plans.map((p) => '<option value="' + p.id + '">' + p.name + ' · ' + dollar + p.price + ' / ' + p.unit + '</option>').join('');
+    const dollar = String.fromCharCode(36), plans = window.TUROBOOK_PLANS || [], sel = $('plan'), tax = window.TUROBOOK_TAX || {}, plus = tax.on ? (tax.inclusive ? ' incl. ' : ' + ') + tax.name : '';
+    sel.innerHTML = plans.map((p) => '<option value="' + p.id + '">' + p.name + ' · ' + dollar + p.price + ' / ' + p.unit + plus + '</option>').join('');
     const want = params.get('plan'); if (plans.some((p) => p.id === want)) sel.value = want;
 
     const pw = $('password'), meter = $('meter');

@@ -75,6 +75,13 @@ function priceDefs(plans, discount = 0) {
   }
   return out;
 }
+/* The tax the admin page sends: null when switched off, otherwise a checked { name, rate, inclusive }. */
+function taxDef(tax) {
+  if (!tax || tax.on !== true) return null;
+  const name = String(tax.name || '').trim(), rate = Math.round(Number(tax.rate) * 1000) / 1000;
+  if (!name || name.length > 30 || !(rate > 0 && rate <= 50)) throw new Error('The tax needs a name and a rate between 0 and 50%.');
+  return { name, rate, inclusive: tax.inclusive === true };
+}
 /* Customer portal: card updates, invoices, cancelling at period end, and switching between the two plans. */
 function portalConfig(products) {
   return {

@@ -1,7 +1,7 @@
 // Starts Stripe Checkout for the signed-in account. Body: { plan: 'accounting' | 'payroll', interval: 'monthly' | 'yearly' }.
 // Returns { url }. The plan is only ever GRANTED by the webhook after Stripe confirms; nothing here changes access.
 import { PLAN_IDS, INTERVALS, LIVE_STATUSES, TRIAL_DAYS, lookupKey, stripeForm } from '../_shared/billing.js';
-import { cors, json, stripe, currentUser, subscriptionRow, rpc, siteUrl } from '../_shared/http.js';
+import { cors, json, stripe, currentUser, subscriptionRow, rpc, getState, siteUrl } from '../_shared/http.js';
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -21,6 +21,7 @@ Deno.serve(async (req: Request) => {
       const c = await stripe('customers', { method: 'POST', form: stripeForm({ email: user.email, metadata: { owner: user.id } }) });
       customer = c.id; await rpc('turobook_set_customer', { p_owner: user.id, p_customer: customer });
     }
+    const taxRate = await getState('tax_rate_id');   // set from the Admin page; none while tax is off
     const site = siteUrl(), trial = !(row && row.stripe_subscription_id);
     const session = await stripe('checkout/sessions', { method: 'POST', form: stripeForm({
       mode: 'subscription', customer, client_reference_id: user.id, allow_promotion_codes: 'true',
@@ -28,7 +29,7 @@ Deno.serve(async (req: Request) => {
       // One free trial per account, started WITHOUT a card. If no card has been added when the trial ends, Stripe cancels the subscription.
       // A returning account (no trial) pays at once, so a card is required for it.
       ...(trial ? { payment_method_collection: 'if_required' } : {}),
-      subscription_data: { metadata: { owner: user.id, plan }, ...(trial ? { trial_period_days: TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' } } } : {}) },
+      subscription_data: { metadata: { owner: user.id, plan }, ...(taxRate ? { default_tax_rates: [taxRate] } : {}), ...(trial ? { trial_period_days: TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: 'cancel' } } } : {}) },
       success_url: `${site}/app?billing=success#/billing`, cancel_url: `${site}/app?billing=cancelled#/billing`,
     }) });
     return json({ url: session.url });

@@ -21,6 +21,7 @@
     return { pill: 'warn', text: sub.status === 'canceled' ? 'Cancelled' : `Not active (${sub.status})` };
   }
 
+  const taxHtml = (amount) => { const t = window.TUROBOOK_TAX || {}; return t.on ? `<p class="note">${esc(window.TUROBOOK_PLAN_TOOLS.taxNote(amount))}${t.inclusive ? '' : S.interval === 'yearly' ? ' a year' : ' a month'}</p>` : ''; };
   function plansHtml() {
     const hint = window.TUROBOOK_INTENDED_PLAN && PLANS.some((p) => p.id === window.TUROBOOK_INTENDED_PLAN) ? window.TUROBOOK_INTENDED_PLAN : '';
     return `<div class="billing-toggle" role="radiogroup" aria-label="Billing period">
@@ -29,6 +30,7 @@
       <div class="bill-plans">${PLANS.map((p) => `<article class="panel bill-plan${p.id === hint ? ' pick' : ''}" aria-labelledby="bp-${p.id}"><h3 id="bp-${p.id}">${esc(p.name)}</h3>
         <p class="sub-t">${esc(p.blurb || '')}</p><p class="bill-price">${D}${perMonth(p)}<span> / month</span></p>
         <p class="note">${S.interval === 'yearly' ? `Billed ${D}${yearly(p)} a year` : 'Billed monthly'} · CAD</p>
+        ${taxHtml(S.interval === 'yearly' ? yearly(p) : p.price)}
         <ul class="bill-feats">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
         <button type="button" class="btn btn-primary" data-bill-start="${p.id}" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Opening checkout…' : 'Start 14-day free trial'}</button></article>`).join('')}</div>
       <p class="note">No card needed to start. Add one before the 14 days end to keep your plan, or the trial simply ends. Cancel any time.</p>`;

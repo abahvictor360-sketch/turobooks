@@ -70,3 +70,11 @@ The dashboard editor cannot bundle `supabase/functions/_shared`, so `node supaba
 ## If a function has a random address
 
 The dashboard editor can deploy a function under a random address (for example `quick-response-ab12`) instead of its name. The function list shows the real address in the URL column. Either redeploy with the CLI (`supabase functions deploy <name>`, which uses the name), or map the names in `app/config.js` under `functionSlugs` and add a Supabase function secret `WEBHOOK_SLUG` holding the webhook function's address, then redeploy `turobook-admin-stripe`.
+
+## Tax or VAT on the subscription
+
+Admin → Plans and pricing → **Tax or VAT** switches one tax on or off: a name, a rate, and whether the prices already include it. It is stored with the other plan settings (no new migration) and shown on the pricing page, sign-up and the Billing page.
+
+Saving also calls `set_tax` on `turobook-admin-stripe`, which creates a Stripe tax rate and remembers its id in `turobook_stripe_state`. `turobook-checkout` adds that rate to **new** subscriptions. Existing subscriptions keep the tax they started with; change those in Stripe. Both functions must be on the latest version.
+
+It is a single flat rate for every customer. Different rates by province or country would need Stripe Tax instead.

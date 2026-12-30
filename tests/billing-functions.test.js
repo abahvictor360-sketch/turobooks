@@ -137,6 +137,22 @@ const rpcCalls = () => calls.filter((c) => c.url.includes('/rpc/') && !/turobook
     const r = await admin(adminReq({ action: 'setup', plans: PLANS, discount: 0.2 })); off(); assert.strictEqual(r.status, 200);
     assert.ok(!calls.some((c) => c.init.method === 'POST' && /v1\/(products|prices|webhook_endpoints)$/.test(c.url)));
   });
+  await t('admin-stripe: set_tax makes a Stripe tax rate once, setup keeps it, and switching off forgets it', async () => {
+    const tax = { on: true, name: 'HST', rate: 13, inclusive: false }, vault = { stripe_secret_key: KEY }, rates = () => calls.filter((c) => c.url.endsWith('/v1/tax_rates')), fake = () => stripeFake({ tax_rates: () => reply({ id: 'txr_1' }) });
+    fresh({ admin: true, vault }); let off = fake(); let r = await admin(adminReq({ action: 'set_tax', tax })); off(); assert.strictEqual(r.status, 200);
+    const f = new URLSearchParams(rates()[0].init.body); assert.deepStrictEqual([f.get('display_name'), f.get('percentage'), f.get('inclusive')], ['HST', '13', 'false']);
+    const saved = calls.filter((c) => c.url.includes('turobook_stripe_state?on_conflict')).map((c) => JSON.parse(c.init.body)); assert.strictEqual(saved.find((s) => s.key === 'tax_rate_id').value, 'txr_1');
+    const stripeState = saved.map(({ key, value }) => ({ key, value }));
+    fresh({ admin: true, vault, stripeState }); off = fake(); r = await admin(adminReq({ action: 'setup', plans: PLANS, discount: 0.2, tax })); off(); assert.strictEqual(r.status, 200); assert.strictEqual(rates().length, 0);
+    fresh({ admin: true, vault, stripeState }); off = fake(); r = await admin(adminReq({ action: 'set_tax', tax: { ...tax, on: false } })); off(); assert.strictEqual(rates().length, 0); assert.ok(calls.some((c) => c.init.method === 'DELETE' && c.url.includes('tax_rate_id')));
+    fresh({ admin: true, vault }); assert.strictEqual((await admin(adminReq({ action: 'set_tax', tax: { ...tax, rate: 90 } }))).status, 400);
+    fresh({ admin: false, vault }); assert.strictEqual((await admin(adminReq({ action: 'set_tax', tax }))).status, 403);
+  });
+  await t('checkout: adds the saved tax rate, and none when tax is off', async () => {
+    const body = () => new URLSearchParams(calls.find((c) => c.url.endsWith('/checkout/sessions')).init.body);
+    fresh({ stripeState: [{ key: 'tax_rate_id', value: 'txr_1' }] }); await checkout(post({ plan: 'payroll', interval: 'monthly' })); assert.strictEqual(body().get('subscription_data[default_tax_rates][0]'), 'txr_1');
+    fresh(); await checkout(post({ plan: 'payroll', interval: 'monthly' })); assert.ok(!body().has('subscription_data[default_tax_rates][0]'));
+  });
   await t('admin-stripe: setup without a saved key, or with bad plans, is refused', async () => {
     fresh({ admin: true }); assert.strictEqual((await admin(adminReq({ action: 'setup', plans: PLANS }))).status, 400);
     fresh({ admin: true, vault: { stripe_secret_key: KEY } }); const off = stripeFake(); const r = await admin(adminReq({ action: 'setup', plans: [{ id: 'evil', name: 'x', price: 1 }] })); off(); assert.strictEqual(r.status, 400); assert.ok(!calls.some((c) => c.url.includes('stripe.com')));
