@@ -192,6 +192,13 @@
     return { ref, date, description, lines: ls, debit, credit, source: 'Manual', manual: true };
   }
 
+  /** Why a manual journal cannot be edited or deleted right now, or '' when it can. Reconciliations and bank matches point at its lines. */
+  function journalLock(ref, reconciliations, bank) {
+    if ((reconciliations || []).some((r) => (r.keys || []).some((k) => k.slice(0, k.lastIndexOf('#')) === ref))) return 'This journal is part of a finished bank reconciliation. Undo that reconciliation first (Bank reconciliation, history).';
+    if ((bank || []).some((b) => b.matchedJournal === ref)) return 'This journal is matched to a bank transaction. Unmatch it on Bank Transactions first.';
+    return '';
+  }
+
   /** Depreciation is Dr expense / Cr accumulated depreciation. Returns a warning when a journal adds to accumulated depreciation without that
       much expense, else ''. Only a warning: opening balances and corrections can be right without an expense. */
   function depreciationWarning(lines, accounts) {
@@ -233,6 +240,6 @@
     return String(n);
   }
   const accountLabel = (a, useCodes) => (useCodes !== false && a.code ? `${a.code} · ${a.name}` : a.name);
-  const api = { depreciationWarning, sideKinds, kindOfAccount, buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  const api = { journalLock, depreciationWarning, sideKinds, kindOfAccount, buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);

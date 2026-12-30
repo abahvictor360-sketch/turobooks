@@ -165,4 +165,9 @@ t('manual journal: warns when accumulated depreciation is not matched by an expe
   assert.strictEqual(w(['Tools dep', 80, 0], ['Business bank account', 20, 0], ['Tools', 0, 100]), '');               // asset sold
   assert.strictEqual(w(['Tools', 100, 0], ['Business bank account', 0, 100]), ''); assert.strictEqual(w(['', 0, 0], ['', 0, 0]), '');
 });
+t('manual journal: locked while reconciled or matched to the bank, and only that journal', () => {
+  const recs = [{ keys: ['MJ-1#0', 'MJ#2#1'] }], bank = [{ matchedJournal: 'MJ-5' }];
+  assert.match(L.journalLock('MJ-1', recs, bank), /reconciliation/); assert.match(L.journalLock('MJ#2', recs, bank), /reconciliation/); assert.match(L.journalLock('MJ-5', recs, bank), /Unmatch/);
+  assert.strictEqual(L.journalLock('MJ-10', recs, bank), ''); assert.strictEqual(L.journalLock('MJ', recs, bank), ''); assert.strictEqual(L.journalLock('MJ-1', undefined, undefined), '');
+});
 console.log(`\n${n} passed`);
