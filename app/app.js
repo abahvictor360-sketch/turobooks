@@ -112,7 +112,7 @@ function dashboard() {
   const pct = (v) => (revenue ? Math.max(2, Math.round((v / revenue) * 100)) : 0);
   const attention = pending.slice(0, 5).map((t) => `<div class="attn-item">${icon('alert')}<span><b>${esc(t.desc)}</b> is waiting for review.</span><button type="button" class="btn btn-secondary" data-review="${esc(t.id)}">Review</button></div>`);
   if (pending.length > 5) attention.push(`<div class="attn-item">${icon('alert')}<span>${pending.length - 5} more transactions are waiting for review.</span><button type="button" class="btn btn-secondary" data-pending>See all</button></div>`);
-  if (window.TUROBOOK_BILLING && !window.TUROBOOK_LIVE && !window.TUROBOOK_BILLING.isAdmin) attention.unshift(`<div class="attn-item">${icon('alert')}<span><b>Start your free trial.</b> Choose a plan to keep using Turobook.</span><a class="btn btn-secondary" href="#/billing">Choose a plan</a></div>`);
+  if (window.TUROBOOK_BILLING && !window.TUROBOOK_LIVE && !window.TUROBOOK_BILLING.isAdmin) attention.unshift(`<div class="attn-item">${icon('alert')}<span><b>Start your free trial.</b> Choose a plan to keep using FinAcctBook.</span><a class="btn btn-secondary" href="#/billing">Choose a plan</a></div>`);
   const deposits = data.bank.filter((b) => !b.matched && b.amount > 0);
   if (deposits.length) attention.push(`<div class="attn-item">${icon('alert')}<span><b>${deposits.length} bank deposit${deposits.length > 1 ? 's' : ''}</b> (${money(deposits.reduce((s, b) => s + b.amount, 0))}) not matched yet.</span><a class="btn btn-secondary" href="#/bank">Match</a></div>`);
   const hour = new Date().getHours();
@@ -151,7 +151,7 @@ function dashboard() {
   </section>`;
 }
 function payrollLocked() {
-  return `<div class="pagehead"><div><h1>Payroll</h1><p class="sub-t">An add-on to your Turobook subscription.</p></div></div>
+  return `<div class="pagehead"><div><h1>Payroll</h1><p class="sub-t">An add-on to your FinAcctBook subscription.</p></div></div>
   <div class="panel soon"><h2>Payroll is not part of your plan</h2>
     <p class="sub-t" style="margin:8px auto 14px">You are on the <b>Accounting</b> plan. <b>Accounting + Payroll</b> adds employees, pay runs, and CPP, EI and income-tax estimates, with the payroll journals posted for you. Everything else in your books stays the same.</p>
     <a class="btn btn-primary" href="#/billing">Add Payroll</a> <a class="btn btn-secondary" href="/pricing">Compare plans</a></div>`;
@@ -319,7 +319,7 @@ function route() {
   view.innerHTML = gated ? VIEWS.billing() : PAYROLL_IDS.includes(id) && !hasPayroll() ? payrollLocked() : (VIEWS[id] || (() => soon(id)))();
   const wsCard = document.querySelector('.sidebar .workspace, .workspace'); if (wsCard) wsCard.hidden = id === 'admin';   // the Admin page is not about one business's books
   document.getElementById('crumb').textContent = TITLES[id] || 'Dashboard';
-  document.title = `${TITLES[id] || 'Dashboard'} · Turobook`;
+  document.title = `${TITLES[id] || 'Dashboard'} · FinAcctBook`;
   document.querySelectorAll('.nav a').forEach((a) => {
     const on = a.dataset.id === id;
     on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');

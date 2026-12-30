@@ -1,5 +1,5 @@
 'use strict';
-/* Turobook admin console. Reads leads (landing sign-ups), businesses and an activity log through one adapter.
+/* FinAcctBook admin console. Reads leads (landing sign-ups), businesses and an activity log through one adapter.
    Without window.TUROBOOK_ADMIN_REPO it runs in LOCAL PREVIEW: it only sees data stored in this browser, and it has no
    sign-in. A production adapter must authenticate an admin (see docs/supabase.md) and must never ship the
    service-role key to the browser. */
@@ -75,7 +75,7 @@
     const f = M.funnel(S.leads), rev = M.revenue(S.biz, PLANS), days = M.leadsByDay(S.leads, 30, today()), week = M.recent(S.leads, 7, today());
     const nothing = !S.leads.length && !S.biz.length && !S.log.length;
     const totalBiz = Math.max(1, S.biz.length);
-    return `<div class="pagehead"><div><h1>Overview</h1><p class="sub-t">How Turobook is doing: leads, customers and revenue.</p></div></div>
+    return `<div class="pagehead"><div><h1>Overview</h1><p class="sub-t">How FinAcctBook is doing: leads, customers and revenue.</p></div></div>
     <div class="grid stats">
       <div class="panel stat"><div class="label">Leads</div><div class="value">${f.total}</div><div class="note">${week} in the last 7 days · ${f.by.New} new</div></div>
       <div class="panel stat"><div class="label">Businesses</div><div class="value">${S.biz.length}</div><div class="note">${rev.statusCount.Active} active · ${rev.statusCount.Trial} trial</div></div>
@@ -107,7 +107,7 @@
   function businesses() {
     const rows = S.biz.map((b) => `<tr><td><b>${esc(b.name)}</b>${b.contact ? `<div class="note">${esc(b.contact)}</div>` : ''}</td><td>${esc(b.country || '—')}</td><td>${esc(planName(b.plan))}</td><td>${pill(b.status)}</td><td class="num">${b.records ?? '—'}</td><td>${fmtDate(b.lastActivity)}</td><td class="note">${esc(b.notes || '')}</td>
       <td class="actions-cell"><button class="btn btn-secondary btn-sm" data-biz-edit="${esc(b.id)}">Manage</button></td></tr>`).join('');
-    return `<div class="pagehead"><div><h1>Businesses</h1><p class="sub-t">Every workspace on Turobook, with its plan and status.</p></div></div>
+    return `<div class="pagehead"><div><h1>Businesses</h1><p class="sub-t">Every workspace on FinAcctBook, with its plan and status.</p></div></div>
     <section class="panel" aria-label="Business list">${rows ? `<div class="tablewrap"><table><thead><tr><th>Business</th><th>Country</th><th>Plan</th><th>Status</th><th class="num">Transactions</th><th>Last activity</th><th>Notes</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : empty('biz', 'No businesses yet', 'Workspaces appear here once customers create them.')}</section>`;
   }
@@ -155,7 +155,7 @@
     view.setAttribute('aria-busy', 'true');
     try { await load(); } catch { view.innerHTML = `<div class="panel">${empty('alert', 'Could not load data', 'Check the connection and reload the page.')}</div>`; view.setAttribute('aria-busy', 'false'); return; }
     view.innerHTML = fn(); view.setAttribute('aria-busy', 'false');
-    document.getElementById('crumb').textContent = TITLES[cur]; document.title = `${TITLES[cur]} · Turobook Admin`;
+    document.getElementById('crumb').textContent = TITLES[cur]; document.title = `${TITLES[cur]} · FinAcctBook Admin`;
     document.querySelectorAll('#nav a').forEach((a) => (a.dataset.id === cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     closeMenu(); window.scrollTo(0, 0);
   }
@@ -188,11 +188,11 @@
 
   view.addEventListener('click', async (e) => {
     const q = (s) => e.target.closest(s);
-    if (q('[data-export-leads]')) { if (!S.leads.length) return toast('No leads to export'); downloadCSV('turobook-leads.csv', [['Email', 'Name', 'Vehicles', 'Plan interest', 'Status', 'Source', 'Received'], ...S.leads.map((l) => [l.email, l.name, l.vehicles, planName(l.plan), l.status, l.source, l.createdAt])]); }
+    if (q('[data-export-leads]')) { if (!S.leads.length) return toast('No leads to export'); downloadCSV('finacctbook-leads.csv', [['Email', 'Name', 'Vehicles', 'Plan interest', 'Status', 'Source', 'Received'], ...S.leads.map((l) => [l.email, l.name, l.vehicles, planName(l.plan), l.status, l.source, l.createdAt])]); }
     if (q('[data-lead-del]')) { const l = S.leads.find((x) => x.id === q('[data-lead-del]').dataset.leadDel); if (l && confirm(`Delete the lead ${l.email}? This cannot be undone.`)) { await repo.deleteLead(l.id); await repo.log('Lead deleted', l.email); await reload(); toast('Lead deleted'); } }
     if (q('[data-biz-edit]')) { const b = S.biz.find((x) => x.id === q('[data-biz-edit]').dataset.bizEdit); if (b) manageDialog(b); }
     if (q('[data-log-clear]') && confirm('Clear the activity log? This cannot be undone.')) { await repo.clearLog(); await reload(); toast('Log cleared'); }
-    if (q('[data-export-all]')) { const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), mode: repo.mode, leads: S.leads, businesses: S.biz, activity: S.log }, null, 2)], { type: 'application/json' })); el.download = `turobook-admin-${today()}.json`; el.click(); URL.revokeObjectURL(el.href); }
+    if (q('[data-export-all]')) { const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), mode: repo.mode, leads: S.leads, businesses: S.biz, activity: S.log }, null, 2)], { type: 'application/json' })); el.download = `finacctbook-admin-${today()}.json`; el.click(); URL.revokeObjectURL(el.href); }
   });
   view.addEventListener('change', async (e) => {
     if (e.target.id === 'f-status') { F.status = e.target.value; document.getElementById('lead-table').innerHTML = leadTable(filteredLeads()); }

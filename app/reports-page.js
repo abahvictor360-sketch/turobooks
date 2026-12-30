@@ -92,13 +92,13 @@
           rows: rep.rows.map((r) => ({ kind: r.kind, label: r.label, lvl: r.lvl, vals: v ? [r.revenue !== undefined ? f(r.revenue) : '', r.revenue !== undefined ? f(r.expenses) : '', f(r.amount)] : [r.kind === 'section' ? '' : f(r.amount)] })),
           footer: `Accrual Basis  ${new Date().toLocaleString('en-CA')}`,
         });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = `turobook-${type}.pdf`;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = `finacctbook-${type}.pdf`;
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         toast('PDF downloaded');
       }
       if (q('[data-rep-export]')) {
         const rep = gen(), v = type === 'vehiclepl';
-        downloadCSV(`turobook-${type}.csv`, [[v ? 'Vehicle' : 'Account', ...(v ? ['Revenue', 'Expenses', 'Net'] : ['Total'])], ...rep.rows.filter((r) => r.kind !== 'section').map((r) => [r.label, ...(v ? [r.revenue ?? '', r.expenses ?? '', r.amount] : [r.amount ?? ''])])]);
+        downloadCSV(`finacctbook-${type}.csv`, [[v ? 'Vehicle' : 'Account', ...(v ? ['Revenue', 'Expenses', 'Net'] : ['Total'])], ...rep.rows.filter((r) => r.kind !== 'section').map((r) => [r.label, ...(v ? [r.revenue ?? '', r.expenses ?? '', r.amount] : [r.amount ?? ''])])]);
       }
     },
   });

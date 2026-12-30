@@ -1,5 +1,5 @@
 <?php
-/* Turobook API settings. Copy this file to config.php (same folder) and fill it in.
+/* FinAcctBook API settings. Copy this file to config.php (same folder) and fill it in.
    config.php holds your database password: never commit it or share it. The .htaccess in this folder blocks it from the web. */
 return [
     // Database: from your host's control panel (Hostinger: Websites → Databases → MySQL Databases).
@@ -17,7 +17,7 @@ return [
     // Emails (confirm address, reset password) are sent with PHP mail(). Use a mailbox on your own domain as the sender,
     // or most providers will mark them as spam. 'log' writes them to the PHP error log instead of sending (for testing only).
     'mail_from'      => 'no-reply@yourdomain.com',
-    'mail_from_name' => 'Turobook',
+    'mail_from_name' => 'FinAcctBook',
     'mail_transport' => 'mail',
 
     // New accounts must click the link in their confirmation email before they can sign in. Admin access always requires it.
@@ -28,7 +28,7 @@ return [
     // Changing it later makes saved Stripe keys unreadable (you would just enter them again).
     'app_key' => '',
 
-    // true: payroll can only be changed by accounts whose subscription includes payroll (Turobook admins always can).
+    // true: payroll can only be changed by accounts whose subscription includes payroll (FinAcctBook admins always can).
     // Leave false until Stripe billing is set up.
     'enforce_plans' => false,
 

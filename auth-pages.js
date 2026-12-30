@@ -93,7 +93,7 @@
       if (bad) { $(bad).focus(); return; }
       busy(submit, true, 'Create account');
       const r = await A.signUp(f);
-      if (r.status === 'session') { done('Your account is ready', 'Taking you to your workspace…', next, 'Open Turobook'); setTimeout(() => (location.href = next), 1200); return; }
+      if (r.status === 'session') { done('Your account is ready', 'Taking you to your workspace…', next, 'Open FinAcctBook'); setTimeout(() => (location.href = next), 1200); return; }
       busy(submit, false, 'Create account');
       if (r.status === 'confirm') {
         done('Check your email', 'We sent a confirmation link to ' + f.email.trim() + '. Open it to finish creating your account, then log in. If it does not arrive within a few minutes, check your spam folder.', '/login', 'Go to log in');
@@ -103,7 +103,7 @@
           d.appendChild(b);
         }
       }
-      else if (r.status === 'preview') done('Your workspace is ready', 'Preview mode: it lives in this browser only, and nothing was sent to a server.', next, 'Open Turobook');
+      else if (r.status === 'preview') done('Your workspace is ready', 'Preview mode: it lives in this browser only, and nothing was sent to a server.', next, 'Open FinAcctBook');
       else show(msg, r.message, 'bad');
     });
   }
@@ -136,7 +136,7 @@
         busy(submit, true, 'Save new password'); const r = await A.setPassword(pw.value, token); busy(submit, false, 'Save new password');
         if (r.status !== 'ok') { show(msg, r.message, 'bad'); return; }
         $('resetPanel').hidden = true; const d = $('donePanel'); d.hidden = false;
-        d.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><h2 tabindex="-1">Password updated</h2><p>You are signed in with your new password.</p><p><a class="btn btn-primary" href="' + next + '">Open Turobook</a></p>'; d.querySelector('h2').focus();
+        d.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><h2 tabindex="-1">Password updated</h2><p>You are signed in with your new password.</p><p><a class="btn btn-primary" href="' + next + '">Open FinAcctBook</a></p>'; d.querySelector('h2').focus();
       });
     }
     })();

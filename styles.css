@@ -338,7 +338,8 @@ h2{font-size:clamp(28px,4vw,40px);line-height:1.12;letter-spacing:-1.2px;font-we
 @media(min-width:1100px){
   .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:56px;align-items:center}
   .hero>*:not(.device-wrap){grid-column:1}
-  .hero>.device-wrap{grid-column:2;grid-row:1/span 4;margin:0;max-width:none}
+  .hero>.device-wrap{grid-column:2;grid-row:1/span 7;margin:0;max-width:none}
+  .hero{grid-template-rows:1fr repeat(5,auto) 1fr}.byline{grid-row:2}.hero h1{grid-row:3}.hero .lead-line{grid-row:4}.lead-line+.lede{grid-row:5}.hero .cta-row{grid-row:6}
   .hero h1{font-size:clamp(38px,3.7vw,54px)}
 }
 
@@ -396,3 +397,10 @@ h2{font-size:clamp(28px,4vw,40px);line-height:1.12;letter-spacing:-1.2px;font-we
 .support-call{text-align:center;margin:12px 0 0;font-weight:600}.support-call a,.foot-call a{color:var(--blue-d);font-weight:700;white-space:nowrap}
 .support-call a{display:inline-block;padding:6px 2px}.foot-call{margin:0;font-size:13px}
 .support-call a[href^=mailto],.foot-call a[href^=mailto]{white-space:normal;overflow-wrap:anywhere}
+
+/* Hero name line */
+.byline{margin:0 0 14px;font-size:14px;font-weight:800;color:var(--ink)}
+.byline span{display:block;margin-top:2px;font-size:11px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.lede.lead-line{font-size:18px;font-weight:600;color:var(--ink)}.lead-line+.lede{margin-top:12px}
+.trust b{color:var(--ink)}
+@media(max-width:380px){.nav-actions{display:none}}   /* the same button is just below; the menu button must stay reachable */

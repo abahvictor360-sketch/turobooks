@@ -1,6 +1,6 @@
 // turobook-checkout: single-file build for the Supabase dashboard editor (generated; edit supabase/functions instead).
 // ---- shared/billing.js ----
-/* Pure helpers shared by the three Turobook billing functions. No Deno or Node APIs beyond Web Crypto, so tests/billing.test.js runs them in Node. */
+/* Pure helpers shared by the three FinAcctBook billing functions. No Deno or Node APIs beyond Web Crypto, so tests/billing.test.js runs them in Node. */
 const PLAN_IDS = ['accounting', 'payroll'];
 const INTERVALS = ['monthly', 'yearly'];
 const LIVE_STATUSES = ['trialing', 'active', 'past_due'];
@@ -44,7 +44,7 @@ async function verifyStripeSignature(rawBody, header, secret, nowMs = Date.now()
 const signForTest = async (rawBody, secret, t) => `t=${t},v1=${await hmac(secret, `${t}.${rawBody}`)}`;
 
 const iso = (s) => (typeof s === 'number' && s > 0 ? new Date(s * 1000).toISOString() : null);
-/* Turn a Stripe subscription object into the arguments of turobook_apply_subscription. Returns null if it is not a Turobook price. */
+/* Turn a Stripe subscription object into the arguments of turobook_apply_subscription. Returns null if it is not a FinAcctBook price. */
 function subscriptionArgs(sub, eventCreated) {
   const item = sub && sub.items && sub.items.data && sub.items.data[0], price = item && item.price, kind = parseLookupKey(price && price.lookup_key);
   if (!kind) return null;
@@ -85,7 +85,7 @@ function taxDef(tax) {
 /* Customer portal: card updates, invoices, cancelling at period end, and switching between the two plans. */
 function portalConfig(products) {
   return {
-    business_profile: { headline: 'Manage your Turobook subscription' },
+    business_profile: { headline: 'Manage your FinAcctBook subscription' },
     features: {
       invoice_history: { enabled: true }, payment_method_update: { enabled: true }, customer_update: { enabled: true, allowed_updates: ['email'] },
       subscription_cancel: { enabled: true, mode: 'at_period_end' },

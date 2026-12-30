@@ -30,7 +30,7 @@
     appEl.hidden = true;
     let el = document.getElementById('auth');
     if (!el) { el = document.createElement('main'); el.id = 'auth'; el.className = 'auth'; document.body.insertBefore(el, appEl); }
-    el.innerHTML = `<div class="auth-card glass"><p class="brand"><img class="logo-mark" src="/logo.svg" alt="" width="30" height="30"><span>Turobook</span></p>${html}</div>`;
+    el.innerHTML = `<div class="auth-card glass"><p class="brand"><img class="logo-mark" src="/logo.svg" alt="" width="30" height="30"><span>FinAcctBook</span></p>${html}</div>`;
     return el;
   }
   const fatal = (msg) => screen(`<h1>Can't open your books</h1><p class="err" role="alert">${esc(msg)}</p><button class="btn btn-secondary" type="button" onclick="location.reload()">Try again</button>`);
@@ -154,7 +154,7 @@
   }
 
   let started = false, leaving = false;
-  /* What the account pays for is written only by the Stripe webhook. Turobook admins get everything on their own account so they can test. */
+  /* What the account pays for is written only by the Stripe webhook. FinAcctBook admins get everything on their own account so they can test. */
   const LIVE = ['trialing', 'active', 'past_due'];
   async function setupBilling(userId, isAdmin) {
     const read = async () => {
@@ -186,7 +186,7 @@
       row = { data: null, profile: null };
       const meta = session.user.user_metadata || {};   // business name and owner name typed on signup.html
       if (meta.business_name) row.profile = { businessName: meta.business_name, ownerName: meta.owner_name || '', currency: 'CAD', country: 'Canada' };
-      if (hasLocal && confirm('This browser has Turobook data saved from before you signed in. Copy it into your account?')) {
+      if (hasLocal && confirm('This browser has FinAcctBook data saved from before you signed in. Copy it into your account?')) {
         row.data = local;
         try { row.profile = JSON.parse(localStorage.getItem(LOCAL_KEY + '.profile')) || row.profile; } catch { /* none */ }
       }
@@ -199,7 +199,7 @@
     await setupBilling(userId, isAdmin);
     const viewAs = new URLSearchParams(location.search).get('viewAs');
     if (viewAs && viewAs !== userId) {
-      if (!isAdmin) { started = false; return fatal('Only a Turobook admin can open another account\'s books.'); }
+      if (!isAdmin) { started = false; return fatal('Only a FinAcctBook admin can open another account\'s books.'); }
       let other; try { other = await B.otherRow(viewAs); } catch (e) { started = false; return fatal(e.message); }
       window.TUROBOOK_REPO = makeReadOnlyRepo(other.row, other.email);
     } else {
@@ -217,7 +217,7 @@
   }
 
   function decorateShell(email) {
-    const foot = document.querySelector('.sidefoot'); if (foot) foot.innerHTML = 'Saved to your Turobook account<br>Not connected to Turo or a bank';
+    const foot = document.querySelector('.sidefoot'); if (foot) foot.innerHTML = 'Saved to your FinAcctBook account<br>Not connected to Turo or a bank';
     const user = document.querySelector('.topbar .user');
     if (user) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary btn-sm'; b.textContent = 'Sign out';

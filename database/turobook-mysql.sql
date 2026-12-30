@@ -1,4 +1,4 @@
--- Turobook: MySQL / MariaDB database
+-- FinAcctBook: MySQL / MariaDB database
 -- Import this file in phpMyAdmin (Import tab) or with:  mysql -u USER -p DATABASE < turobook-mysql.sql
 -- Works on MySQL 5.7+ and MariaDB 10.3+ (Hostinger, cPanel and most shared hosts).
 -- It only creates tables; it never drops anything, so importing it twice is harmless.
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS turobook_workspaces (
   CONSTRAINT turobook_workspaces_owner_fk FOREIGN KEY (owner) REFERENCES turobook_users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Turobook admins, by email. An account on this list gets the Admin page once its email is confirmed.
+-- FinAcctBook admins, by email. An account on this list gets the Admin page once its email is confirmed.
 CREATE TABLE IF NOT EXISTS turobook_admins (
   email        VARCHAR(254) NOT NULL,
   added_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,

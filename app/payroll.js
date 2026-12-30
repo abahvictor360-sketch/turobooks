@@ -1,4 +1,4 @@
-/* Turobook payroll engine — pure functions. Statutory figures are 2026 REFERENCE values carried over from the MVP and
+/* FinAcctBook payroll engine — pure functions. Statutory figures are 2026 REFERENCE values carried over from the MVP and
    must be verified against CRA T4127 / Revenu Québec before real use. Tested in Node against the MVP's calculations. */
 (function (root) {
   'use strict';

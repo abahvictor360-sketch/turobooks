@@ -9,6 +9,6 @@ Each new message can also be emailed to `support@oasisorchardtechnologies.com`.
 4. **Secret:** Edge Functions → Secrets → `RESEND_API_KEY`. Never put the key in the code or in `app/config.js`.
 5. **Test:** sign in as an admin → Support → **Send test email**. If it fails, the reason is shown there.
 
-Optional secrets: `SUPPORT_EMAIL` (another recipient; needs a verified domain), `SUPPORT_FROM` (for example `Turobook <support@your-domain>`, needs that domain verified in Resend), `SITE_URL` (the address used in links).
+Optional secrets: `SUPPORT_EMAIL` (another recipient; needs a verified domain), `SUPPORT_FROM` (for example `FinAcctBook <support@your-domain>`, needs that domain verified in Resend), `SITE_URL` (the address used in links).
 
 How it works: the browser saves the message, then calls the function with no content. The function finds messages not emailed yet, marks them, and sends one email each, so nobody can use it to send their own text or to email twice. If sending fails, the messages are tried again the next time anyone writes or an admin sends a test. Replies made by admins are not emailed.

@@ -6,7 +6,7 @@ server.listen(0, async () => {
   const port = server.address().port;
   try {
     await t('home, clean links and the app folder', async () => {
-      assert.match((await get(port, '/')).body, /Turobook/i);
+      assert.match((await get(port, '/')).body, /FinAcctBook/i);
       for (const p of ['/login', '/signup', '/pricing', '/reset']) { const r = await get(port, p); assert.strictEqual(r.status, 200, p); assert.match(r.headers['content-type'], /text\/html/); }
       const a = await get(port, '/app'); assert.strictEqual(a.status, 301); assert.strictEqual(a.headers.location, '/app/');
       assert.strictEqual((await get(port, '/app/')).status, 200);

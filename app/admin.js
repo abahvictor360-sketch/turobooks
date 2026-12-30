@@ -1,5 +1,5 @@
 'use strict';
-/* Admin page: Turobook accounts and read-only access to their books.
+/* Admin page: FinAcctBook accounts and read-only access to their books.
    Loaded only for admins (see supabase-repo.js). The database enforces access too:
    turobook_admin_users() refuses non-admins, and admins can read but never write other users' rows. */
 (function () {
@@ -139,7 +139,7 @@
 
   function view() {
     setTimeout(fill); setTimeout(() => fillStripe()); setTimeout(wirePlans);
-    return `<div class="pagehead"><div><h1>Admin</h1><p class="sub-t">Turobook accounts. Opening someone's books is read-only: nothing you change there is saved.</p></div></div>
+    return `<div class="pagehead"><div><h1>Admin</h1><p class="sub-t">FinAcctBook accounts. Opening someone's books is read-only: nothing you change there is saved.</p></div></div>
     <section class="panel" aria-labelledby="h-accts"><h2 id="h-accts">Accounts <span class="sub-t" id="admin-count"></span></h2>
       <div id="admin-users" aria-live="polite"><p class="sub-t" role="status">Loading accounts…</p></div></section>
     <section class="panel" aria-labelledby="h-plans"><h2 id="h-plans">Plans and pricing</h2>${plansView()}</section>

@@ -1,4 +1,4 @@
-# Turobook Design System (MASTER)
+# FinAcctBook Design System (MASTER)
 
 Source of truth: `tokens.css`. Generated with ui-ux-pro-max (`--design-system`), then
 **overridden by hand**: the tool suggested OLED-dark + green + Fira Code, which does not

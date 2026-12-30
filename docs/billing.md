@@ -19,9 +19,9 @@ browser (Manage billing) ──► turobook-portal ──► Stripe customer por
 ```
 * **What the account may use is decided by the database**, from `public.turobook_subscriptions`. People can read their own row and nothing else; there is no policy to write it. The plan is taken from the Stripe **price** (looked up by key `turobook_<plan>_<monthly|yearly>`), never from anything the browser sends.
 * **Access is on** while the status is `trialing`, `active` or `past_due` (Stripe retries a failed card for a few days). It ends on `canceled`, `unpaid` or `incomplete_expired`.
-* **Payroll is enforced in the database too.** A trigger on `turobook_workspaces` refuses to *change* `employees` or `payRuns` unless the account's plan is `payroll` (or it is a Turobook admin). Unchanged payroll data is always allowed, so downgrading never blocks saving the rest of the books. The app also hides the Payroll menu and shows a locked page.
-* **Turobook admins** get everything on their own account (to test) and are never gated.
-* The webhook ignores events for prices that are not Turobook's, drops events older than the one already stored, and answers 500 on a database failure so Stripe retries.
+* **Payroll is enforced in the database too.** A trigger on `turobook_workspaces` refuses to *change* `employees` or `payRuns` unless the account's plan is `payroll` (or it is a FinAcctBook admin). Unchanged payroll data is always allowed, so downgrading never blocks saving the rest of the books. The app also hides the Payroll menu and shows a locked page.
+* **FinAcctBook admins** get everything on their own account (to test) and are never gated.
+* The webhook ignores events for prices that are not FinAcctBook's, drops events older than the one already stored, and answers 500 on a database failure so Stripe retries.
 * `requireSubscription` in `app/config.js` (default `false`): when `true`, an account without a live subscription sees only Billing and Settings. Left off, Accounting stays usable without a subscription; turn it on when you want a paywall.
 
 ## Easiest way: set Stripe up from the Admin page
@@ -30,7 +30,7 @@ browser (Manage billing) ──► turobook-portal ──► Stripe customer por
 3. Press **Set up products, prices, webhook and portal**. This creates the two products, the four prices (from `plans.js`), the customer portal, and the webhook endpoint, and saves the webhook signing secret in Vault. It is safe to press again after changing prices.
 4. If the webhook already existed in Stripe, paste its signing secret (`whsec_…`) in the box that appears.
 
-The functions read secrets from Vault first and fall back to the function secrets below, so the manual route still works. `turobook-admin-stripe` refuses anyone who is not a Turobook admin (checked by the database, with the caller's own token).
+The functions read secrets from Vault first and fall back to the function secrets below, so the manual route still works. `turobook-admin-stripe` refuses anyone who is not a FinAcctBook admin (checked by the database, with the caller's own token).
 
 ## Manual setup (do in Stripe TEST mode first)
 1. **Apply the migration** `supabase/migrations/20261203000000_turobook_billing.sql` (Supabase SQL editor, `supabase db push`, or the MCP `apply_migration`). It only adds `turobook_` objects.

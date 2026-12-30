@@ -1,5 +1,5 @@
 <?php
-/* Turobook API for PHP + MySQL hosting (Hostinger, cPanel, ...). Replaces Supabase: sign-in, each account's books, the admin
+/* FinAcctBook API for PHP + MySQL hosting (Hostinger, cPanel, ...). Replaces Supabase: sign-in, each account's books, the admin
    pages, landing-page leads and Stripe billing. One entry point: /api/?r=<route>.
    The browser sends the session as an HttpOnly cookie. Every request that changes something must carry the header
    "X-Turobook: 1", which a page on another site cannot add without a CORS preflight this API never allows (CSRF protection). */
@@ -56,7 +56,7 @@ function auth_session(): void { $u = current_user(); out($u ? ['user' => user_js
 
 function send_verification(array $u): void {
     $t = issue_token($u['id'], 'verify', 3 * 86400);
-    send_mail($u['email'], 'Confirm your Turobook account', "Welcome to Turobook.\n\nConfirm your email address to finish creating your account:\n" . site_url() . '/api/?r=auth/verify&token=' . $t
+    send_mail($u['email'], 'Confirm your FinAcctBook account', "Welcome to FinAcctBook.\n\nConfirm your email address to finish creating your account:\n" . site_url() . '/api/?r=auth/verify&token=' . $t
         . "\n\nThe link works for 3 days. If you did not sign up, ignore this email.");
 }
 
@@ -116,7 +116,7 @@ function auth_forgot(): void {
     if ($u) {
         limit('forgot:' . $email, 5, 3600);
         $t = issue_token($u['id'], 'reset', 3600);
-        send_mail($u['email'], 'Reset your Turobook password', "Someone asked to reset the password for your Turobook account.\n\nChoose a new password here:\n" . site_url() . '/reset?token=' . $t
+        send_mail($u['email'], 'Reset your FinAcctBook password', "Someone asked to reset the password for your FinAcctBook account.\n\nChoose a new password here:\n" . site_url() . '/reset?token=' . $t
             . "\n\nThe link works for 1 hour. If it was not you, ignore this email: your password stays the same.");
     }
     out(['status' => 'sent']);

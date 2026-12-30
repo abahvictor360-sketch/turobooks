@@ -35,7 +35,7 @@ let n = 0; const t = async (name, fn) => { try { fresh(); await fn(); n++; conso
     });
     await t('test email: admins only, and admins see why it failed', async () => {
       assert.strictEqual((await post({ test: true })).status, 403); assert.strictEqual(mails.length, 0);
-      admin = true; assert.strictEqual((await post({ test: true })).status, 200); assert.strictEqual(mails[0].subject, 'Turobook test alert');
+      admin = true; assert.strictEqual((await post({ test: true })).status, 200); assert.strictEqual(mails[0].subject, 'FinAcctBook test alert');
       fresh(); admin = true; failAt = 0; assert.match((await (await post({ test: true })).json()).error, /testing emails/);
       ENV.RESEND_API_KEY = ''; assert.match((await (await post({ test: true })).json()).error, /RESEND_API_KEY/); assert.strictEqual(T.turobook_support_requests[0].notified_at, null);
     });

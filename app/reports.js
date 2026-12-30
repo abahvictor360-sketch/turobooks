@@ -1,4 +1,4 @@
-/* Turobook reporting engine — pure functions over journals/accounts/transactions. Tested in Node. */
+/* FinAcctBook reporting engine — pure functions over journals/accounts/transactions. Tested in Node. */
 (function (root) {
   'use strict';
   const L = (typeof require !== 'undefined' && typeof module !== 'undefined') ? require('./ledger.js') : root.Ledger;

@@ -119,7 +119,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   });
 })();
 
-/* ---------- Home page support form: saved to turobook_support_requests, which only Turobook admins can read ---------- */
+/* ---------- Home page support form: saved to turobook_support_requests, which only FinAcctBook admins can read ---------- */
 (function () {
   const form = document.getElementById('supportForm'); if (!form) return;
   const msg = document.getElementById('sf-msg'), btn = form.querySelector('button[type=submit]'), cfg = window.TUROBOOK_CONFIG || {}, el = (n) => form.elements[n];

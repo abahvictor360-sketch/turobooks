@@ -1,4 +1,4 @@
-/* Pure helpers shared by the three Turobook billing functions. No Deno or Node APIs beyond Web Crypto, so tests/billing.test.js runs them in Node. */
+/* Pure helpers shared by the three FinAcctBook billing functions. No Deno or Node APIs beyond Web Crypto, so tests/billing.test.js runs them in Node. */
 export const PLAN_IDS = ['accounting', 'payroll'];
 export const INTERVALS = ['monthly', 'yearly'];
 export const LIVE_STATUSES = ['trialing', 'active', 'past_due'];
@@ -42,7 +42,7 @@ export async function verifyStripeSignature(rawBody, header, secret, nowMs = Dat
 export const signForTest = async (rawBody, secret, t) => `t=${t},v1=${await hmac(secret, `${t}.${rawBody}`)}`;
 
 const iso = (s) => (typeof s === 'number' && s > 0 ? new Date(s * 1000).toISOString() : null);
-/* Turn a Stripe subscription object into the arguments of turobook_apply_subscription. Returns null if it is not a Turobook price. */
+/* Turn a Stripe subscription object into the arguments of turobook_apply_subscription. Returns null if it is not a FinAcctBook price. */
 export function subscriptionArgs(sub, eventCreated) {
   const item = sub && sub.items && sub.items.data && sub.items.data[0], price = item && item.price, kind = parseLookupKey(price && price.lookup_key);
   if (!kind) return null;

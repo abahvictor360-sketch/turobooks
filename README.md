@@ -1,4 +1,4 @@
-# Turobook
+# FinAcctBook
 
 Accounting for Turo hosts and small rental fleets. Upload receipts, review the extracted lines, post balanced
 double-entry journals, reconcile the bank and run financial reports.
@@ -10,7 +10,7 @@ double-entry journals, reconcile the bank and run financial reports.
 - **App:** `app/index.html` (static, no build step), shown at `/app`. Serve the repository root over HTTP to run it locally, for example
   `python3 -m http.server 8000` then open `http://localhost:8000/app/`. It no longer works when opened straight from disk (`file://`),
   because its files use absolute paths so that `/app` and `/app/` both work.
-- **Admin console:** `admin/index.html`: leads, businesses, plans, MRR and an activity log for running Turobook itself.
+- **Admin console:** `admin/index.html`: leads, businesses, plans, MRR and an activity log for running FinAcctBook itself.
 
 ## Addresses
 Every page uses clean addresses: `/` (home), `/pricing`, `/login`, `/signup`, `/reset` and `/app/`. Old `.html` addresses redirect to them
@@ -71,7 +71,7 @@ UI behaviour was verified end to end in a headless browser and audited with axe-
 `bash scripts/build-packages.sh` rebuilds all three files. Tests: `php tests/php-api.test.php`, `node tests/server.test.js`.
 
 ## Supabase
-The app is connected to the Supabase project **digibiz** (`mctrsqbupbptlrqjamid`), shared with another app; Turobook
+The app is connected to the Supabase project **digibiz** (`mctrsqbupbptlrqjamid`), shared with another app; FinAcctBook
 only uses the table `public.turobook_workspaces`.
 
 - **Sign-in:** email + password (Supabase Auth) through `login.html`. Signed-out visitors are redirected there before any data loads.
@@ -87,7 +87,7 @@ only uses the table `public.turobook_workspaces`.
 
 ### Admin
 Admins are listed by email in `public.turobook_admins` (not readable through the API). Currently: `abahvictor760@gmail.com`.
-An admin gets an **Admin** page listing every Turobook account (email, business, sign-up, last sign-in, last saved,
+An admin gets an **Admin** page listing every FinAcctBook account (email, business, sign-up, last sign-in, last saved,
 record counts) and can open any account's books **read-only** (`?viewAs=<user id>`; a banner shows and nothing is saved).
 The database enforces this: `turobook_is_admin()` requires the email to be confirmed, `turobook_admin_users()` refuses
 non-admins, and admins have a SELECT-only policy on other users' rows.

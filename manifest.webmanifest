@@ -1,6 +1,6 @@
 {
- "name": "Turobook",
- "short_name": "Turobook",
+ "name": "FinAcctBook",
+ "short_name": "FinAcctBook",
  "start_url": "/app/",
  "display": "standalone",
  "background_color": "#f4f7fb",
