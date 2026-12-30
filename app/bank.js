@@ -142,11 +142,11 @@
   }
 
   function unmatch(bank) {
-    if (bank.category) { data.journals = data.journals.filter((j) => j.ref !== 'BANK-' + bank.id); bank.matched = false; delete bank.category; delete bank.taxCode; delete bank.taxMode; store.save(data); route(); toast('Posting reversed'); return; }
+    if (bank.category) { dropJournal('BANK-' + bank.id); bank.matched = false; delete bank.category; delete bank.taxCode; delete bank.taxMode; store.save(data); route(); toast('Posting reversed'); return; }
     const tx = data.transactions.find((t) => t.id === bank.matchedTo), wasLink = !!bank.linkOnly;
     if (tx) {
       const ref = bank.journalRef || (bank.linkOnly ? '' : 'BANK-' + tx.reference);
-      if (ref) { data.journals = data.journals.filter((j) => j.ref !== ref); if (tx.payRef === ref) { delete tx.paid; delete tx.payRef; } }
+      if (ref) { dropJournal(ref); if (tx.payRef === ref) { delete tx.paid; delete tx.payRef; } }
       delete tx.settledBy;
     }
     bank.matched = false; delete bank.matchedTo; delete bank.matchedJournal; delete bank.journalRef; delete bank.linkOnly; store.save(data); route();

@@ -294,3 +294,7 @@ td .bank-cat.acct{width:100%;min-width:140px}
 .plan-edit .chk{display:flex;gap:8px;align-items:center;margin-top:26px}
 
 .brand{display:flex;align-items:center;gap:10px}.logo-mark{width:30px;height:30px;flex:none;border-radius:8px;display:block}
+
+/* Journal history */
+.jh{border:1px solid rgba(20,40,90,.12);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.jh summary{cursor:pointer}.jh summary .note{display:inline;margin-left:6px}

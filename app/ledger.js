@@ -192,6 +192,19 @@
     return { ref, date, description, lines: ls, debit, credit, source: 'Manual', manual: true };
   }
 
+  /** One entry for the journal history: what a journal was (`before`) and became (`after`; null when removed). null when nothing changed. */
+  function journalChange(before, after, at) {
+    const snap = (j) => (j ? { ref: j.ref, date: j.date, description: j.description || '', source: j.source || '', ...(j.manual ? { manual: true } : {}), lines: j.lines.map((l) => ({ account: l.account, description: l.description || '', debit: r2(l.debit || 0), credit: r2(l.credit || 0) })) } : null);
+    const b = snap(before), a = snap(after); if ((!a && !b) || JSON.stringify(a) === JSON.stringify(b)) return null;
+    return { at, action: !a ? 'Deleted' : !b ? 'Restored' : 'Edited', before: b, after: a };
+  }
+  /** History of the journal now called `ref`, newest first, followed back through changes of its reference. */
+  function journalHistory(log, ref) {
+    const out = []; let cur = ref;
+    for (let i = (log || []).length - 1; i >= 0; i--) { const e = log[i]; if ((e.after || e.before).ref !== cur) continue; out.push(e); if (e.before) cur = e.before.ref; }
+    return out;
+  }
+
   /** Why a manual journal cannot be edited or deleted right now, or '' when it can. Reconciliations and bank matches point at its lines. */
   function journalLock(ref, reconciliations, bank) {
     if ((reconciliations || []).some((r) => (r.keys || []).some((k) => k.slice(0, k.lastIndexOf('#')) === ref))) return 'This journal is part of a finished bank reconciliation. Undo that reconciliation first (Bank reconciliation, history).';
@@ -240,6 +253,6 @@
     return String(n);
   }
   const accountLabel = (a, useCodes) => (useCodes !== false && a.code ? `${a.code} · ${a.name}` : a.name);
-  const api = { journalLock, depreciationWarning, sideKinds, kindOfAccount, buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  const api = { journalChange, journalHistory, journalLock, depreciationWarning, sideKinds, kindOfAccount, buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);

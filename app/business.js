@@ -138,7 +138,7 @@
       d.close(); store.save(data); route(); toast(kind === 'receivable' ? 'Receipt posted to the general ledger' : 'Payment posted to the general ledger');
     });
   }
-  function undoPay(t) { data.journals = data.journals.filter((j) => j.ref !== t.payRef); delete t.paid; delete t.payRef; store.save(data); route(); toast('Payment undone. The journal was reversed'); }
+  function undoPay(t) { dropJournal(t.payRef); delete t.paid; delete t.payRef; store.save(data); route(); toast('Payment undone. The journal was reversed'); }
 
   /* ---------- Sales overview ---------- */
   let from = '', to = '';

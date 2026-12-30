@@ -110,7 +110,7 @@
       P.PAYROLL_ACCOUNTS.forEach(([code, name, type]) => { if (!data.accounts.some((a) => a.name === name)) data.accounts.push({ id: uid(), code, name, type }); });
       const run = { ref, start, end, date, items, totals: out.totals, status: 'Posted', taxYear: P.TAX_YEAR };
       const ri = data.payRuns.findIndex((r) => r.ref === ref); if (ri >= 0) data.payRuns[ri] = run; else data.payRuns.push(run);
-      const ji = data.journals.findIndex((j) => j.ref === ref); if (ji >= 0) data.journals[ji] = out.journal; else data.journals.push(out.journal);
+      const ji = data.journals.findIndex((j) => j.ref === ref); if (ji >= 0) { logJournal(data.journals[ji], out.journal); data.journals[ji] = out.journal; } else data.journals.push(out.journal);
       d.close(); store.save(data); route(); toast(existing ? 'Payroll changes saved. The journal was updated' : 'Payroll posted to the general ledger');
     });
   }
@@ -121,7 +121,7 @@
       const q = (s) => e.target.closest(s);
       if (q('[data-run-new]')) openRun();
       if (q('[data-run-edit]')) openRun(q('[data-run-edit]').dataset.runEdit);
-      if (q('[data-run-del]')) { const ref = q('[data-run-del]').dataset.runDel; if (confirm(`Delete payroll ${ref}? Its journal is removed from the general ledger. This cannot be undone.`)) { data.payRuns = data.payRuns.filter((r) => r.ref !== ref); data.journals = data.journals.filter((j) => j.ref !== ref); store.save(data); route(); toast('Payroll run and journal deleted'); } }
+      if (q('[data-run-del]')) { const ref = q('[data-run-del]').dataset.runDel; if (confirm(`Delete payroll ${ref}? Its journal is removed from the general ledger. This cannot be undone.`)) { data.payRuns = data.payRuns.filter((r) => r.ref !== ref); dropJournal(ref); store.save(data); route(); toast('Payroll run and journal deleted'); } }
       if (q('[data-run-export]')) { const rows = runs().flatMap((r) => r.items.map((x) => [r.ref, r.date, r.start, r.end, x.name, x.province, x.gross, x.cpp, x.ei, x.federalTax, x.provincialTax, x.extraTax, x.other, x.net, x.employerCPP, x.employerEI])); if (!rows.length) return toast('Nothing to export'); downloadCSV('turobook-payroll.csv', [['Run', 'Pay date', 'Period start', 'Period end', 'Employee', 'Jurisdiction', 'Gross', 'CPP', 'EI', 'Federal tax', 'Provincial tax', 'Extra tax', 'Other deductions', 'Net pay', 'Employer CPP', 'Employer EI'], ...rows]); }
       if (q('[data-tax-export]')) { const rs = runs(); if (!rs.length) return toast('Nothing to export'); downloadCSV('turobook-payroll-remittances.csv', [['Run', 'Pay date', 'Federal income tax', 'Provincial income tax', 'Employee CPP', 'Employer CPP', 'Employee EI', 'Employer EI'], ...rs.map((r) => [r.ref, r.date, r.totals.federalTax, r.totals.provincialTax, r.totals.cpp, r.totals.employerCPP, r.totals.ei, r.totals.employerEI])]); }
     },

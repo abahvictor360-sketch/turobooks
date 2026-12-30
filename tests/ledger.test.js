@@ -170,4 +170,12 @@ t('manual journal: locked while reconciled or matched to the bank, and only that
   assert.match(L.journalLock('MJ-1', recs, bank), /reconciliation/); assert.match(L.journalLock('MJ#2', recs, bank), /reconciliation/); assert.match(L.journalLock('MJ-5', recs, bank), /Unmatch/);
   assert.strictEqual(L.journalLock('MJ-10', recs, bank), ''); assert.strictEqual(L.journalLock('MJ', recs, bank), ''); assert.strictEqual(L.journalLock('MJ-1', undefined, undefined), '');
 });
+t('journal history: keeps the earlier version, follows a changed reference, and skips saves that change nothing', () => {
+  const j = (ref, n) => ({ ref, date: 'd', description: 'x', manual: true, source: 'Manual', lines: [{ account: 'Fuel', debit: n, credit: 0 }, { account: 'Business bank account', debit: 0, credit: n }] });
+  assert.strictEqual(L.journalChange(j('A', 1), j('A', 1), 't'), null); assert.strictEqual(L.journalChange(null, null, 't'), null);
+  const src = j('A', 1), e1 = L.journalChange(src, j('A', 2), 't1'); src.lines[0].debit = 99; assert.strictEqual(e1.before.lines[0].debit, 1);   // a copy, not the live journal
+  const log = [e1, L.journalChange(j('Z', 5), null, 't2'), L.journalChange(j('A', 2), j('B', 2), 't3'), L.journalChange(j('B', 2), null, 't4'), L.journalChange(null, j('B', 2), 't5')];
+  assert.deepStrictEqual(log.map((e) => e.action), ['Edited', 'Deleted', 'Edited', 'Deleted', 'Restored']);
+  assert.deepStrictEqual(L.journalHistory(log, 'B').map((e) => e.at), ['t5', 't4', 't3', 't1']); assert.deepStrictEqual(L.journalHistory(log, 'A').map((e) => e.at), ['t1']); assert.deepStrictEqual(L.journalHistory(undefined, 'A'), []);
+});
 console.log(`\n${n} passed`);

@@ -292,7 +292,7 @@
     Object.assign(t, { lineItems: lines.map(({ base, tax, total, ...x }) => x), status: 'Posted', transactionType: kindOf(t), type: kindOf(t) === 'expense' ? 'Expense' : kindOf(t) === 'sale' ? 'Sale' : (t.type === 'Upload' ? 'Turo trip' : (t.type || 'Turo trip')),
       revenue: L.r2(lines.filter((x) => x.kind === 'income').reduce((a, x) => a + x.base, 0)), fees: L.r2(lines.filter((x) => x.kind === 'expense').reduce((a, x) => a + x.base, 0)),
       tax: L.r2(s.taxIn + s.taxOut), net: s.clearing, _postedRef: t.reference });
-    if (prior) data.journals[data.journals.indexOf(prior)] = journal; else data.journals.push(journal);
+    if (prior) { logJournal(prior, journal); data.journals[data.journals.indexOf(prior)] = journal; } else data.journals.push(journal);
     if (t.vehicle && !data.vehicles.some((v) => v.name === t.vehicle)) data.vehicles.push({ name: t.vehicle, year: '', status: 'Active' });
     if (isNew) data.transactions.push(t);
     return !!prior;

@@ -6,7 +6,7 @@ function downloadCSV(name, rows) {
   const csv = rows.map((r) => r.map((x) => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
   const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); el.download = name; el.click(); URL.revokeObjectURL(el.href);
 }
-const SEED = { transactions: [], documents: [], bank: [], journals: [], vehicles: [], customers: [], suppliers: [], bills: [], invoices: [], salesOrders: [], employees: [], payRuns: [], reconciliations: [], accounts: Ledger.DEFAULT_ACCOUNTS, taxCodes: Ledger.DEFAULT_TAX_CODES };
+const SEED = { transactions: [], documents: [], bank: [], journals: [], vehicles: [], customers: [], suppliers: [], bills: [], invoices: [], salesOrders: [], employees: [], payRuns: [], reconciliations: [], journalLog: [], accounts: Ledger.DEFAULT_ACCOUNTS, taxCodes: Ledger.DEFAULT_TAX_CODES };
 /* ---------- Storage adapter ----------
    The whole app talks to `repo` only. Today it is backed by localStorage.
    To go live, replace `repo` with a Supabase-backed object that has the same
@@ -37,6 +37,10 @@ data.accounts.forEach((x) => { if (!x.id) x.id = uid(); });
 data.taxCodes.forEach((x) => { if (!x.id) x.id = uid(); });
 data.vehicles.forEach((x) => { if (!x.id) x.id = uid(); });
 Ledger.DEFAULT_ACCOUNTS.filter((d) => Ledger.SYSTEM_ACCOUNTS.includes(d.name) && !data.accounts.some((x) => x.name === d.name)).forEach((d) => data.accounts.push({ ...d, id: uid() }));
+/* Keep what a journal looked like before every change or removal. Call it with the old journal and the new one (null when removed), before store.save. */
+const logJournal = (before, after) => { const e = before || after ? Ledger.journalChange(before, after, new Date().toISOString()) : null; if (e) data.journalLog.push({ id: uid(), ...e }); };
+/* Remove a journal by reference, keeping it in the history. */
+const dropJournal = (ref) => { const j = data.journals.find((x) => x.ref === ref); if (!j) return; logJournal(j, null); data.journals = data.journals.filter((x) => x !== j); };
 const money = (n) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: profile.currency }).format(n);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (id) => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;

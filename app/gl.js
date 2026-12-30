@@ -17,7 +17,7 @@
     const rows = filtered(), dr = L.r2(rows.reduce((a, r) => a + r.l.debit, 0)), cr = L.r2(rows.reduce((a, r) => a + r.l.credit, 0));
     const body = rows.map(({ j, l }, i) => [j, l, !i || rows[i - 1].j !== j]).map(([j, l, first]) => `<tr><td>${first ? esc(j.date) : ''}</td><td>${first ? `<b>${esc(j.ref)}</b>` : ''}</td><td>${first ? `<span class="pill">${esc(srcOf(j))}</span>` : ''}</td><td>${esc(l.account)}</td><td>${esc(l.description || j.description || '')}</td>
       <td class="num">${l.debit ? money(l.debit) : ''}</td><td class="num">${l.credit ? money(l.credit) : ''}</td>
-      <td class="actions-cell">${first ? `<button class="btn btn-secondary btn-sm" data-edit-journal="${esc(j.ref)}" aria-label="Edit journal ${esc(j.ref)}">Edit</button>` : ''}${first && j.manual ? ` <button class="btn-ghost" data-del-journal="${esc(j.ref)}" aria-label="Delete journal ${esc(j.ref)}">${icon('trash')}</button>` : ''}</td></tr>`).join('');
+      <td class="actions-cell">${first ? `<button class="btn btn-secondary btn-sm" data-edit-journal="${esc(j.ref)}" aria-label="Edit journal ${esc(j.ref)}">Edit</button>` : ''}${first && L.journalHistory(data.journalLog, j.ref).length ? ` <button class="btn btn-secondary btn-sm" data-gl-history="${esc(j.ref)}" aria-label="History of journal ${esc(j.ref)}">History</button>` : ''}${first && j.manual ? ` <button class="btn-ghost" data-del-journal="${esc(j.ref)}" aria-label="Delete journal ${esc(j.ref)}">${icon('trash')}</button>` : ''}</td></tr>`).join('');
     return `<section class="panel" aria-label="Journal lines">${rows.length
       ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Journal</th><th>Source</th><th>Account</th><th>Description</th><th class="num">Debit</th><th class="num">Credit</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${body}</tbody>
          <tfoot><tr><td colspan="5"><b>Totals</b> <span class="pill ${dr === cr ? 'ok' : 'bad'}">${dr === cr ? 'Balanced' : 'Out of balance'}</span></td><td class="num"><b>${money(dr)}</b></td><td class="num"><b>${money(cr)}</b></td><td></td></tr></tfoot></table></div>`
@@ -28,7 +28,7 @@
     const sources = [...new Set(data.journals.map(srcOf))].sort();
     return `
     <div class="pagehead"><div><h1>General ledger</h1><p class="sub-t">Posted double-entry journal lines and manual general journals. Manual journals are independent of customer and supplier records.</p></div>
-      <div class="actions"><button class="btn btn-secondary" data-gl-export>Export ledger CSV</button><button class="btn btn-primary" data-gl-new>${icon('plus')}Create journal</button></div></div>
+      <div class="actions"><button class="btn btn-secondary" data-gl-history="">History</button><button class="btn btn-secondary" data-gl-export>Export ledger CSV</button><button class="btn btn-primary" data-gl-new>${icon('plus')}Create journal</button></div></div>
     <section class="panel" aria-label="Filters" style="margin-bottom:14px"><div class="fieldgrid filt">
       <div class="field"><label for="gl-from">From date</label><input id="gl-from" type="date" value="${f.from}"></div><div class="field"><label for="gl-to">To date</label><input id="gl-to" type="date" value="${f.to}"></div>
       <div class="field"><label for="gl-src">Source</label><select id="gl-src"><option value="">All sources</option>${sources.map((s) => `<option ${s === f.source ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
@@ -44,6 +44,28 @@
       <td><button type="button" class="btn-ghost" data-rm aria-label="Remove line">${icon('trash')}</button></td></tr>`;
   }
   const readLines = (d) => [...d.querySelectorAll('tr.jl')].map((tr) => ({ account: tr.querySelector('.jl-acc').value, description: tr.querySelector('.jl-desc').value, debit: Number(tr.querySelector('.jl-dr').value) || 0, credit: Number(tr.querySelector('.jl-cr').value) || 0 }));
+
+  /* What every journal looked like before it was changed or removed: one journal (`ref`), or all of them. */
+  function openHistory(ref) {
+    const list = ref ? L.journalHistory(data.journalLog, ref) : data.journalLog.slice().reverse();
+    const lines = (title, j) => `<h4 style="margin:12px 0 4px">${title}</h4><p class="note">${esc(j.ref)} · ${esc(j.date)}${j.description ? ` · ${esc(j.description)}` : ''}</p>
+      <div class="tablewrap"><table><thead><tr><th>Account</th><th>Description</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${j.lines.map((l) => `<tr><td>${esc(l.account)}</td><td>${esc(l.description)}</td><td class="num">${l.debit ? money(l.debit) : ''}</td><td class="num">${l.credit ? money(l.credit) : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    const item = (e, i) => { const j = e.after || e.before, gone = e.action === 'Deleted' && e.before.manual && !data.journals.some((x) => x.ref === e.before.ref);
+      return `<details class="jh" ${i === 0 ? 'open' : ''}><summary><b>${esc(j.ref)}</b> <span class="pill ${e.action === 'Deleted' ? 'bad' : e.action === 'Edited' ? 'warn' : 'ok'}">${e.action}</span> <span class="note">${esc(new Date(e.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }))}${j.source ? ` · ${esc(j.source)}` : ''}</span></summary>
+        ${e.before ? lines(e.after ? 'Before' : 'What was deleted', e.before) : ''}${e.after ? lines(e.before ? 'After' : 'Restored as', e.after) : ''}${gone ? `<button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px" data-restore-journal="${esc(e.id)}">Restore this journal</button>` : ''}</details>`; };
+    const d = document.createElement('dialog'); d.className = 'dlg'; d.setAttribute('aria-labelledby', 'jh-title');
+    d.innerHTML = `<div class="dlg-body"><div class="dlg-head"><h2 id="jh-title">${ref ? `History of ${esc(ref)}` : 'Journal history'}</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
+      ${list.length ? list.slice(0, 200).map(item).join('') + (list.length > 200 ? `<p class="note">Showing the latest 200 of ${list.length} changes.</p>` : '') : '<p class="note">No changes yet. When a journal is edited or deleted, the earlier version is kept here.</p>'}
+      <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Close</button></div></div>`;
+    document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-close')) return d.close(); if (!b.dataset.restoreJournal) return;
+      const j = data.journalLog.find((x) => x.id === b.dataset.restoreJournal).before, missing = j.lines.find((l) => !data.accounts.some((a) => a.name === l.account));
+      d.close();
+      if (missing) return toast(`The account "${missing.account}" no longer exists. Add it in Chart of accounts, then restore again.`);
+      const back = L.buildManualJournal(j.ref, j.date, j.description, j.lines); logJournal(null, back); data.journals.push(back); store.save(data); route(); toast('Journal restored');
+    });
+  }
 
   /* Edit from the ledger: manual journals here, everything else where it was entered, so a journal can never disagree with its source. */
   function editJournal(ref) {
@@ -93,7 +115,7 @@
         const j = L.buildManualJournal(ref, d.querySelector('#mj-date').value, d.querySelector('#mj-desc').value.trim(), readLines(d)), warn = L.depreciationWarning(j.lines, data.accounts);
         if (warn && !confirm(`${warn}\n\nPress Cancel to go back and fix it. Press OK only if this is an opening balance or a correction.`)) return;
         const at = old ? data.journals.findIndex((x) => x.ref === old.ref) : -1;
-        if (at >= 0) data.journals[at] = { ...old, ...j }; else data.journals.push(j);
+        if (at >= 0) { logJournal(data.journals[at], j); data.journals[at] = { ...old, ...j }; } else data.journals.push(j);
       } catch (err) { return fail(err.message); }
       d.close(); store.save(data); route(); toast(old ? 'Journal updated' : 'Journal posted');
     });
@@ -108,8 +130,9 @@
       const q = (s) => e.target.closest(s);
       if (q('[data-gl-new]')) openJournal();
       if (q('[data-gl-export]')) { const rows = filtered(); if (!rows.length) return toast('Nothing to export'); downloadCSV('turobook-ledger.csv', [['Date', 'Journal', 'Source', 'Account', 'Description', 'Debit', 'Credit'], ...rows.map(({ j, l }) => [j.date, j.ref, srcOf(j), l.account, l.description || j.description, l.debit, l.credit])]); }
+      if (q('[data-gl-history]')) openHistory(q('[data-gl-history]').dataset.glHistory);
       if (q('[data-edit-journal]')) editJournal(q('[data-edit-journal]').dataset.editJournal);
-      if (q('[data-del-journal]')) { const ref = q('[data-del-journal]').dataset.delJournal, why = L.journalLock(ref, data.reconciliations, data.bank); if (why) return toast(why); if (confirm(`Delete manual journal ${ref}? This cannot be undone.`)) { data.journals = data.journals.filter((j) => j.ref !== ref); store.save(data); route(); toast('Journal deleted'); } }
+      if (q('[data-del-journal]')) { const ref = q('[data-del-journal]').dataset.delJournal, why = L.journalLock(ref, data.reconciliations, data.bank); if (why) return toast(why); if (confirm(`Delete manual journal ${ref}? You can restore it later from History.`)) { dropJournal(ref); store.save(data); route(); toast('Journal deleted'); } }
     },
   });
   /* search updates only the table so the input keeps focus while typing */
