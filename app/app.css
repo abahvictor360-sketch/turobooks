@@ -325,3 +325,10 @@ td .bank-cat.acct{width:100%;min-width:140px}
 .sp-call a[href^=mailto]{white-space:normal;overflow-wrap:anywhere}
 .sp-alerts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-bottom:16px}.sp-alerts .note{margin:0;flex:1 1 260px}
 #attn-support:empty{display:none}#attn-support:not(:empty)~.attn-item.ok{display:none}
+
+/* First sign-in: type of business */
+.bt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bt{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid #c3cfe2;border-radius:14px;background:#fff;cursor:pointer}
+.bt input{margin:3px 0 0;width:18px;height:18px;flex:none}.bt b,.bt small{display:block}.bt small{color:var(--color-muted);margin-top:2px}
+.bt:has(input:checked){border-color:var(--color-primary);background:var(--color-primary-soft)}.bt:focus-within{outline:3px solid #93b4ff;outline-offset:1px}
+@media(max-width:600px){.bt-grid{grid-template-columns:1fr}.bt{padding:11px 12px}}

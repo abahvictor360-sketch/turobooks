@@ -14,6 +14,7 @@
     <section class="panel" aria-labelledby="h-prof"><h2 id="h-prof">Business profile</h2>
       <div class="fieldgrid"><div class="field"><label for="st-name">Business name</label><input id="st-name" value="${esc(profile.businessName === 'Your business' ? '' : profile.businessName)}" placeholder="Your business name"></div>
         <div class="field"><label for="st-owner">Owner / contact name</label><input id="st-owner" value="${esc(profile.ownerName || '')}"></div>
+        <div class="field"><label for="st-type">Type of business</label><select id="st-type">${profile.businessType ? '' : '<option value="">Not chosen (show every page)</option>'}${Setup.TYPES.map((t) => `<option value="${t.id}" ${t.id === profile.businessType ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select><div class="note" style="margin-top:4px">Changes which pages the menu shows. Your accounts and records stay.</div></div>
         ${sel('st-country', 'Country', COUNTRIES, profile.country)}${sel('st-cur', 'Base currency', CURRENCIES, profile.currency)}${sel('st-fy', 'Financial year starts', MONTHS, profile.fiscalStart || 'January')}</div>
       <p id="st-err" class="err" role="alert" hidden></p>
       <div class="actions" style="margin-top:16px"><button class="btn btn-primary" data-st-save>Save settings</button></div></section>
@@ -35,7 +36,7 @@
       <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-danger" data-go disabled>Delete everything</button></div></form>`;
     document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
     d.addEventListener('input', () => { d.querySelector('[data-go]').disabled = d.querySelector('#rs-confirm').value.trim() !== 'DELETE'; });
-    d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-close')) return d.close(); if (b.hasAttribute('data-go') && !b.disabled) { b.disabled = true; Promise.resolve(store.save(structuredClone(SEED))).then(() => { location.hash = '#/dashboard'; location.reload(); }, () => { b.disabled = false; }); } });
+    d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-close')) return d.close(); if (b.hasAttribute('data-go') && !b.disabled) { b.disabled = true; Promise.resolve(store.save({ ...structuredClone(SEED), accounts: Setup.starterAccounts(profile.businessType) })).then(() => { location.hash = '#/dashboard'; location.reload(); }, () => { b.disabled = false; }); } });
   }
 
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { settings: view });
@@ -56,8 +57,11 @@
       if (q('[data-st-save]')) {
         const name = document.getElementById('st-name').value.trim();
         if (!name) { const er = document.getElementById('st-err'); er.textContent = 'Enter your business name.'; er.hidden = false; return; }
+        const type = document.getElementById('st-type').value, was = profile.businessType;
+        if (type) profile.businessType = type;
+        if (type === 'vehicles' && was !== type) { const add = Setup.missingAccounts('vehicles', data.accounts); if (add.length) { add.forEach((a) => data.accounts.push({ id: uid(), ...a })); store.save(data); } }   // Turo trips post to these
         Object.assign(profile, { businessName: name, ownerName: document.getElementById('st-owner').value.trim(), country: document.getElementById('st-country').value, currency: document.getElementById('st-cur').value, fiscalStart: document.getElementById('st-fy').value });
-        if (repo.saveProfile) repo.saveProfile({ ...profile }); applyProfile(); route(); toast('Settings saved');
+        if (repo.saveProfile) repo.saveProfile({ ...profile }); applyProfile(); renderNav(); route(); toast('Settings saved');
       }
       if (q('[data-st-export]')) {
         const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'turobook', version: 1, exportedAt: new Date().toISOString(), profile, data }, null, 2)], { type: 'application/json' }));

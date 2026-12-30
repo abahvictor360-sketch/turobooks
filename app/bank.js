@@ -33,7 +33,7 @@
         <td>${b.matched ? (b.category ? `<span class="pill ok">Posted</span> <span class="note">${esc(b.category)}${b.taxCode && b.taxCode !== 'NO-TAX' ? ' · ' + esc(b.taxCode) + (b.taxMode === 'excluded' ? ' (excl.)' : '') : ''}</span>` : `<span class="pill ok">Matched</span> <span class="note">${tx ? esc(tx.reference) : esc(b.matchedJournal || '')}</span>`) : '<span class="pill warn">Unmatched</span>'}</td><td>${action}</td></tr>`;
     }).join('');
     return `
-    <div class="pagehead"><div><h1>Bank Transactions</h1><p class="sub-t">Import bank activity, then post each row to any account (asset, liability, equity, income or expense), or match deposits to Turo receivables.</p></div>
+    <div class="pagehead"><div><h1>Bank Transactions</h1><p class="sub-t">Import bank activity, then post each row to any account (asset, liability, equity, income or expense), or match ${feats().turo ? 'deposits to Turo receivables' : 'it to your invoices, sales and bills'}.</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note" for="imp-acct">Import into <span aria-hidden="true">*</span></label><select id="imp-acct">${acctOpts()}</select><button class="btn btn-secondary" data-postall>Post all with an account chosen</button><label class="btn btn-primary" for="bankInput">${icon('upload')}Import CSV<input id="bankInput" type="file" accept=".csv" class="sr"></label></div></div>
     <div class="grid stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="panel stat"><div class="label">Imported rows</div><div class="value">${all.length}</div></div>

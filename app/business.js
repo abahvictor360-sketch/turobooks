@@ -41,7 +41,7 @@
   C.register({
     id: 'bills', title: 'Bills', sub: 'Create supplier bills and track amounts payable.', addLabel: 'New bill', itemLabel: 'bill', icon: 'bill', collection: 'bills',
     intro: 'Saving creates a pending expense for review. Nothing reaches the general ledger until you review and post it.',
-    defaults: () => ({ date: today(), taxMode: 'none', taxCode: 'NO-TAX', account: 'Vehicle maintenance' }),
+    defaults: () => ({ date: today(), taxMode: 'none', taxCode: 'NO-TAX', account: Setup.defaultAccount(data.accounts, 'Expense', feats().turo ? ['Vehicle maintenance', 'General expenses'] : ['General expenses']) }),
     columns: [{ label: 'Date', get: (b) => esc(b.date) }, { label: 'Bill number', get: (b) => esc(b.reference) }, { label: 'Supplier', get: (b) => esc(b.party) }, { label: 'Description', get: (b) => esc(b.description) },
       { label: 'Amount', num: true, get: (b) => money(docAmount(b, 'bill')) }, { label: 'Due date', get: (b) => esc(b.dueDate || '—') }, { label: 'Status', get: (b) => pillFor(docStatus(b, 'bill')) }],
     actions: (b) => actionBtns(b, 'bill'), canEdit: () => false,
@@ -49,7 +49,7 @@
     onDeleted: (b) => { data.transactions = data.transactions.filter((t) => t.id !== b.transactionId); },
     fields: [{ key: 'date', label: 'Bill date', type: 'date', required: true }, { key: 'reference', label: 'Bill number', placeholder: 'Auto-generated if blank' },
       { key: 'party', label: 'Supplier', type: 'select', required: true, full: true, quickAdd: { id: 'suppliers', label: 'supplier' }, options: () => names(data.suppliers, 'supplier') },
-      { key: 'vehicle', label: 'Vehicle (optional)', type: 'select', full: true, quickAdd: { id: 'vehicles', label: 'vehicle' }, options: () => names(data.vehicles, 'vehicle') },
+      { key: 'vehicle', label: 'Vehicle (optional)', type: 'select', showIf: () => feats().vehicles, full: true, quickAdd: { id: 'vehicles', label: 'vehicle' }, options: () => names(data.vehicles, 'vehicle') },
       { key: 'description', label: 'Description', required: true, full: true, placeholder: 'Goods, services or transaction details' },
       { key: 'account', label: 'Expense or asset account', type: 'select', quickAdd: newAccount('Expense', 'Expenses', ['Expense', 'Asset']), options: costAccts }, { key: 'entered', label: 'Bill amount', type: 'number', min: 0.01, step: '0.01', required: true },
       { key: 'taxCode', label: 'Tax code', type: 'select', options: () => codes('Expense') }, { key: 'taxMode', label: 'Tax treatment', type: 'select', options: MODES }, { key: 'dueDate', label: 'Due date', type: 'date' }],
@@ -72,7 +72,7 @@
   C.register({
     id: 'saleentry', view: false, title: 'Sales transaction', itemLabel: 'sales transaction', collection: '_none',
     intro: 'This is saved as pending review. It does not affect the general ledger until you review and post it.',
-    defaults: () => ({ date: today(), taxMode: 'none', taxCode: 'NO-TAX', account: 'Rental revenue' }),
+    defaults: () => ({ date: today(), taxMode: 'none', taxCode: 'NO-TAX', account: Setup.defaultAccount(data.accounts, 'Income', ['Rental revenue']) }),
     fields: [{ key: 'date', label: 'Transaction date', type: 'date', required: true }, { key: 'reference', label: 'Reference', placeholder: 'Auto-generated if blank' },
       { key: 'party', label: 'Customer', type: 'select', required: true, full: true, quickAdd: { id: 'customers', label: 'customer' }, options: () => names(data.customers, 'customer') },
       { key: 'description', label: 'Description', required: true, full: true }, { key: 'account', label: 'Income account', type: 'select', quickAdd: newAccount('Income', 'Income', ['Income']), options: () => accts('Income') },
@@ -84,7 +84,7 @@
   /* ---------- Invoices ---------- */
   C.register({
     id: 'invoices', title: 'Invoices', sub: 'Create and manage customer invoices and outstanding balances.', addLabel: 'New invoice', itemLabel: 'invoice', icon: 'invoice', collection: 'invoices',
-    defaults: () => ({ date: today(), taxMode: 'exclusive', taxCode: (data.taxCodes.find((c) => c.code === 'HST15') || {}).code || 'NO-TAX', account: 'Rental revenue' }),
+    defaults: () => ({ date: today(), taxMode: 'exclusive', taxCode: (data.taxCodes.find((c) => c.code === 'HST15') || {}).code || 'NO-TAX', account: Setup.defaultAccount(data.accounts, 'Income', ['Rental revenue']) }),
     columns: [{ label: 'Invoice date', get: (i) => esc(i.date) }, { label: 'Invoice number', get: (i) => esc(i.reference) }, { label: 'Customer', get: (i) => esc(i.party) }, { label: 'Description', get: (i) => esc(i.description) },
       { label: 'Amount', num: true, get: (i) => money(docAmount(i, 'invoice')) }, { label: 'Due date', get: (i) => esc(i.dueDate || '—') }, { label: 'Status', get: (i) => pillFor(docStatus(i, 'invoice')) }],
     actions: (i) => (i.transactionId ? actionBtns(i, 'invoice') : `<button class="btn btn-primary btn-sm" data-inv-post="${esc(i.id)}">Post as sale</button>`),

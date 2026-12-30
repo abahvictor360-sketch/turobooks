@@ -7,7 +7,7 @@
    With neither, the scripts load straight away and the app keeps using localStorage (see `localRepo` in app.js). */
 (function () {
   const SELF = document.currentScript && document.currentScript.src;   // page scripts load next to this file, whatever URL the page was opened at (/app or /app/)
-  const PAGE_SCRIPTS = ['transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'pdf.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'billing.js', 'settings.js', 'support.js', 'app.js'];
+  const PAGE_SCRIPTS = ['setup.js', 'transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'pdf.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'billing.js', 'settings.js', 'support.js', 'app.js'];
   const LOCAL_KEY = 'turobook.v2';
   const cfg = window.TUROBOOK_CONFIG || {};
 
@@ -217,7 +217,7 @@
   }
 
   function decorateShell(email) {
-    const foot = document.querySelector('.sidefoot'); if (foot) foot.innerHTML = 'Saved to your FinAcctBook account<br>Not connected to Turo or a bank';
+    const foot = document.querySelector('.sidefoot'); if (foot) foot.innerHTML = 'Saved to your FinAcctBook account<br>Not connected to ' + (window.TB_USES_TURO && !window.TB_USES_TURO() ? 'your bank' : 'Turo or a bank');
     const user = document.querySelector('.topbar .user');
     if (user) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary btn-sm'; b.textContent = 'Sign out';

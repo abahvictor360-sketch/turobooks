@@ -24,7 +24,7 @@
   /* How an expense was paid. Blank = not paid yet, so it is owed to the supplier (Accounts payable). Otherwise the money came from that account
      (a bank or cash account, a credit card, or the owner), so nothing is left payable. */
   const PAID_SKIP = ['Turo receivable', 'Accounts receivable', 'Accounts payable', 'Taxes payable', 'HST recoverable', 'Vehicles'];
-  const paidOptions = () => data.accounts.filter((a) => !PAID_SKIP.includes(a.name) && (a.type === 'Asset' || a.type === 'Liability' || a.name === "Owner's equity"));
+  const paidOptions = () => data.accounts.filter((a) => !PAID_SKIP.includes(a.name) && ((a.type === 'Asset' && !['Property, plant and equipment', 'Accumulated depreciation', 'Accounts receivable', 'Other non-current asset'].includes(L.subOf(a)) && a.name !== 'Inventory') || a.type === 'Liability' || a.name === "Owner's equity"));
   const isBill = (t) => t.source === 'Manual bill';
   const defaultPaidFrom = (t) => t.paidFrom || '';    // blank until a person chooses: never guess the account
   function paidHtml(t) {
@@ -33,7 +33,8 @@
       return `<option value="">Not received yet: keep in Accounts receivable</option>${list.map((n) => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>Received into ${esc(n)}</option>`).join('')}<option value="__newbank">+ Add bank account…</option>`;
     }
     const cur = defaultPaidFrom(t), opt = (a) => `<option value="${esc(a.name)}" ${a.name === cur ? 'selected' : ''}>${esc(acctLabel(a))}</option>`;
-    const banks = paidOptions().filter((a) => a.type === 'Asset'), other = paidOptions().filter((a) => a.type !== 'Asset');
+    const kept = cur && !paidOptions().some((a) => a.name === cur) ? data.accounts.filter((a) => a.name === cur) : [];   // an earlier choice is never dropped
+    const banks = [...paidOptions().filter((a) => a.type === 'Asset'), ...kept], other = paidOptions().filter((a) => a.type !== 'Asset');
     return (isBill(t) ? '<option value="">Not paid yet: owed to the supplier (Accounts payable)</option>' : '<option value="">— Select bank account —</option>') + banks.map(opt).join('')
       + (other.length ? `<optgroup label="Credit card, loan or owner">${other.map(opt).join('')}</optgroup>` : '') + '<option value="__newbank">+ Add bank account or credit card…</option>';
   }
@@ -102,7 +103,7 @@
     const groups = L.sideKinds(kind).map((k) => [L.KIND_TYPE[k], accountsFor(k)]).filter(([, l]) => l.length);
     const code = x.taxCode && codes.some((c) => c.code === x.taxCode) ? x.taxCode : 'NO-TAX';
     return `<tr class="li">
-      <td><input class="li-name" aria-label="Line item" value="${esc(x.name || '')}" placeholder="e.g. Trip earnings"></td>
+      <td><input class="li-name" aria-label="Line item" value="${esc(x.name || '')}" placeholder="${feats().turo ? 'e.g. Trip earnings' : 'What it was for'}"></td>
       <td><select class="li-kind" aria-label="Type">${opts(KINDS, kind)}</select></td>
       <td><select class="li-account" aria-label="Account">${acc ? '' : '<option value="">Choose account…</option>'}${groups.map(([g, l]) => `<optgroup label="${esc(g)}">${opts(l.map((a) => [a.name, acctLabel(a)]), acc)}</optgroup>`).join('')}<option value="__new">+ Add new account…</option></select></td>
       <td><input class="li-amount num-in" aria-label="Amount" type="number" min="0" step="0.01" value="${x.amount ?? ''}"></td>
@@ -194,10 +195,10 @@
       ${t.readStatus && !(t.lineItems || []).some((x) => Number(x.amount) > 0) ? `<div class="callout" style="margin-bottom:10px" role="status">${icon('alert')} ${esc(t.readStatus)}${t.readText ? `<details style="margin-top:6px"><summary>Text the reader saw</summary><p class="note" style="margin-top:6px;word-break:break-word">${esc(t.readText)}</p></details>` : ''}</div>` : ''}
       ${t.source ? `<p class="note" style="margin-bottom:10px">Source file: <b>${esc(t.source)}</b>. This record stays until you post or reject it.</p>` : ''}
       <div class="fieldgrid">
-        <div class="field"><label for="f-ref">Reservation / reference</label><input id="f-ref" value="${esc(t.reference || '')}"></div>
+        <div class="field"><label for="f-ref">${isT ? 'Reservation / reference' : 'Reference'}</label><input id="f-ref" value="${esc(t.reference || '')}"></div>
         <div class="field"><label for="f-date">Transaction date</label><input id="f-date" type="date" value="${esc(t.date || today())}"></div>
         <div class="field full"><label for="f-desc">Description</label><input id="f-desc" value="${esc(t.desc || '')}"></div>
-        <div class="field"><label for="f-veh">Vehicle</label><select id="f-veh">${linkedOptions('f-veh', t.vehicle)}</select></div>
+        <div class="field" ${feats().vehicles || t.vehicle ? '' : 'hidden'}><label for="f-veh">Vehicle</label><select id="f-veh">${linkedOptions('f-veh', t.vehicle)}</select></div>
         ${isT ? `<div class="field"><label for="f-guest">Guest</label><input id="f-guest" value="${esc(t.guest || '')}"></div>` : kind === 'sale' ? `<div class="field"><label for="f-customer">Customer</label><select id="f-customer">${linkedOptions('f-customer', t.customerName)}</select></div>` : `<div class="field"><label for="f-supplier">Supplier</label><select id="f-supplier">${linkedOptions('f-supplier', t.supplier)}</select></div>`}
         ${docOf(t) ? `<div class="field full"><label for="f-due">Due date</label><input id="f-due" type="date" value="${esc(docOf(t).dueDate || '')}"></div>` : ''}
         ${kind === 'expense' ? `<div class="field full"><label for="f-paid">${isBill(t) ? 'Paid from' : 'Paid from (bank account)'}</label><select id="f-paid">${paidHtml(t)}</select><div class="note" style="margin-top:4px">${isBill(t) ? 'Leave on "Not paid yet" for a bill you will pay later; otherwise pick where the money came from.' : 'This receipt is already paid, so choose the bank account (or card) it came out of. It does not go to Accounts payable.'}</div></div>` : kind === 'sale' ? `<div class="field full"><label for="f-paid">Payment from customer</label><select id="f-paid">${paidHtml(t)}</select><div class="note" style="margin-top:4px">Choose a bank account only if the full amount was received on the transaction date. Otherwise leave it as not received, and use Record receipt when the customer pays.</div></div>` : ''}

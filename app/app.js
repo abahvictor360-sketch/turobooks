@@ -29,6 +29,9 @@ const hasPayroll = () => PLAN_TOOLS.planHas(planId(), 'payroll');
 const PAYROLL_IDS = ['payrolloverview', 'employees', 'payrolltaxes'];
 const profile = Object.assign({}, DEFAULT_PROFILE, repo.profile());
 let data = Object.assign(structuredClone(SEED), store.load());
+/* Optional pages (Turo trips, vehicles) depend on the type of business; see setup.js. */
+const feats = () => Setup.features(profile.businessType, data);
+window.TB_USES_TURO = () => feats().turo;
 data.settings = Object.assign({ showAccountCodes: false }, data.settings);   // workspace preferences
 const usesCodes = () => data.settings.showAccountCodes === true;
 const acctLabel = (a) => Ledger.accountLabel(a, usesCodes());
@@ -36,7 +39,7 @@ const acctLabel = (a) => Ledger.accountLabel(a, usesCodes());
 data.accounts.forEach((x) => { if (!x.id) x.id = uid(); });
 data.taxCodes.forEach((x) => { if (!x.id) x.id = uid(); });
 data.vehicles.forEach((x) => { if (!x.id) x.id = uid(); });
-Ledger.DEFAULT_ACCOUNTS.filter((d) => Ledger.SYSTEM_ACCOUNTS.includes(d.name) && !data.accounts.some((x) => x.name === d.name)).forEach((d) => data.accounts.push({ ...d, id: uid() }));
+Ledger.DEFAULT_ACCOUNTS.filter((d) => Ledger.SYSTEM_ACCOUNTS.includes(d.name) && (d.name !== 'Turo receivable' || feats().turo) && !data.accounts.some((x) => x.name === d.name)).forEach((d) => data.accounts.push({ ...d, id: uid() }));
 /* Keep what a journal looked like before every change or removal. Call it with the old journal and the new one (null when removed), before store.save. */
 const logJournal = (before, after) => { const e = before || after ? Ledger.journalChange(before, after, new Date().toISOString()) : null; if (e) data.journalLog.push({ id: uid(), ...e }); };
 /* Remove a journal by reference, keeping it in the history. */
@@ -73,7 +76,8 @@ const TITLES = {};
 const link = (i, sub) => { TITLES[i.id] = i.label; return `<a href="#/${i.id}" data-id="${i.id}">${sub ? '' : icon(i.icon)}<span>${i.label}</span>${i.badge ? `<span class="pill nav-badge">${i.badge}</span>` : ''}</a>`; };
 PAYROLL_IDS.forEach((id) => { TITLES[id] = { payrolloverview: 'Payroll', employees: 'Employees', payrolltaxes: 'Payroll taxes' }[id]; });
 function renderNav() {
-  const nav = hasPayroll() ? NAV : NAV.map((n) => (n.group === 'payroll' ? { id: 'payrolloverview', label: 'Payroll', icon: 'people', badge: 'Add-on' } : n));
+  const f = feats(), shown = NAV.filter((n) => n.id !== 'vehicles' || f.vehicles).map((n) => (n.group === 'transactions' && !f.turo ? { ...n, items: n.items.filter((i) => i.id !== 'transactions') } : n));
+  const nav = hasPayroll() ? shown : shown.map((n) => (n.group === 'payroll' ? { id: 'payrolloverview', label: 'Payroll', icon: 'people', badge: 'Add-on' } : n));
   const html = nav.map((n) => n.group
     ? `<div class="group ${n.open ? '' : 'collapsed'}" data-group="${n.group}">
          <button class="parent" aria-expanded="${!!n.open}">${icon(n.icon)}<span>${n.label}</span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -125,7 +129,7 @@ function dashboard() {
   return `
   <div class="pagehead"><div><h1>${greet}</h1><p class="sub-t">Here's your business financial overview.</p></div>
     <div class="actions"><a class="btn btn-secondary" href="#/documents">${icon('upload')}Upload documents</a><div class="addmenu"><button class="btn btn-primary" id="addTxBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="addTxMenu">${icon('plus')}Add transaction${icon('chev')}</button>
-      <div class="addmenu-pop" id="addTxMenu" hidden role="group" aria-label="What do you want to add?"><button type="button" data-action="add-tx" data-kind="turo">Turo trip<span>A Turo reservation and its earnings</span></button><button type="button" data-action="add-tx" data-kind="expense">Expense<span>A receipt or supplier invoice</span></button><a href="#/documents">Bank statement<span>Import a CSV from your bank</span></a></div></div></div></div>
+      <div class="addmenu-pop" id="addTxMenu" hidden role="group" aria-label="What do you want to add?">${feats().turo ? '<button type="button" data-action="add-tx" data-kind="turo">Turo trip<span>A Turo reservation and its earnings</span></button>' : '<a href="#/invoices">Invoice<span>Bill a customer</span></a><a href="#/salestransactions">Sale<span>Money you earned</span></a>'}<button type="button" data-action="add-tx" data-kind="expense">Expense<span>A receipt or supplier invoice</span></button><a href="#/documents">Bank statement<span>Import a CSV from your bank</span></a></div></div></div></div>
   <div class="grid stats">
     <div class="panel stat"><div class="label">Revenue</div><div class="value">${money(revenue)}</div><div class="note ok">From posted transactions</div></div>
     <div class="panel stat"><div class="label">Operating expenses</div><div class="value">${money(expenses)}</div><div class="note">Bills, receipts and fees</div></div>
@@ -177,7 +181,7 @@ function documents() {
   const rows = data.documents.slice().reverse().map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.type)}</td><td>${esc(d.date)}</td><td>${docPill(d.status)}</td>
       <td class="num"><button class="btn-ghost" data-deldoc="${esc(d.id)}" aria-label="Delete ${esc(d.name)}" title="Delete this upload">${icon('trash')}</button></td></tr>`).join('');
   return `
-  <div class="pagehead"><div><h1>Documents &amp; imports</h1><p class="sub-t">Upload Turo receipts, expense documents and financial exports.</p></div></div>
+  <div class="pagehead"><div><h1>Documents &amp; imports</h1><p class="sub-t">${feats().turo ? 'Upload Turo receipts, expense documents and financial exports.' : 'Upload receipts, supplier invoices and bank statements.'}</p></div></div>
   <section class="panel" aria-labelledby="h-up"><h2 id="h-up" class="sr">Upload</h2>
     <label class="drop" id="drop" for="fileInput">${icon('upload')}<strong>Drop files here or <u>browse</u></strong>
       <span class="note">PDF, CSV, Excel, JPG or PNG · select one or more files</span>
@@ -185,7 +189,7 @@ function documents() {
     ${staged.length ? `<ul class="filelist" aria-label="Files ready to process">${list}</ul>` : ''}
     <div class="actions" style="margin-top:14px">
       <button class="btn btn-primary" data-action="process" ${staged.length ? '' : 'disabled'}>Process ${staged.length ? staged.length + ' ' : ''}selected file${staged.length === 1 ? '' : 's'}</button></div>
-    <p class="callout">Turo trip receipt PDFs are read automatically and CSV bank files are imported. Photos of Turo receipts are read too (check them). Other files are saved as pending entries for you to fill in. Expense receipts are read on the Expense Receipts page.</p>
+    <p class="callout">${feats().turo ? 'Turo trip receipt PDFs are read automatically and CSV bank files are imported. Photos of Turo receipts are read too (check them). Other files are saved as pending entries for you to fill in. Expense receipts are read on the Expense Receipts page.' : 'Receipts and supplier invoices (PDF or photo) are read for you and saved as pending expenses: check every figure before you post. CSV bank files are imported to Bank Transactions. Excel files are kept as pending expenses for you to fill in.'}</p>
   </section>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-docs"><h2 id="h-docs">Uploaded documents</h2>
     ${rows ? `<div class="tablewrap"><table><thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -291,7 +295,7 @@ async function processFiles() {
   const btn = view.querySelector('[data-action="process"]'); if (btn) { btn.disabled = true; btn.textContent = 'Reading files…'; }
   for (const f of staged) {
     const ext = extOf(f.name), type = docType(ext);
-    const doc = registerUpload(f, 'turo'); if (!doc) { results.push('posted'); continue; }
+    const doc = registerUpload(f, feats().turo ? 'turo' : 'expense'); if (!doc) { results.push('posted'); continue; }
     if (ext === 'csv') {
       const rows = parseCSV(await f.text());
       if (rows.length > 1) {
@@ -301,9 +305,9 @@ async function processFiles() {
           const amt = parseFloat((r[ai] || '').replace(/[$,]/g, ''));
           if (Number.isFinite(amt) && amt !== 0) { data.bank.push({ id: uid(), date: r[di] || today(), desc: r[ei] || f.name, amount: amt, matched: false, source: f.name }); bankRows++; }
         }
-        doc.status = 'Imported';
+        doc.status = 'Imported'; data.transactions = data.transactions.filter((t) => t.id !== doc.transactionId); delete doc.transactionId;   // its rows are the record: a bank file is not itself a transaction to review
       } else doc.status = 'Uploaded — no rows found';
-    } else if (ext === 'pdf' || ['jpg', 'jpeg', 'png', 'webp'].includes(ext)) results.push(await readTuroReceipt(f, doc));
+    } else if (ext === 'pdf' || ['jpg', 'jpeg', 'png', 'webp'].includes(ext)) results.push(await (feats().turo ? readTuroReceipt : readExpenseReceipt)(f, doc));
     else { doc.status = 'Uploaded — this file type is not read automatically; enter the figures by hand'; results.push('manual'); }
   }
   staged = []; store.save(data); route();
@@ -384,6 +388,28 @@ function focusableScrollers() {
   });
 }
 new MutationObserver(focusableScrollers).observe(document.body, { childList: true, subtree: true });
+/* A new workspace: ask what the business does, then give it matching accounts and menu. Asked only while nothing has been entered. */
+let askedType = false;
+function askBusinessType() {
+  if (askedType || profile.businessType || repo.readOnly || (location.hash.replace(/^#\/?/, '') || 'dashboard') !== 'dashboard' || !Setup.isPristine(data)) return;
+  askedType = true;
+  const d = document.createElement('dialog'); d.className = 'dlg'; d.setAttribute('aria-labelledby', 'bt-title');
+  d.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="bt-title">What type of business do you run?</h2></div>
+    <p class="note" style="margin-bottom:12px">We set up accounts and a menu that fit. You can add, rename or remove accounts at any time.</p>
+    <div class="bt-grid" role="radiogroup" aria-labelledby="bt-title">${Setup.TYPES.map((t) => `<label class="bt"><input type="radio" name="bt" value="${t.id}"><span><b>${esc(t.label)}</b><small>${esc(t.hint)}</small></span></label>`).join('')}</div>
+    <p class="err" id="bt-err" role="alert" hidden></p>
+    <div class="dlg-foot"><button type="button" class="btn btn-secondary" data-close>Decide later</button><span class="grow"></span><button type="button" class="btn btn-primary" data-go>Continue</button></div></form>`;
+  document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-close')) return d.close();
+    const pick = d.querySelector('input[name=bt]:checked'); if (!pick) { const er = d.querySelector('#bt-err'); er.textContent = 'Choose the closest one, or decide later.'; er.hidden = false; return; }
+    if (Setup.isPristine(data)) data.accounts = Setup.starterAccounts(pick.value).map((a) => ({ id: uid(), ...a }));
+    profile.businessType = pick.value; if (repo.saveProfile) repo.saveProfile({ ...profile }); store.save(data);
+    d.close(); renderNav(); route(); toast('Your workspace is ready');
+  });
+}
 renderNav();
 window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', askBusinessType);
 route();
+askBusinessType();

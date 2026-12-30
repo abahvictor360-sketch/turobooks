@@ -99,7 +99,7 @@
   /** Fill a pending expense transaction. ctx: { accounts, taxCodes } so it only picks what the books actually have. */
   function applyTo(t, p, ctx = {}) {
     const accounts = (ctx.accounts || []).filter((a) => a.type === 'Expense'), codes = (ctx.taxCodes || []).filter((c) => c.active !== false);
-    const account = (accounts.find((a) => a.name === p.account) || accounts.find((a) => a.name !== 'Turo platform fees') || accounts[0] || {}).name || '';
+    const account = (accounts.find((a) => a.name === p.account) || accounts.find((a) => a.name === ({ 'Vehicle insurance': 'Insurance', 'Vehicle maintenance': 'Repairs and maintenance' })[p.account]) || accounts.find((a) => a.name === 'General expenses') || accounts.find((a) => a.name !== 'Turo platform fees') || accounts[0] || {}).name || '';
     let code = null;
     if (p.tax > 0) code = codes.find((c) => Math.abs(Number(c.rate) - p.taxRate) <= 0.6 && c.treatment === 'exclusive' && (c.appliesTo || []).includes('Expense'));
     const warnings = p.warnings.slice();

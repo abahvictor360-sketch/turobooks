@@ -57,7 +57,7 @@
   function view() {
     return `<div class="pagehead"><div><h1>Financial reports</h1><p class="sub-t">Select a report, set the reporting period and drill down to the originating source.</p></div><div class="row-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" data-rep-pdf>Export PDF</button><button class="btn btn-secondary" data-rep-export>Export report CSV</button></div></div>
     <section class="panel" aria-label="Report options" style="margin-bottom:14px"><div class="fieldgrid filt" style="grid-template-columns:${type === 'balance' ? '2fr 1fr auto' : '2fr 1fr 1fr auto'};align-items:end">
-      <div class="field"><label for="rep-type">Report type</label><select id="rep-type">${Object.entries(NAMES).map(([k, n]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="field"><label for="rep-type">Report type</label><select id="rep-type">${Object.entries(NAMES).filter(([k]) => k !== 'vehiclepl' || feats().vehicles).map(([k, n]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       ${type === 'balance' ? '' : `<div class="field"><label for="rep-from">From date</label><input id="rep-from" type="date" value="${from}"></div>`}
       <div class="field"><label for="rep-to">${type === 'balance' ? 'As of date' : 'To date'}</label><input id="rep-to" type="date" value="${to}"></div>
       <div class="field"><label>&nbsp;</label><div class="actions"><button class="btn btn-primary" data-rep-refresh>Refresh</button><button class="btn btn-secondary" data-rep-clear>Clear dates</button></div></div></div></section>
