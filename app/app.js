@@ -83,6 +83,24 @@ function renderNav() {
   document.getElementById('nav-admin').innerHTML = ADMIN.map((n) => link(n)).join('');
 }
 
+/* What a transaction still waiting for review is worth: what its lines add up to, else the total read from the receipt. */
+function pendingAmount(t) {
+  const c = (t.lineItems || []).length ? Math.abs(Ledger.summarize(t.lineItems.map(Ledger.calculateLine)).clearing) : 0;
+  return c || Number(t.hostEarnings || t.tripTotal || t.receiptTotal) || 0;
+}
+/* Dashboard → Pending review: everything waiting, oldest first, each opened from here. */
+function openPending() {
+  const list = data.transactions.filter((t) => t.status === 'Pending review').sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const kind = (t) => ({ expense: t.source === 'Manual bill' ? 'Bill' : 'Expense', sale: 'Sale' }[t.transactionType] || 'Turo trip');
+  const d = document.createElement('dialog'); d.className = 'dlg'; d.setAttribute('aria-labelledby', 'pd-title');
+  d.innerHTML = `<div class="dlg-body"><div class="dlg-head"><h2 id="pd-title">Pending review (${list.length})</h2><button type="button" class="btn-ghost" data-close aria-label="Close">${icon('x')}</button></div>
+    <p class="note" style="margin-bottom:10px">These are saved but not in your books yet. Review one to post it or reject it.</p>
+    <div class="pend">${list.map((t) => `<div class="pend-item"><div><b>${esc(t.desc || t.reference || 'No description')}</b><div class="note">${[t.date, kind(t), t.reference, t.customerName || t.supplier || t.guest].filter(Boolean).map(esc).join(' · ')}</div></div><b class="pend-amt">${pendingAmount(t) ? money(pendingAmount(t)) : '—'}</b><button type="button" class="btn btn-primary btn-sm" data-pend="${esc(t.id)}">Review</button></div>`).join('')}</div>
+    <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Close</button></div></div>`;
+  document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; d.close(); if (b.dataset.pend) window.openReviewById(b.dataset.pend); });
+}
+
 /* ---------- Views ---------- */
 function dashboard() {
   const posted = data.transactions.filter((t) => t.status === 'Posted');
@@ -91,9 +109,8 @@ function dashboard() {
   const profit = revenue - expenses;
   const pending = data.transactions.filter((t) => t.status === 'Pending review');
   const pct = (v) => (revenue ? Math.max(2, Math.round((v / revenue) * 100)) : 0);
-  const reviewLink = (t) => '#/' + ({ expense: 'expenses', sale: 'salestransactions' }[t.transactionType] || 'transactions');
-  const attention = pending.slice(0, 5).map((t) => `<div class="attn-item">${icon('alert')}<span><b>${esc(t.desc)}</b> is waiting for review.</span><a class="btn btn-secondary" href="${reviewLink(t)}">Review</a></div>`);
-  if (pending.length > 5) attention.push(`<div class="attn-item">${icon('alert')}<span>${pending.length - 5} more transactions are waiting for review.</span><a class="btn btn-secondary" href="#/transactions">Open</a></div>`);
+  const attention = pending.slice(0, 5).map((t) => `<div class="attn-item">${icon('alert')}<span><b>${esc(t.desc)}</b> is waiting for review.</span><button type="button" class="btn btn-secondary" data-review="${esc(t.id)}">Review</button></div>`);
+  if (pending.length > 5) attention.push(`<div class="attn-item">${icon('alert')}<span>${pending.length - 5} more transactions are waiting for review.</span><button type="button" class="btn btn-secondary" data-pending>See all</button></div>`);
   if (window.TUROBOOK_BILLING && !window.TUROBOOK_LIVE && !window.TUROBOOK_BILLING.isAdmin) attention.unshift(`<div class="attn-item">${icon('alert')}<span><b>Start your free trial.</b> Choose a plan to keep using Turobook.</span><a class="btn btn-secondary" href="#/billing">Choose a plan</a></div>`);
   const deposits = data.bank.filter((b) => !b.matched && b.amount > 0);
   if (deposits.length) attention.push(`<div class="attn-item">${icon('alert')}<span><b>${deposits.length} bank deposit${deposits.length > 1 ? 's' : ''}</b> (${money(deposits.reduce((s, b) => s + b.amount, 0))}) not matched yet.</span><a class="btn btn-secondary" href="#/bank">Match</a></div>`);
@@ -112,7 +129,8 @@ function dashboard() {
     <div class="panel stat"><div class="label">Rental revenue</div><div class="value">${money(revenue)}</div><div class="note ok">From posted transactions</div></div>
     <div class="panel stat"><div class="label">Operating expenses</div><div class="value">${money(expenses)}</div><div class="note">Including platform fees</div></div>
     <div class="panel stat"><div class="label">Net profit</div><div class="value">${money(profit)}</div><div class="note ok">Before other operating costs</div></div>
-    <div class="panel stat"><div class="label">Pending review</div><div class="value">${pending.length}</div><div class="note warn">${pending.length ? 'Requires your approval' : 'All caught up'}</div></div>
+    ${pending.length ? `<button type="button" class="panel stat stat-btn" data-pending aria-haspopup="dialog"><span class="label">Pending review</span><span class="value">${pending.length}</span><span class="note warn">Requires your approval · See list</span></button>`
+      : '<div class="panel stat"><div class="label">Pending review</div><div class="value">0</div><div class="note warn">All caught up</div></div>'}
   </div>
   <div class="grid two">
     <section class="panel" aria-labelledby="h-recent"><h2 id="h-recent">Recent activity</h2><p class="note" style="margin:-4px 0 8px">Latest 10 transactions</p>
@@ -334,6 +352,7 @@ view.addEventListener('click', (e) => {
   const act = e.target.closest('[data-action]');
   if (act && act.dataset.action === 'process') processFiles();
   const add = e.target.closest('[data-action="add-tx"]');
+  if (e.target.closest('[data-pending]')) openPending();
   if (add && window.openNewTransaction) { closeAddMenu(); window.openNewTransaction(add.dataset.kind); }
   const addBtn = e.target.closest('#addTxBtn');
   if (addBtn) { const m = document.getElementById('addTxMenu'), open = m.hidden; m.hidden = !open; addBtn.setAttribute('aria-expanded', String(open)); if (open) m.querySelector('button,a').focus(); }
