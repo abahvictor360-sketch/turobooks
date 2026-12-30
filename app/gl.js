@@ -53,19 +53,20 @@
       <h3 class="dlg-h3">Lines</h3><div class="tablewrap"><table class="lines" style="min-width:640px"><thead><tr><th>Account</th><th>Description</th><th class="num">Debit</th><th class="num">Credit</th><th><span class="sr">Remove</span></th></tr></thead><tbody id="jl-rows">${lineRow()}${lineRow()}</tbody>
         <tfoot><tr><td colspan="2"><b>Totals</b></td><td class="num" id="t-dr">$0.00</td><td class="num" id="t-cr">$0.00</td><td></td></tr></tfoot></table></div>
       <button type="button" class="btn btn-secondary btn-sm" data-add style="margin-top:8px">${icon('plus')}Add line</button>
-      <p id="mj-diff" class="note" style="margin-top:10px" aria-live="polite"></p><p id="mj-err" class="err" role="alert" hidden></p>
+      <p id="mj-diff" class="note" style="margin-top:10px" aria-live="polite"></p><p id="mj-warn" class="callout" role="status" style="display:none"></p><p id="mj-err" class="err" role="alert" hidden></p>
       <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" data-post>Post journal</button></div></form>`;
     document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
     const upd = () => { const ls = readLines(d), dr = L.r2(ls.reduce((a, l) => a + l.debit, 0)), cr = L.r2(ls.reduce((a, l) => a + l.credit, 0));
       d.querySelector('#t-dr').textContent = money(dr); d.querySelector('#t-cr').textContent = money(cr);
-      d.querySelector('#mj-diff').textContent = dr === cr ? (dr ? 'Balanced.' : '') : `Out of balance by ${money(Math.abs(dr - cr))}.`; };
+      d.querySelector('#mj-diff').textContent = dr === cr ? (dr ? 'Balanced.' : '') : `Out of balance by ${money(Math.abs(dr - cr))}.`;
+      const w = L.depreciationWarning(ls, data.accounts), box = d.querySelector('#mj-warn'); if (box.textContent !== w) box.textContent = w; box.style.display = w ? '' : 'none'; };
     d.addEventListener('input', upd);
     d.addEventListener('change', (e) => {
       if (!e.target.classList || !e.target.classList.contains('jl-acc') || e.target.value !== '__new') return;
       const sel = e.target; sel.value = '';
       window.addAccountInline('asset', (acc) => {
         d.querySelectorAll('.jl-acc').forEach((x) => { const cur = x === sel && acc ? acc.name : x.value; x.innerHTML = `<option value="">— Account —</option>${accOpts(cur)}`; });
-        if (acc) sel.value = acc.name;
+        if (acc) sel.value = acc.name; upd();
       }, { all: true });
     });
     d.addEventListener('click', (e) => {
@@ -78,7 +79,9 @@
       try {
         const ref = d.querySelector('#mj-ref').value.trim();
         if (data.journals.some((j) => j.ref === ref)) return fail('A journal with this reference already exists.');
-        data.journals.push(L.buildManualJournal(ref, d.querySelector('#mj-date').value, d.querySelector('#mj-desc').value.trim(), readLines(d)));
+        const j = L.buildManualJournal(ref, d.querySelector('#mj-date').value, d.querySelector('#mj-desc').value.trim(), readLines(d)), warn = L.depreciationWarning(j.lines, data.accounts);
+        if (warn && !confirm(`${warn}\n\nPress Cancel to go back and fix it. Press OK only if this is an opening balance or a correction.`)) return;
+        data.journals.push(j);
       } catch (err) { return fail(err.message); }
       d.close(); store.save(data); route(); toast('Journal posted');
     });

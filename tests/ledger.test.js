@@ -154,4 +154,15 @@ t('an asset bought on a receipt debits the asset, recovers the tax and credits t
   const { journal } = L.buildJournal('E9', 'd', 'x', [{ name: 'Lift', kind: 'asset', account: 'Equipment', amount: 1000, taxCode: 'HST-13', taxMode: 'exclusive', rate: 13 }], L.DEFAULT_TAX_CODES, 'Business bank account');
   const by = Object.fromEntries(journal.lines.map((l) => [l.account, l.debit - l.credit])); assert.deepStrictEqual(by, { 'Business bank account': -1130, Equipment: 1000, 'HST recoverable': 130 });
 });
+t('manual journal: warns when accumulated depreciation is not matched by an expense', () => {
+  const A = [...L.DEFAULT_ACCOUNTS, { name: 'Tools', type: 'Asset', subtype: 'Property, plant and equipment' }, { name: 'Tools dep', type: 'Asset', subtype: 'Accumulated depreciation' }, { name: 'Vans dep', type: 'Asset', subtype: 'Accumulated depreciation' }];
+  const w = (...ls) => L.depreciationWarning(ls.map(([account, debit, credit]) => ({ account, debit, credit })), A);
+  assert.match(w(['Tools', 100, 0], ['Tools dep', 0, 100]), /debit is on Tools, which is an asset/);
+  assert.match(w(['Vehicle depreciation', 40, 0], ['Tools', 60, 0], ['Tools dep', 0, 100]), /only 40\.00/);
+  assert.strictEqual(w(['Vehicle depreciation', 100, 0], ['Tools dep', 0, 100]), '');
+  assert.strictEqual(w(['Vehicle depreciation', 100, 0], ['Tools dep', 0, 60], ['Vans dep', 0, 40]), '');
+  assert.strictEqual(w(['Vans dep', 100, 0], ['Tools dep', 0, 100]), '');                                             // moved between two depreciation accounts
+  assert.strictEqual(w(['Tools dep', 80, 0], ['Business bank account', 20, 0], ['Tools', 0, 100]), '');               // asset sold
+  assert.strictEqual(w(['Tools', 100, 0], ['Business bank account', 0, 100]), ''); assert.strictEqual(w(['', 0, 0], ['', 0, 0]), '');
+});
 console.log(`\n${n} passed`);

@@ -192,6 +192,18 @@
     return { ref, date, description, lines: ls, debit, credit, source: 'Manual', manual: true };
   }
 
+  /** Depreciation is Dr expense / Cr accumulated depreciation. Returns a warning when a journal adds to accumulated depreciation without that
+      much expense, else ''. Only a warning: opening balances and corrections can be right without an expense. */
+  function depreciationWarning(lines, accounts) {
+    const acc = (l) => accounts.find((a) => a.name === l.account), net = (ls) => r2(ls.reduce((s, l) => s + (Number(l.debit) || 0) - (Number(l.credit) || 0), 0));
+    const isDep = (a) => !!a && a.type === 'Asset' && (subOf(a) === 'Accumulated depreciation' || /accumulated\s+depreciation|accum\.?\s*dep/i.test(a.name));
+    const added = r2(-net(lines.filter((l) => isDep(acc(l))))), expense = net(lines.filter((l) => (acc(l) || {}).type === 'Expense'));
+    if (added <= 0 || expense >= r2(added - 0.004)) return '';
+    const wrong = lines.find((l) => Number(l.debit) > 0 && acc(l) && acc(l).type === 'Asset' && !isDep(acc(l)));
+    return `This adds ${added.toFixed(2)} to accumulated depreciation, but ${expense > 0 ? `only ${expense.toFixed(2)} is` : 'nothing is'} recorded as an expense, so Profit and Loss will not show the full depreciation. `
+      + (wrong ? `The debit is on ${wrong.account}, which is an asset. ` : '') + 'To record depreciation, debit a depreciation expense account instead.';
+  }
+
   /** Can this pending Turo transaction be posted without opening it? Used by bulk posting. Strict on purpose: a receipt whose
       figures do not agree with each other, or that has no reservation number or figures, is never posted unseen.
       Returns { ok:true, lines, net, journal } or { ok:false, reason } (reason is written for the person reading it). */
@@ -221,6 +233,6 @@
     return String(n);
   }
   const accountLabel = (a, useCodes) => (useCodes !== false && a.code ? `${a.code} · ${a.name}` : a.name);
-  const api = { sideKinds, kindOfAccount, buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  const api = { depreciationWarning, sideKinds, kindOfAccount, buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);
