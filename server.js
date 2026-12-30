@@ -6,7 +6,7 @@
      REQUIRE_SUBSCRIPTION              true: only accounts with a live subscription can use the books
      PORT                              set by the host */
 'use strict';
-const http = require('http');
+const http = require('http'), crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -55,12 +55,15 @@ function send(res, status, body, type, extra) {
   res.writeHead(status, { ...HEADERS, 'Content-Type': type || 'text/plain; charset=utf-8', ...(extra || {}) });
   res.end(body);
 }
-function file(res, p, method) {
+/* Pages, scripts and styles are re-checked on every load (an unchanged file costs only a 304), so a browser never mixes files from before and after a deploy. */
+function file(res, p, method, seen) {
   fs.readFile(p, (err, buf) => {
     if (err) return send(res, 404, 'Not found');
     if (p === CONFIG_JS && Object.keys(CONFIG).length) buf = Buffer.concat([Buffer.from(`window.TUROBOOK_CONFIG = Object.assign(${JSON.stringify(CONFIG)}, window.TUROBOOK_CONFIG || {});\n`), buf]);
     const ext = path.extname(p).toLowerCase();
-    res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300' });
+    const etag = `W/"${crypto.createHash('sha1').update(buf).digest('base64url')}"`, head = { ...HEADERS, ETag: etag, 'Cache-Control': ['.html', '.js', '.mjs', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=300' };
+    if (seen && seen.split(',').some((x) => x.trim().replace(/^(W\/)?/, 'W/') === etag)) { res.writeHead(304, head); return res.end(); }
+    res.writeHead(200, { ...head, 'Content-Type': TYPES[ext] || 'application/octet-stream' });
     res.end(method === 'HEAD' ? undefined : buf);
   });
 }
@@ -83,11 +86,11 @@ const server = http.createServer((req, res) => {
 
   if (isDir(target)) {
     if (!pathname.endsWith('/')) return send(res, 301, '', null, { Location: pathname + '/' });     // /app -> /app/ so relative assets load
-    return isFile(path.join(target, 'index.html')) ? file(res, path.join(target, 'index.html'), req.method) : send(res, 404, 'Not found');
+    return isFile(path.join(target, 'index.html')) ? file(res, path.join(target, 'index.html'), req.method, req.headers['if-none-match']) : send(res, 404, 'Not found');
   }
-  if (isFile(target)) return file(res, target, req.method);
+  if (isFile(target)) return file(res, target, req.method, req.headers['if-none-match']);
   const clean = target.replace(/\/$/, '') + '.html';                                               // /login -> login.html
-  if (isFile(clean)) return file(res, clean, req.method);
+  if (isFile(clean)) return file(res, clean, req.method, req.headers['if-none-match']);
   send(res, 404, 'Not found');
 });
 

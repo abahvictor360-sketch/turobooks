@@ -26,6 +26,11 @@ server.listen(0, async () => {
     await t('no path traversal', async () => {
       for (const p of ['/../../etc/passwd', '/%2e%2e/%2e%2e/etc/passwd', '/app/..%2f..%2fetc%2fpasswd', '/%00']) assert.notStrictEqual((await get(port, p)).status, 200, p);
     });
+    await t('scripts are re-checked on every load; an unchanged file answers 304', async () => {
+      const r = await get(port, '/app/ledger.js'); assert.strictEqual(r.headers['cache-control'], 'no-cache'); assert.ok(r.headers.etag);
+      const again = (tag) => new Promise((ok) => http.get({ port, path: '/app/ledger.js', headers: { 'If-None-Match': tag } }, (x) => { x.resume(); ok(x.statusCode); }));
+      assert.strictEqual(await again(r.headers.etag), 304); assert.strictEqual(await again('W/"old"'), 200);
+    });
     await t('only GET and HEAD', async () => { assert.strictEqual((await get(port, '/', 'POST')).status, 405); assert.strictEqual((await get(port, '/', 'HEAD')).status, 200); });
     console.log(`${n} server tests passed`);
   } catch (e) { console.error('FAIL', e.message); process.exitCode = 1; }
