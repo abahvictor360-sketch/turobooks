@@ -5,6 +5,9 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const sel = (id, label, opts, v) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${opts.map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
 
+  /* Wiping a workspace is for Turobook admins on their own account only: with it, one subscription could be reused for business after business. */
+  const canReset = () => !!window.TUROBOOK_ADMIN && !new URLSearchParams(location.search).get('viewAs');
+
   function view() {
     const n = (k) => (data[k] || []).length;
     return `<div class="pagehead"><div><h1>Settings</h1><p class="sub-t">Business profile, currency and your data.</p></div></div>
@@ -18,10 +21,10 @@
       <p class="sub-t" style="margin-bottom:12px">${n('transactions')} transactions · ${n('journals')} journals · ${n('bank')} bank rows · ${n('vehicles')} vehicles · ${n('customers')} customers · ${n('suppliers')} suppliers · ${n('employees')} employees</p>
       <div class="actions"><button class="btn btn-secondary" data-st-export>Download backup (JSON)</button>
         <label class="btn btn-secondary" for="st-import">Restore from backup<input id="st-import" type="file" accept="application/json,.json" class="sr"></label></div>
-      <p class="note" style="margin-top:10px">Download a backup regularly and keep it somewhere safe.</p></section>
+      <p class="note" style="margin-top:10px">Download a backup regularly and keep it somewhere safe.</p></section>${canReset() ? `
     <section class="panel danger-zone" style="margin-top:14px" aria-labelledby="h-reset"><h2 id="h-reset">Reset data</h2>
       <p class="sub-t" style="margin-bottom:12px">Removes all transactions, journals, contacts and payroll. Your business profile and default accounts and tax codes are kept.</p>
-      <button class="btn btn-danger" data-st-reset>Reset all data…</button></section>`;
+      <button class="btn btn-danger" data-st-reset>Reset all data…</button></section>` : ''}`;
   }
 
   function confirmReset() {
@@ -60,7 +63,7 @@
         const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'turobook', version: 1, exportedAt: new Date().toISOString(), profile, data }, null, 2)], { type: 'application/json' }));
         el.download = `turobook-backup-${today()}.json`; el.click(); URL.revokeObjectURL(el.href);
       }
-      if (q('[data-st-reset]')) confirmReset();
+      if (q('[data-st-reset]') && canReset()) confirmReset();
     },
   });
 })();
