@@ -23,6 +23,9 @@ t('statement examples match the reports engine', () => {
   for (const s of ['$500.00', '−$100.00', '$400.00', '$387.00', '$13.00', '$0.00', 'Net refundable']) assert.ok(body.includes(s), s);
   assert.strictEqual(summary.clearing, 387);
 });
+t('the support phone number is the same everywhere and dials what it shows', () => {
+  ['index.html', 'pricing.html', 'app/support.js'].forEach((f) => { const found = [...fs.readFileSync(path.join(__dirname, '..', f), 'utf8').matchAll(/href="tel:([^"]+)">([^<]+)</g)]; assert.ok(found.length, f); found.forEach((m) => { assert.strictEqual(m[1], '+15068001429'); assert.strictEqual(m[2].replace(/ /g, ''), m[1]); }); });
+});
 t('pricing is no longer on the landing page, and the pricing page has it', () => {
   assert.ok(!/id="plans"/.test(html) && !/class="price"/.test(html), 'landing must not contain plan cards');
   assert.ok(html.includes('href="/pricing"')); assert.ok(!/href="[^"]*\.html/.test(html), 'links hide .html');

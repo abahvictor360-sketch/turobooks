@@ -321,3 +321,4 @@ td .bank-cat.acct{width:100%;min-width:140px}
 .msg-form .actions{margin-top:12px}
 @media(max-width:700px){.req{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.topbar .user{gap:6px}.topbar .user .btn{white-space:nowrap;padding-inline:10px}.topbar .avatar{display:none}}
+.sp-call{margin:6px 0 0}.sp-call a{color:var(--color-primary-strong);font-weight:700;white-space:nowrap;display:inline-block;padding:4px 2px}
