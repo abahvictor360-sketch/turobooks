@@ -60,7 +60,7 @@
   }
   function view() {
     setTimeout(() => { paint(true); load(); });
-    return `<div class="pagehead"><div><h1>Support</h1><p class="sub-t">${admin ? 'Messages from customers and from the home page.' : 'Send the Turobook team a message. Replies appear here.'}</p>${admin ? '' : '<p class="sp-call">Prefer to talk? Call <a href="tel:+15068001429">+1 506 800 1429</a></p>'}</div></div><section class="panel" id="support-box" aria-label="Messages"></section>`;
+    return `<div class="pagehead"><div><h1>Support</h1><p class="sub-t">${admin ? 'Messages from customers and from the home page.' : 'Send the Turobook team a message. Replies appear here.'}</p>${admin ? '' : '<p class="sp-call">You can also call <a href="tel:+15068001429">+1 506 800 1429</a> or email <a href="mailto:support@oasisorchardtechnologies.com">support@oasisorchardtechnologies.com</a></p>'}</div></div><section class="panel" id="support-box" aria-label="Messages"></section>`;
   }
 
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { support: view });

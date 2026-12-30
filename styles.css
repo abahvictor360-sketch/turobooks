@@ -395,3 +395,4 @@ h2{font-size:clamp(28px,4vw,40px);line-height:1.12;letter-spacing:-1.2px;font-we
 
 .support-call{text-align:center;margin:12px 0 0;font-weight:600}.support-call a,.foot-call a{color:var(--blue-d);font-weight:700;white-space:nowrap}
 .support-call a{display:inline-block;padding:6px 2px}.foot-call{margin:0;font-size:13px}
+.support-call a[href^=mailto],.foot-call a[href^=mailto]{white-space:normal;overflow-wrap:anywhere}
