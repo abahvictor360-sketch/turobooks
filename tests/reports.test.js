@@ -93,4 +93,12 @@ t('balance sheet: an accumulated depreciation account can be tied to the asset i
   assert.ok(b.balanced); assert.ok(!labels.includes('Other fixed assets'));
   assert.strictEqual(at('Total Motor Vehicles').amount, 950);
 });
+
+t('balance sheet: an unlinked accumulated depreciation account joins the only kind of fixed asset, listed after its cost', () => {
+  const A = [...L.DEFAULT_ACCOUNTS, { name: 'Dep account', type: 'Asset', subtype: 'Accumulated depreciation' }, { name: 'Opening equity', type: 'Equity' }];
+  const J = [{ ref: 'x', date: '2026-01-05', lines: [{ account: 'Vehicles', debit: 10000, credit: 0 }, { account: 'Dep account', debit: 0, credit: 1000 }, { account: 'Opening equity', debit: 0, credit: 9000 }] }];
+  const b = R.balanceSheet(J, A); const labels = b.rows.map((r) => r.label), at = (l) => b.rows.find((r) => r.label === l);
+  assert.ok(b.balanced); assert.ok(!labels.includes('Other fixed assets'));
+  assert.strictEqual(at('Total Motor Vehicles').amount, 9000); assert.ok(labels.indexOf('Vehicles') < labels.indexOf('Dep account'));
+});
 console.log(`\n${n} passed`);

@@ -14,9 +14,16 @@
   /* Where an account sits on the balance sheet. A saved `subtype` wins; otherwise it is worked out from the name. */
   const RE = { cash: /cash|bank|chequing|checking|savings|undeposited|clearing|turo receivable/i, ar: /receivable/i, otherCur: /prepaid|inventory|recoverable|deposit|input tax/i,
     veh: /vehicle|motor|\bcars?\b|automobile/i, equip: /equipment/i, furn: /furniture/i, loan: /loan|financ(e|ing)|mortgage|lease/i, accdep: /accumulated\s+depreciation|accum\.?\s*dep/i };
+  const isAcc = (a) => a.subtype === 'Accumulated depreciation' || ((a.subtype === 'Property, plant and equipment' || !a.subtype) && RE.accdep.test(a.name));
+  const ppeKey = (nm) => (RE.veh.test(nm) ? 'veh' : RE.equip.test(nm) ? 'equip' : RE.furn.test(nm) ? 'furn' : null);
   const assetClass = (a, all) => {
     const st = a.subtype;
-    if (st === 'Accumulated depreciation' || (st === 'Property, plant and equipment' || !st) && RE.accdep.test(a.name)) { const of = a.contraOf && all && all.find((x) => x.name === a.contraOf), nm = of ? of.name : a.name; return RE.veh.test(nm) ? 'veh' : RE.equip.test(nm) ? 'equip' : RE.furn.test(nm) ? 'furn' : 'fixed'; }   // sits in the same group as the asset it depreciates
+    if (isAcc(a)) {   // accumulated depreciation sits in the same group as the asset it depreciates: the one it is linked to, one its name points to, or the only kind of fixed asset there is
+      const of = a.contraOf && all && all.find((x) => x.name === a.contraOf); if (of && !isAcc(of)) return assetClass(of);
+      const k = ppeKey(a.name); if (k) return k;
+      if (all) { const kinds = new Set(); all.forEach((x) => { if (x !== a && x.type === 'Asset' && !isAcc(x)) { const c = assetClass(x); if (c === 'veh' || c === 'equip' || c === 'furn' || c === 'fixed') kinds.add(c); } }); if (kinds.size === 1) return [...kinds][0]; }
+      return 'fixed';
+    }
     if (st === 'Cash and cash equivalents') return 'cash'; if (st === 'Accounts receivable') return 'ar'; if (st === 'Other current asset') return 'otherCur';
     if (st === 'Property, plant and equipment') return RE.veh.test(a.name) ? 'veh' : RE.equip.test(a.name) ? 'equip' : RE.furn.test(a.name) ? 'furn' : 'fixed';
     if (st === 'Motor vehicles') return 'veh'; if (st === 'Office equipment') return 'equip'; if (st === 'Office furniture') return 'furn'; if (st === 'Other fixed asset') return 'fixed'; if (st === 'Other non-current asset') return 'otherNon';
@@ -43,7 +50,8 @@
     grp(2, 'Cash and Cash Equivalent', 'Total Cash and Cash Equivalent', cash, true); grp(2, 'Accounts Receivable (A/R)', 'Total Accounts Receivable (A/R)', ar, true);
     oc.forEach((a) => rows.push(accAt(2, a))); rows.push(total(1, 'Total Current Assets', [...cash, ...ar, ...oc]));
     rows.push(at(1, sec('Non-current Assets')));
-    const ppeGroups = [['Motor Vehicles', ac('veh')], ['Office Equipment', ac('equip')], ['Office Furniture', ac('furn')], ['Other fixed assets', ac('fixed')]].filter(([, l]) => l.length), ppe = ppeGroups.flatMap(([, l]) => l), non = ac('otherNon');
+    const costFirst = (l) => [...l.filter((a) => !isAcc(a)), ...l.filter(isAcc)];
+    const ppeGroups = [['Motor Vehicles', costFirst(ac('veh'))], ['Office Equipment', costFirst(ac('equip'))], ['Office Furniture', costFirst(ac('furn'))], ['Other fixed assets', costFirst(ac('fixed'))]].filter(([, l]) => l.length), ppe = ppeGroups.flatMap(([, l]) => l), non = ac('otherNon');
     if (ppe.length) { rows.push(at(2, sec('Property, plant and equipment'))); ppeGroups.forEach(([t, l]) => grp(3, t, 'Total ' + t, l)); rows.push(total(2, 'Total Property, plant and equipment', ppe)); }
     non.forEach((a) => rows.push(accAt(2, a))); rows.push(total(1, 'Total Non-current Assets', [...ppe, ...non]));
     const ta = sumOf(A, bal); rows.push(at(0, sub('Total Assets', ta, 'total')));
