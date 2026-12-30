@@ -62,7 +62,7 @@
       const sel = e.target; if (!sel.matches || !sel.matches('select') || sel.value !== NEW) return;
       const f = def.fields.find((x) => 'cf-' + x.key === sel.id); if (!f || !f.quickAdd) return;
       const prev = sel.dataset.prev || ''; sel.value = prev;
-      open(defs[f.quickAdd.id], null, null, (made) => {
+      open(defs[f.quickAdd.id], null, f.quickAdd.prefill ? f.quickAdd.prefill() : null, (made) => {
         const o = document.createElement('option'); o.value = o.textContent = made.name; sel.insertBefore(o, sel.querySelector(`option[value="${NEW}"]`));
         sel.value = made.name; sel.dataset.prev = made.name; sel.dispatchEvent(new Event('change', { bubbles: true })); sel.focus();
       });

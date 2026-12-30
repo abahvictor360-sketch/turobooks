@@ -6,6 +6,7 @@
   const refId = (p) => p + '-' + Date.now().toString(36).toUpperCase().slice(-6);
   const names = (list, label) => [['', `— Select ${label} —`], ...list.filter((x) => x.status !== 'Inactive').map((x) => [x.name, x.name])];
   const accts = (type) => data.accounts.filter((a) => a.type === type).map((a) => [a.name, acctLabel(a)]);
+  const costAccts = () => ['Expense', 'Asset'].map((g) => ({ group: g, options: accts(g) })).filter((g) => g.options.length);   // a bill can be a cost or something you now own
   const codes = (type) => data.taxCodes.filter((c) => c.active !== false && (c.appliesTo || []).includes(type)).map((c) => [c.code, `${c.code} · ${c.name} (${Number(c.rate).toFixed(2)}%)`]);
   const MODES = [['none', 'No tax'], ['exclusive', 'Tax excluded from amount'], ['inclusive', 'Tax included in amount']];
   const rateOf = (code) => (data.taxCodes.find((c) => c.code === code) || {}).rate || 0;
@@ -23,7 +24,7 @@
     if (t.paid || t.paidFrom) return 'Paid';
     return rec.dueDate && rec.dueDate < today() ? 'Overdue' : 'Open';
   }
-  const docAmount = (rec, kind) => { const t = rec.transactionId && txOf(rec.transactionId); return t ? (t.status === 'Posted' ? Math.abs(t.net) : sumLines(t, kind === 'invoice' ? 'income' : 'expense')) : rec.amount; };
+  const docAmount = (rec, kind) => { const t = rec.transactionId && txOf(rec.transactionId); return t ? (t.status === 'Posted' ? Math.abs(t.net) : kind === 'invoice' ? sumLines(t, 'income') : L.r2(sumLines(t, 'expense') + sumLines(t, 'asset'))) : rec.amount; };
   const dupRef = (list, ref, old) => (list.some((x) => (!old || x.id !== old.id) && x.reference === ref) ? 'That reference already exists.' : null);
 
   function actionBtns(rec, kind) {
@@ -48,12 +49,17 @@
       { key: 'party', label: 'Supplier', type: 'select', required: true, full: true, quickAdd: { id: 'suppliers', label: 'supplier' }, options: () => names(data.suppliers, 'supplier') },
       { key: 'vehicle', label: 'Vehicle (optional)', type: 'select', full: true, quickAdd: { id: 'vehicles', label: 'vehicle' }, options: () => names(data.vehicles, 'vehicle') },
       { key: 'description', label: 'Description', required: true, full: true, placeholder: 'Goods, services or transaction details' },
-      { key: 'account', label: 'Expense account', type: 'select', options: () => accts('Expense') }, { key: 'entered', label: 'Bill amount', type: 'number', min: 0.01, step: '0.01', required: true },
+      { key: 'account', label: 'Expense or asset account', type: 'select', quickAdd: { id: 'accounts', label: 'account', prefill: () => ({ type: 'Expense', subtype: 'Expenses', ...(usesCodes() ? { code: L.nextAccountCode(data.accounts, 'Expense') } : {}) }) }, options: costAccts }, { key: 'entered', label: 'Bill amount', type: 'number', min: 0.01, step: '0.01', required: true },
       { key: 'taxCode', label: 'Tax code', type: 'select', options: () => codes('Expense') }, { key: 'taxMode', label: 'Tax treatment', type: 'select', options: MODES }, { key: 'dueDate', label: 'Due date', type: 'date' }],
     preview,
-    validate: (o, old) => dupRef(data.bills, o.reference, old),
+    validate(o, old) {
+      const a = data.accounts.find((x) => x.name === o.account);
+      if (!a || !['Expense', 'Asset'].includes(a.type)) return 'Choose an expense or asset account for this bill.';
+      const c = data.taxCodes.find((x) => x.code === o.taxCode); if (c && Number(c.rate) > 0 && !(c.appliesTo || []).includes(a.type)) return `Tax code ${c.code} is not available for ${a.type.toLowerCase()} accounts. Change it on the Tax codes page or choose another.`;
+      return dupRef(data.bills, o.reference, old);
+    },
     normalize(o) {
-      o.reference = o.reference || refId('BILL'); const ln = line(o.description, 'expense', o.account, o);
+      o.reference = o.reference || refId('BILL'); const ln = line(o.description, L.kindOfAccount(data.accounts.find((x) => x.name === o.account)) || 'expense', o.account, o);
       const tx = { id: uid(), date: o.date, reference: o.reference, desc: o.description, type: 'Expense', transactionType: 'expense', supplier: o.party, vehicle: o.vehicle || '', source: 'Manual bill', revenue: 0, fees: 0, status: 'Pending review', lineItems: [ln] };
       data.transactions.push(tx); o.transactionId = tx.id; o.amount = L.calculateLine(ln).total;
     },

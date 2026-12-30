@@ -35,7 +35,8 @@
   }
   const clearingOf = (t, chosen) => (kindOf(t) === 'expense' && (chosen !== undefined ? chosen : t.paidFrom) ? (chosen !== undefined ? chosen : t.paidFrom) : CFG[kindOf(t)].clearing);
   const kindOf = (t) => (t.transactionType === 'expense' ? 'expense' : t.transactionType === 'sale' ? 'sale' : 'turo');
-  const total = (t, k) => L.r2((t.lineItems || []).filter((x) => x.kind === (k || 'expense')).reduce((a, x) => a + L.calculateLine(x).total, 0));
+  const total = (t, k) => L.r2((t.lineItems || []).filter((x) => x.kind === k).reduce((a, x) => a + L.calculateLine(x).total, 0));
+  const spent = (t) => L.r2(total(t, 'expense') + total(t, 'asset'));   // what a receipt or bill cost: expenses plus anything bought as an asset, tax included
   const num = (v) => Number(v) || 0;
   const pill = (st) => `<span class="pill ${st === 'Posted' ? 'ok' : st === 'Rejected' ? 'bad' : 'warn'}">${esc(st)}</span>`;
 
@@ -58,7 +59,7 @@
         ? (posted || !t.tripTotal
           ? `<td class="num">${posted ? money(t.revenue) : '—'}</td><td class="num">${posted ? money(t.fees) : '—'}</td><td class="num">${posted ? money(t.net) : '—'}</td>`
           : `<td class="num">${money(t.tripTotal)}</td><td class="num">${money(t.fees || 0)}</td><td class="num">${money(t.hostEarnings || L.r2(t.tripTotal - (t.fees || 0) - (t.feeTax || 0)))}</td>`)
-        : `<td class="num">${posted ? money(t.fees + (t.tax || 0)) : (total(t) ? money(total(t)) : '—')}</td>`;
+        : `<td class="num">${spent(t) ? money(spent(t)) : '—'}</td>`;
       return `<tr>${bulk ? TuroBulk.rowCell(t) : ''}<td>${esc(t.date)}</td><td>${esc(t.reference || '')}</td><td class="desc-cell" title="${esc(t.desc || '')}">${esc(t.desc || '')}</td><td>${esc(kind === 'sale' ? (t.customerName || '—') : (t.source || '—'))}</td>${cells}<td>${pill(t.status)}${settled}</td><td class="actions-cell">${act}${payBtn}</td></tr>`;
     }).join('');
     const head = kind === 'sale' ? '<th class="num">Amount</th>' : kind === 'turo' ? '<th class="num">Revenue</th><th class="num">Fees / costs</th><th class="num">Net</th>' : '<th class="num">Expense amount</th>';
@@ -85,14 +86,21 @@
   const codesFor = (kind) => data.taxCodes.filter((c) => c.active !== false && (c.appliesTo || []).includes(L.KIND_TYPE[kind]));
   const opts = (arr, sel) => arr.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
+  /* A line moved to another account: its type follows the account, and its tax code is kept when it applies to that type. */
+  function withAccount(x, a) {
+    if (!a) return x;
+    const kind = L.kindOfAccount(a) || x.kind, keep = codesFor(kind).some((c) => c.code === x.taxCode);
+    return { ...x, account: a.name, kind, ...(keep ? {} : { taxCode: 'NO-TAX', taxMode: 'none' }) };
+  }
   function lineRow(x = {}) {
-    const kind = x.kind || 'income', accs = accountsFor(kind), codes = codesFor(kind);
-    const acc = accs.some((a) => a.name === x.account) ? x.account : (accs[0] && accs[0].name) || '';
+    const kind = x.kind || 'income', accs = accountsFor(kind), codes = codesFor(kind), pick = kind === 'asset' || kind === 'liability';   // no safe default for these: the first one is the bank account
+    const acc = accs.some((a) => a.name === x.account) ? x.account : pick ? '' : (accs[0] && accs[0].name) || '';
+    const groups = L.sideKinds(kind).map((k) => [L.KIND_TYPE[k], accountsFor(k)]).filter(([, l]) => l.length);
     const code = x.taxCode && codes.some((c) => c.code === x.taxCode) ? x.taxCode : 'NO-TAX';
     return `<tr class="li">
       <td><input class="li-name" aria-label="Line item" value="${esc(x.name || '')}" placeholder="e.g. Trip earnings"></td>
       <td><select class="li-kind" aria-label="Type">${opts(KINDS, kind)}</select></td>
-      <td><select class="li-account" aria-label="Account">${opts(accs.map((a) => [a.name, acctLabel(a)]), acc)}<option value="__new">+ Add new account…</option></select></td>
+      <td><select class="li-account" aria-label="Account">${acc ? '' : '<option value="">Choose account…</option>'}${groups.map(([g, l]) => `<optgroup label="${esc(g)}">${opts(l.map((a) => [a.name, acctLabel(a)]), acc)}</optgroup>`).join('')}<option value="__new">+ Add new account…</option></select></td>
       <td><input class="li-amount num-in" aria-label="Amount" type="number" min="0" step="0.01" value="${x.amount ?? ''}"></td>
       <td><select class="li-code" aria-label="Tax code">${opts(codes.map((c) => [c.code, c.code]), code)}</select></td>
       <td><select class="li-mode" aria-label="Tax treatment">${opts(MODES, x.taxMode || 'none')}</select></td>
@@ -110,9 +118,9 @@
   }
   function addAccountInline(kind, done, opts = {}) {
     let type = L.KIND_TYPE[kind], codes = usesCodes(), code = codes ? L.nextAccountCode(data.accounts, type) : '';
-    const kinds = opts.all ? L.ACCOUNT_KINDS : opts.chooser ? L.ACCOUNT_KINDS.filter(([g]) => g === 'Asset' || g === 'Liability') : L.ACCOUNT_KINDS.filter(([g]) => g === type);
+    const kinds = opts.all ? L.ACCOUNT_KINDS : opts.types ? L.ACCOUNT_KINDS.filter(([g]) => opts.types.includes(g)) : opts.chooser ? L.ACCOUNT_KINDS.filter(([g]) => g === 'Asset' || g === 'Liability') : L.ACCOUNT_KINDS.filter(([g]) => g === type);
     const m = document.createElement('dialog'); m.className = 'dlg dlg-sm'; m.setAttribute('aria-labelledby', 'na-title');
-    m.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="na-title">${opts.all ? 'New account' : opts.chooser ? 'New account to pay from' : `New ${esc(type.toLowerCase())} account`}</h2><button type="button" class="btn-ghost" data-na-cancel aria-label="Close">${icon('x')}</button></div>
+    m.innerHTML = `<form method="dialog" class="dlg-body" novalidate><div class="dlg-head"><h2 id="na-title">${opts.all || opts.types ? 'New account' : opts.chooser ? 'New account to pay from' : `New ${esc(type.toLowerCase())} account`}</h2><button type="button" class="btn-ghost" data-na-cancel aria-label="Close">${icon('x')}</button></div>
       <div class="field full" style="margin-bottom:10px"><label for="na-kind">Account type</label><select id="na-kind">${kinds.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>
       <p class="note" style="margin-bottom:10px" id="na-note">Added to your chart of accounts as type <b>${esc(type)}</b>.</p>
       <div class="fieldgrid">${codes ? `<div class="field"><label for="na-code">Account code (optional)</label><input id="na-code" value="${esc(code)}"></div>` : ''}
@@ -123,6 +131,7 @@
     let saved = null;
     const kindSel = m.querySelector('#na-kind'), note = () => { m.querySelector('#na-note').innerHTML = `Added to your chart of accounts under <b>${esc(kindSel.selectedOptions[0].textContent)}</b>.`; };
     const pick = () => { type = L.typeOfSub(kindSel.value) || type; note(); const ci = m.querySelector('#na-code'); if (ci) ci.value = L.nextAccountCode(data.accounts, type); };
+    if (opts.types) kindSel.value = L.ACCOUNT_KINDS.find(([g]) => g === type)[1][0][0];   // start on the line's own type
     kindSel.addEventListener('change', pick); pick();
     const save = () => {
       const c = codes ? m.querySelector('#na-code').value.trim() : '', n = m.querySelector('#na-name').value.trim(), e = m.querySelector('#na-err');
@@ -233,10 +242,14 @@
         addAccountInline(kind, (acc) => {
           const x = readLines(d)[[...d.querySelectorAll('tr.li')].indexOf(tr)];
           const row = d.querySelectorAll('tr.li')[[...d.querySelectorAll('tr.li')].indexOf(tr)]; if (!row) return;
-          row.outerHTML = lineRow({ ...x, account: acc ? acc.name : prev, taxCode: x.taxCode });
+          row.outerHTML = lineRow(withAccount({ ...x, account: prev }, acc));
           refresh(d); const r2 = [...d.querySelectorAll('tr.li .li-account')].find((el) => el.value === (acc ? acc.name : prev)); if (r2) r2.focus();
-        });
+        }, { types: L.sideKinds(kind).map((k) => L.KIND_TYPE[k]) });
         return;
+      }
+      if (tr && e.target.classList.contains('li-account')) {   // the line's type follows the account chosen
+        const i = [...d.querySelectorAll('tr.li')].indexOf(tr), x = readLines(d)[i], a = data.accounts.find((k) => k.name === e.target.value);
+        if (a && L.kindOfAccount(a) !== x.kind) { tr.outerHTML = lineRow(withAccount(x, a)); refresh(d); d.querySelectorAll('tr.li')[i].querySelector('.li-account').focus(); return; }
       }
       if (tr && e.target.classList.contains('li-code')) { const c = data.taxCodes.find((k) => k.code === e.target.value); if (c) tr.querySelector('.li-mode').value = c.treatment || 'none'; }
       refresh(d);
@@ -299,11 +312,11 @@
   /* Bills & Expenses → Expenses: every expense in one list (the receipts page above is where files are uploaded). */
   function expenseList() {
     const all = data.transactions.filter((t) => kindOf(t) === 'expense').slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
-    const amt = (t) => (t.status === 'Posted' ? L.r2((t.fees || 0) + (t.tax || 0)) : total(t));
+    const amt = spent;
     const live = all.filter((t) => t.status !== 'Rejected'), posted = all.filter((t) => t.status === 'Posted'), month = today().slice(0, 7), year = today().slice(0, 4);
     const sum = (rows) => L.r2(rows.reduce((a, t) => a + amt(t), 0));
     const rows = all.map((t) => {
-      const accts = [...new Set((t.lineItems || []).filter((x) => x.kind === 'expense').map((x) => x.account).filter(Boolean))].join(', ');
+      const accts = [...new Set((t.lineItems || []).filter((x) => x.kind === 'expense' || x.kind === 'asset').map((x) => x.account).filter(Boolean))].join(', ');
       let act = t.status === 'Rejected' ? `<button class="btn btn-secondary btn-sm" data-restore="${esc(t.id)}">Restore</button>` : `<button class="btn btn-secondary btn-sm" data-review="${esc(t.id)}">${t.status === 'Posted' ? 'Edit' : 'Review'}</button>`;
       act += delBtn(t);
       return `<tr><td>${esc(t.date)}</td><td>${esc(t.supplier || '—')}</td><td class="desc-cell" title="${esc(t.desc || '')}">${esc(t.desc || '')}</td><td>${esc(accts || '—')}</td><td class="num">${amt(t) ? money(amt(t)) : '—'}</td><td>${pill(t.status)}${t.paid || (t.status === 'Posted' && t.paidFrom) ? ' <span class="pill ok">Paid</span>' : ''}</td><td>${act}</td></tr>`;

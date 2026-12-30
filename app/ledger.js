@@ -41,6 +41,9 @@
     .sort((a, b) => (b.name === 'Business bank account') - (a.name === 'Business bank account'));
   const KIND_TYPE = { income: 'Income', expense: 'Expense', asset: 'Asset', liability: 'Liability' };
   const isDebitKind = (k) => k === 'expense' || k === 'asset';
+  /** Line types that sit on the same side as `kind`, itself first: a line can move between these without turning money out into money in. */
+  const sideKinds = (kind) => { const side = isDebitKind(kind) ? ['expense', 'asset'] : ['income', 'liability']; return [kind, ...side.filter((k) => k !== kind)]; };
+  const kindOfAccount = (a) => (a && Object.keys(KIND_TYPE).find((k) => KIND_TYPE[k] === a.type)) || '';
 
   /** One line item -> base, tax, total. taxMode: exclusive | inclusive | none. */
   function calculateLine(x) {
@@ -218,6 +221,6 @@
     return String(n);
   }
   const accountLabel = (a, useCodes) => (useCodes !== false && a.code ? `${a.code} · ${a.name}` : a.name);
-  const api = { buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
+  const api = { sideKinds, kindOfAccount, buildBankCategorize, nextAccountCode, accountLabel, planTuroPosting, SYSTEM_ACCOUNTS, accountBalances, buildPayment, buildManualJournal, buildBankMatch, r2, DEFAULT_ACCOUNTS, DEFAULT_TAX_CODES, KIND_TYPE, ACCOUNT_KINDS, bankAccounts, SUB_ALIAS, typeOfSub, subOf, isDebitKind, calculateLine, summarize, buildJournal, linesFromTuro, turoChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ledger = api;
 })(typeof window !== 'undefined' ? window : globalThis);

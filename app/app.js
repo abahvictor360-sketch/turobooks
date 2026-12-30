@@ -96,7 +96,7 @@ function dashboard() {
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const rows = data.transactions.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map((t) => {
-    const amt = t.revenue ? t.revenue : -t.fees;
+    const amt = t.revenue || -t.fees || t.net || 0;
     const cls = t.status === 'Posted' ? 'ok' : 'warn';
     return `<tr><td>${esc(t.date)}</td><td class="wrap-cell">${esc(t.desc)}</td><td>${esc(t.type)}</td><td class="num">${money(amt)}</td><td><span class="pill ${cls}">${esc(t.status)}</span></td></tr>`;
   }).join('');

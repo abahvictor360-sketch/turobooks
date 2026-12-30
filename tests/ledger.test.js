@@ -146,4 +146,12 @@ t('account types: Property, plant and equipment has Cost and Accumulated depreci
   assert.strictEqual(L.subOf({ type: 'Asset', name: 'Accumulated Depreciation - trucks' }), 'Accumulated depreciation');
   assert.strictEqual(L.subOf({ type: 'Asset', name: 'Trucks', subtype: 'Property, plant and equipment' }), 'Property, plant and equipment');
 });
+t('line types follow the account, and stay on the same side of the entry', () => {
+  assert.deepStrictEqual(L.sideKinds('expense'), ['expense', 'asset']); assert.deepStrictEqual(L.sideKinds('asset'), ['asset', 'expense']); assert.deepStrictEqual(L.sideKinds('income'), ['income', 'liability']);
+  assert.strictEqual(L.kindOfAccount({ type: 'Asset' }), 'asset'); assert.strictEqual(L.kindOfAccount({ type: 'Equity' }), ''); assert.strictEqual(L.kindOfAccount(undefined), '');
+});
+t('an asset bought on a receipt debits the asset, recovers the tax and credits the bank', () => {
+  const { journal } = L.buildJournal('E9', 'd', 'x', [{ name: 'Lift', kind: 'asset', account: 'Equipment', amount: 1000, taxCode: 'HST-13', taxMode: 'exclusive', rate: 13 }], L.DEFAULT_TAX_CODES, 'Business bank account');
+  const by = Object.fromEntries(journal.lines.map((l) => [l.account, l.debit - l.credit])); assert.deepStrictEqual(by, { 'Business bank account': -1130, Equipment: 1000, 'HST recoverable': 130 });
+});
 console.log(`\n${n} passed`);
