@@ -118,3 +118,27 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     btn.disabled = false; btn.textContent = 'Keep me posted';
   });
 })();
+
+/* ---------- Home page support form: saved to turobook_support_requests, which only Turobook admins can read ---------- */
+(function () {
+  const form = document.getElementById('supportForm'); if (!form) return;
+  const msg = document.getElementById('sf-msg'), btn = form.querySelector('button[type=submit]'), cfg = window.TUROBOOK_CONFIG || {}, el = (n) => form.elements[n];
+  const say = (t, ok) => { msg.textContent = t; msg.className = 'sf-msg ' + (ok ? 'ok' : 'bad'); };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = el('email').value.trim(), body = el('body').value.trim(), name = el('name').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say('Enter a valid email address so we can reply.'); el('email').focus(); return; }
+    if (!body) { say('Write your message first.'); el('body').focus(); return; }
+    const sent = () => { form.reset(); say('Thank you. Your message was sent and we will reply by email.', true); };
+    if (el('site').value) { sent(); return; }                 // only bots fill the hidden field
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) { say('Support messages are not switched on yet.'); return; }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const res = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/turobook_support_requests', { method: 'POST',
+        headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ email, name: name || null, body }) });
+      if (res.ok) sent();
+      else { const x = await res.json().catch(() => ({})); say(x.code === 'P0001' ? x.message : 'Your message was not sent. Please try again later.'); }
+    } catch { say('We could not reach the server. Check your connection and try again.'); }
+    btn.disabled = false; btn.textContent = 'Send message';
+  });
+})();

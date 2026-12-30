@@ -7,7 +7,7 @@
    With neither, the scripts load straight away and the app keeps using localStorage (see `localRepo` in app.js). */
 (function () {
   const SELF = document.currentScript && document.currentScript.src;   // page scripts load next to this file, whatever URL the page was opened at (/app or /app/)
-  const PAGE_SCRIPTS = ['transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'pdf.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'billing.js', 'settings.js', 'app.js'];
+  const PAGE_SCRIPTS = ['transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'pdf.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'billing.js', 'settings.js', 'support.js', 'app.js'];
   const LOCAL_KEY = 'turobook.v2';
   const cfg = window.TUROBOOK_CONFIG || {};
 
@@ -36,7 +36,7 @@
   const fatal = (msg) => screen(`<h1>Can't open your books</h1><p class="err" role="alert">${esc(msg)}</p><button class="btn btn-secondary" type="button" onclick="location.reload()">Try again</button>`);
 
   /* Signed-out visitors use the login page (login.html, signup.html, reset.html share this session). */
-  function toLogin() { location.replace('/login?next=' + encodeURIComponent('/app/' + location.search)); }
+  function toLogin() { location.replace('/login?next=' + encodeURIComponent('/app/' + location.search + location.hash)); }
 
   /* ---------- Backends: same small interface, so the boot below does not care which one is in use ---------- */
   function phpBackend() {
@@ -89,6 +89,11 @@
         const list = await sb.rpc('turobook_admin_users'); const who = (!list.error && (list.data || []).find((u) => u.owner === owner)) || { email: owner };
         return { row, email: who.email };
       },
+      support: (userId) => ({ userId,
+        async list(owner) { let q = sb.from('turobook_support_messages').select('id,owner,from_admin,body,created_at').order('id', { ascending: false }).limit(1000); if (owner) q = q.eq('owner', owner); return must(await q) || []; },
+        async send(owner, fromAdmin, body) { must(await sb.from('turobook_support_messages').insert({ owner, from_admin: fromAdmin, body })); },
+        async requests() { return must(await sb.from('turobook_support_requests').select('id,email,name,body,done,created_at').order('id', { ascending: false }).limit(200)) || []; },
+        async setDone(id, done) { must(await sb.from('turobook_support_requests').update({ done }).eq('id', id)); } }),
       adminUsers: () => sb.rpc('turobook_admin_users'),
       async signOut() { await sb.auth.signOut(); },
       onSignedOut(cb) { sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') cb(); }); },
@@ -202,6 +207,7 @@
       window.TUROBOOK_ADMIN = { userId, listUsers: () => B.adminUsers(),
         viewUrl: (owner) => `${location.pathname}?viewAs=${encodeURIComponent(owner)}#/dashboard` };
     }
+    if (B.support) window.TUROBOOK_SUPPORT = B.support(userId);
     const auth = document.getElementById('auth'); if (auth) auth.remove();
     appEl.hidden = false;
     try { await loadPageScripts(isAdmin ? ['admin.js'] : []); } catch (e) { return fatal(e.message); }
@@ -214,7 +220,9 @@
     if (user) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary btn-sm'; b.textContent = 'Sign out';
       b.title = `Signed in as ${email}`; b.onclick = () => window.TUROBOOK_REPO.signOut();
+      if (window.TUROBOOK_SUPPORT && !window.TUROBOOK_REPO.readOnly) { const h = document.createElement('a'); h.id = 'supportBtn'; h.className = 'help-btn'; h.href = '#/support'; h.title = 'Support'; h.setAttribute('aria-label', 'Support'); h.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>'; user.appendChild(h); }
       user.appendChild(b);
+      if (window.TB_SUPPORT_BADGE) window.TB_SUPPORT_BADGE();
     }
   }
 

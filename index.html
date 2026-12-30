@@ -34,6 +34,7 @@
         <li><a href="#modules">Modules</a></li>
         <li><a href="/pricing">Pricing</a></li>
         <li><a href="#faq">FAQ</a></li>
+        <li><a href="#support">Support</a></li>
       </ul>
       <div class="nav-actions">
         <a class="btn btn-outline" href="/login">Log in</a>
@@ -263,6 +264,21 @@
       </div>
     </section>
 
+    <!-- SUPPORT -->
+    <section class="section narrow" id="support">
+      <h2><span class="dark">Need help?</span> <span class="grey">Talk to Us</span></h2>
+      <p class="section-sub">Already have an account? <a href="/app/#/support">Open support in Turobook</a> to message us and see our replies.</p>
+      <form class="support-form glass" id="supportForm" novalidate>
+        <div class="sf-row"><div><label for="sf-name">Your name (optional)</label><input id="sf-name" name="name" maxlength="120" autocomplete="name"></div>
+          <div><label for="sf-email">Email address</label><input id="sf-email" name="email" type="email" required maxlength="254" autocomplete="email" aria-describedby="sf-msg"></div></div>
+        <label for="sf-body">How can we help?</label><textarea id="sf-body" name="body" rows="5" maxlength="4000" required aria-describedby="sf-msg"></textarea>
+        <p class="sf-hp" aria-hidden="true"><label for="sf-site">Leave this empty</label><input id="sf-site" name="site" tabindex="-1" autocomplete="off"></p>
+        <p id="sf-msg" class="sf-msg" role="status" aria-live="polite"></p>
+        <button class="btn btn-primary" type="submit">Send message</button>
+        <p class="sf-fine">We reply by email and only use your address for that. Please don't send passwords or card numbers.</p>
+      </form>
+    </section>
+
     <!-- FINAL CTA -->
     <section class="final" id="cta">
       <div class="final-card">
@@ -292,7 +308,7 @@
 
   <footer class="footer">
     <a class="logo" href="#top" aria-label="Turobook home"><img class="logo-mark" src="/logo.svg" alt="" width="30" height="30"><span>Turobook</span></a>
-    <ul><li><a href="#product">Product</a></li><li><a href="#how">How it works</a></li><li><a href="#accounting">Accounting</a></li><li><a href="/pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li><li><a href="/login">Log in</a></li><li><a href="/signup">Sign up</a></li></ul>
+    <ul><li><a href="#product">Product</a></li><li><a href="#how">How it works</a></li><li><a href="#accounting">Accounting</a></li><li><a href="/pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li><li><a href="#support">Support</a></li><li><a href="/login">Log in</a></li><li><a href="/signup">Sign up</a></li></ul>
     <small>© 2026 Turobook. Prototype. Not connected to Turo or a bank.</small>
   </footer>
 </div>

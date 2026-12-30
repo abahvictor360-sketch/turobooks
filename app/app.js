@@ -81,6 +81,7 @@ function renderNav() {
     : link(n)).join('');
   document.getElementById('nav').innerHTML = html;
   document.getElementById('nav-admin').innerHTML = ADMIN.map((n) => link(n)).join('');
+  if (window.TB_SUPPORT_BADGE) window.TB_SUPPORT_BADGE();
 }
 
 /* What a transaction still waiting for review is worth: what its lines add up to, else the total read from the receipt. */
@@ -314,7 +315,7 @@ const VIEWS = Object.assign({ dashboard, documents }, window.TB_VIEWS || {});
 const view = document.getElementById('view');
 function route() {
   const id = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
-  const gated = window.TUROBOOK_BILLING && (window.TUROBOOK_CONFIG || {}).requireSubscription && !window.TUROBOOK_LIVE && !window.TUROBOOK_BILLING.isAdmin && id !== 'billing' && id !== 'settings';
+  const gated = window.TUROBOOK_BILLING && (window.TUROBOOK_CONFIG || {}).requireSubscription && !window.TUROBOOK_LIVE && !window.TUROBOOK_BILLING.isAdmin && id !== 'billing' && id !== 'settings' && id !== 'support';
   view.innerHTML = gated ? VIEWS.billing() : PAYROLL_IDS.includes(id) && !hasPayroll() ? payrollLocked() : (VIEWS[id] || (() => soon(id)))();
   const wsCard = document.querySelector('.sidebar .workspace, .workspace'); if (wsCard) wsCard.hidden = id === 'admin';   // the Admin page is not about one business's books
   document.getElementById('crumb').textContent = TITLES[id] || 'Dashboard';

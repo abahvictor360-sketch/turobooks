@@ -306,3 +306,18 @@ td .bank-cat.acct{width:100%;min-width:140px}
 .stat-btn:focus-visible{outline:3px solid #93b4ff;outline-offset:2px}
 .pend-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--color-line)}
 .pend-item:first-child{border-top:0}.pend-item b{overflow-wrap:anywhere}.pend-amt{font-variant-numeric:tabular-nums}
+
+/* Support */
+.help-btn{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color:var(--color-primary-strong);background:rgba(255,255,255,.7);border:1px solid rgba(37,99,235,.3)}
+.help-btn:focus-visible{outline:3px solid #93b4ff;outline-offset:2px}
+.help-btn.has-new::after{content:"";position:absolute;top:-1px;right:-1px;width:10px;height:10px;border-radius:50%;background:#d13b3b;border:2px solid #fff}
+.msgs{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:10px;max-height:52vh;overflow-y:auto}
+.msg{max-width:min(85%,560px);justify-self:start;padding:10px 14px;border-radius:14px;background:#eef3fa}
+.msg.mine{justify-self:end;background:var(--color-primary-soft)}
+.msg p,.req-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.msg small{color:var(--color-muted)}
+.req{grid-template-columns:minmax(0,1fr) auto}.req-body{margin-top:6px}
+.msg-form textarea{width:100%;padding:12px 14px;border:1px solid #c3cfe2;border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:16px;resize:vertical}
+.msg-form textarea:focus-visible{outline:3px solid #93b4ff;outline-offset:1px}
+.msg-form .actions{margin-top:12px}
+@media(max-width:700px){.req{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.topbar .user{gap:6px}.topbar .user .btn{white-space:nowrap;padding-inline:10px}.topbar .avatar{display:none}}
