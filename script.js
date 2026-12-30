@@ -136,7 +136,11 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     try {
       const res = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/turobook_support_requests', { method: 'POST',
         headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ email, name: name || null, body }) });
-      if (res.ok) sent();
+      if (res.ok) {
+        sent();                                                 // saved; the email alert to the team is separate and may fail quietly
+        const fn = 'turobook-support-notify';
+        fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/functions/v1/' + ((cfg.functionSlugs || {})[fn] || fn), { method: 'POST', keepalive: true, headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+      }
       else { const x = await res.json().catch(() => ({})); say(x.code === 'P0001' ? x.message : 'Your message was not sent. Please try again later.'); }
     } catch { say('We could not reach the server. Check your connection and try again.'); }
     btn.disabled = false; btn.textContent = 'Send message';

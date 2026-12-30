@@ -17,7 +17,11 @@
   const threads = () => { const m = new Map(); msgs.forEach((x) => { if (!m.has(x.owner)) m.set(x.owner, []); m.get(x.owner).push(x); }); return [...m].map(([owner, list]) => ({ owner, list, last: list[list.length - 1], waiting: !list[list.length - 1].from_admin })).sort((a, b) => b.waiting - a.waiting || b.last.id - a.last.id); };
   const unread = () => (admin ? threads().filter((t) => t.waiting).length + requests.filter((r) => !r.done).length : msgs.filter((x) => x.from_admin && x.id > seen()).length);
 
+  /* The line under Needs attention on the dashboard. */
+  const attn = () => { const n = unread(); return n ? `<div class="attn-item">${icon('help')}<span><b>${n} support message${n > 1 ? 's' : ''}</b> ${admin ? (n > 1 ? 'are' : 'is') + ' waiting for a reply.' : 'from the Turobook team.'}</span><a class="btn btn-secondary" href="#/support">Open</a></div>` : ''; };
+  window.TB_SUPPORT_ATTN = attn;
   function badge() {
+    const at = document.getElementById('attn-support'); if (at) at.innerHTML = attn();
     const n = unread(), a = document.querySelector('.nav a[data-id="support"]'), top = document.getElementById('supportBtn');
     if (a) { let b = a.querySelector('.nav-badge'); if (n && !b) { b = document.createElement('span'); b.className = 'pill warn nav-badge'; a.appendChild(b); } if (b) { b.textContent = n; b.hidden = !n; } }
     if (top) { top.classList.toggle('has-new', !!n); top.setAttribute('aria-label', n ? `Support, ${n} new` : 'Support'); }
@@ -44,7 +48,7 @@
     const list = threads();
     if (open) { const t = list.find((x) => x.owner === open); return `${err}<p><button type="button" class="linkbtn" data-sp-back>← All messages</button></p><h2>${esc(who(open))}</h2><ul class="msgs">${bubbles(t ? t.list : [], true)}</ul>${form(open, 'Reply to customer')}`; }
     const reqs = requests.slice().sort((a, b) => a.done - b.done || b.id - a.id);
-    return `${err}<h2>From customers</h2>${list.length ? `<div class="pend">${list.map((t) => `<div class="pend-item"><div><b>${esc(who(t.owner))}</b> ${t.waiting ? '<span class="pill warn">Needs a reply</span>' : '<span class="pill ok">Replied</span>'}<div class="note">${when(t.last.created_at)} · ${esc(t.last.body.slice(0, 120))}</div></div><span></span><button type="button" class="btn btn-secondary btn-sm" data-sp-open="${esc(t.owner)}">Open</button></div>`).join('')}</div>` : '<p class="sub-t">No messages yet.</p>'}
+    return `${err}<div class="sp-alerts"><p class="note" id="sp-alert-note" role="status">New messages are also emailed to the support address once email alerts are set up.</p><button type="button" class="btn btn-secondary btn-sm" data-sp-test>Send test email</button></div><h2>From customers</h2>${list.length ? `<div class="pend">${list.map((t) => `<div class="pend-item"><div><b>${esc(who(t.owner))}</b> ${t.waiting ? '<span class="pill warn">Needs a reply</span>' : '<span class="pill ok">Replied</span>'}<div class="note">${when(t.last.created_at)} · ${esc(t.last.body.slice(0, 120))}</div></div><span></span><button type="button" class="btn btn-secondary btn-sm" data-sp-open="${esc(t.owner)}">Open</button></div>`).join('')}</div>` : '<p class="sub-t">No messages yet.</p>'}
       <h2 style="margin-top:22px">From the home page</h2>${reqs.length ? `<div class="pend">${reqs.map((r) => `<div class="pend-item req"><div><b>${esc(r.name || r.email)}</b> ${r.done ? '<span class="pill ok">Done</span>' : '<span class="pill warn">New</span>'}<div class="note">${esc(r.email)} · ${when(r.created_at)}</div><p class="req-body">${esc(r.body)}</p></div>
         <div class="actions"><a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('Your message to Turobook')}">Reply by email</a><button type="button" class="btn btn-secondary btn-sm" data-sp-done="${r.id}">${r.done ? 'Mark as new' : 'Mark done'}</button></div></div>`).join('')}</div>` : '<p class="sub-t">No messages yet.</p>'}`;
   }
@@ -67,6 +71,12 @@
   (window.TB_HOOKS = window.TB_HOOKS || []).push({ async click(e) {
     const b = e.target.closest('button'); if (!b || !here()) return;
     if (b.hasAttribute('data-sp-retry')) load();
+    if (b.hasAttribute('data-sp-test')) {
+      const note = (m, bad) => { const n = document.getElementById('sp-alert-note'); if (n) { n.textContent = m; n.classList.toggle('err', !!bad); } };
+      b.disabled = true; note('Sending…');
+      try { await S.alert(true); note('Test email sent. Check the support inbox, and the spam folder.'); } catch (x) { note('Not sent: ' + x.message, true); }
+      b.disabled = false;
+    }
     if (b.hasAttribute('data-sp-back')) { open = null; paint(true); }
     if (b.dataset.spOpen) { open = b.dataset.spOpen; paint(true); }
     if (b.dataset.spDone) { const r = requests.find((x) => String(x.id) === b.dataset.spDone); b.disabled = true; try { await S.setDone(r.id, !r.done); r.done = !r.done; paint(true); badge(); } catch { b.disabled = false; toast('That could not be saved. Try again'); } }

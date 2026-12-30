@@ -147,7 +147,7 @@ function dashboard() {
     </section>
   </div>
   <section class="panel" style="margin-top:14px" aria-labelledby="h-attn"><h2 id="h-attn">Needs attention</h2>
-    <div class="attn">${attention.length ? attention.join('') : `<div class="attn-item ok">${icon('check')}<span>Nothing needs your attention.</span></div>`}</div>
+    <div class="attn"><div id="attn-support">${window.TB_SUPPORT_ATTN ? window.TB_SUPPORT_ATTN() : ''}</div>${attention.length ? attention.join('') : `<div class="attn-item ok">${icon('check')}<span>Nothing needs your attention.</span></div>`}</div>
   </section>`;
 }
 function payrollLocked() {

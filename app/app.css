@@ -323,3 +323,5 @@ td .bank-cat.acct{width:100%;min-width:140px}
 @media(max-width:480px){.topbar .user{gap:6px}.topbar .user .btn{white-space:nowrap;padding-inline:10px}.topbar .avatar{display:none}}
 .sp-call{margin:6px 0 0}.sp-call a{color:var(--color-primary-strong);font-weight:700;white-space:nowrap;display:inline-block;padding:4px 2px}
 .sp-call a[href^=mailto]{white-space:normal;overflow-wrap:anywhere}
+.sp-alerts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-bottom:16px}.sp-alerts .note{margin:0;flex:1 1 260px}
+#attn-support:empty{display:none}#attn-support:not(:empty)~.attn-item.ok{display:none}

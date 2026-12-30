@@ -6,7 +6,7 @@ const strip = (src) => src.replace(/^import\s[\s\S]*?from\s+['"][^'"]+['"];?\s*$
 const shared = ['billing.js', 'stripe-admin.js', 'http.js'].map((f) => `// ---- shared/${f} ----\n${strip(fs.readFileSync(path.join(fn, '_shared', f), 'utf8'))}`).join('\n');
 fs.mkdirSync(out, { recursive: true });
 for (const name of fs.readdirSync(fn).filter((n) => n.startsWith('turobook-'))) {
-  const body = strip(fs.readFileSync(path.join(fn, name, 'index.ts'), 'utf8'));
-  fs.writeFileSync(path.join(out, name + '.ts'), `// ${name}: single-file build for the Supabase dashboard editor (generated; edit supabase/functions instead).\n${shared}\n// ---- ${name} ----\n${body}`);
+  const src = fs.readFileSync(path.join(fn, name, 'index.ts'), 'utf8'), body = strip(src), uses = src.includes('../_shared/');
+  fs.writeFileSync(path.join(out, name + '.ts'), `// ${name}: single-file build for the Supabase dashboard editor (generated; edit supabase/functions instead).\n${uses ? shared + '\n' : ''}// ---- ${name} ----\n${body}`);
 }
 console.log('built', fs.readdirSync(out).join(', '));

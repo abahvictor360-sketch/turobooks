@@ -91,7 +91,9 @@
       },
       support: (userId) => ({ userId,
         async list(owner) { let q = sb.from('turobook_support_messages').select('id,owner,from_admin,body,created_at').order('id', { ascending: false }).limit(1000); if (owner) q = q.eq('owner', owner); return must(await q) || []; },
-        async send(owner, fromAdmin, body) { must(await sb.from('turobook_support_messages').insert({ owner, from_admin: fromAdmin, body })); },
+        async send(owner, fromAdmin, body) { must(await sb.from('turobook_support_messages').insert({ owner, from_admin: fromAdmin, body })); if (!fromAdmin) this.alert().catch(() => {}); },   // the message is saved either way
+        alert(test) { const s = (window.TUROBOOK_CONFIG && window.TUROBOOK_CONFIG.functionSlugs) || {}, fn = 'turobook-support-notify';
+          return sb.functions.invoke(s[fn] || fn, { body: test ? { test: true } : {} }).then(async ({ error }) => { if (!error) return; let m = ''; try { m = (await error.context.json()).error; } catch { /* no body */ } throw new Error(m || 'The alert service did not answer. Deploy the turobook-support-notify function first.'); }); },
         async requests() { return must(await sb.from('turobook_support_requests').select('id,email,name,body,done,created_at').order('id', { ascending: false }).limit(200)) || []; },
         async setDone(id, done) { must(await sb.from('turobook_support_requests').update({ done }).eq('id', id)); } }),
       adminUsers: () => sb.rpc('turobook_admin_users'),
