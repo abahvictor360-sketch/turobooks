@@ -27,7 +27,7 @@ t('the support phone number is the same everywhere and dials what it shows', () 
   ['index.html', 'pricing.html', 'app/support.js'].forEach((f) => { const found = [...fs.readFileSync(path.join(__dirname, '..', f), 'utf8').matchAll(/href="tel:([^"]+)">([^<]+)</g)]; assert.ok(found.length, f); found.forEach((m) => { assert.strictEqual(m[1], '+15068001429'); assert.strictEqual(m[2].replace(/ /g, ''), m[1]); }); });
 });
 t('the support email is the same everywhere and writes to what it shows', () => {
-  ['index.html', 'pricing.html', 'app/support.js'].forEach((f) => { const found = [...fs.readFileSync(path.join(__dirname, '..', f), 'utf8').matchAll(/href="mailto:([^"$]+)">([^<]+)</g)]; assert.ok(found.length, f); found.forEach((m) => { assert.strictEqual(m[1], 'support@oasisorchardtechnologies.com'); assert.strictEqual(m[2], m[1]); }); });
+  ['index.html', 'pricing.html', 'app/support.js'].forEach((f) => { const found = [...fs.readFileSync(path.join(__dirname, '..', f), 'utf8').matchAll(/href="mailto:([^"$]+)">([^<]+)</g)]; assert.ok(found.length, f); found.forEach((m) => { assert.strictEqual(m[1], 'support@finakut.com'); assert.strictEqual(m[2], m[1]); }); });
 });
 t('pricing is no longer on the landing page, and the pricing page has it', () => {
   assert.ok(!/id="plans"/.test(html) && !/class="price"/.test(html), 'landing must not contain plan cards');

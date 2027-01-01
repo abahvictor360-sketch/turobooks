@@ -18,7 +18,7 @@ async function db(path: string, init: { method?: string; body?: unknown } = {}) 
 }
 async function mail(subject: string, text: string, replyTo?: string) {
   const res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env('SUPPORT_FROM') || 'FinAcctBook support <onboarding@resend.dev>', to: [env('SUPPORT_EMAIL') || 'support@oasisorchardtechnologies.com'], subject: subject.slice(0, 150), text, ...(replyTo ? { reply_to: replyTo } : {}) }) });
+    body: JSON.stringify({ from: env('SUPPORT_FROM') || 'FinAcctBook support <onboarding@resend.dev>', to: [env('SUPPORT_EMAIL') || 'support@finakut.com'], subject: subject.slice(0, 150), text, ...(replyTo ? { reply_to: replyTo } : {}) }) });
   if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || `Resend ${res.status}`); }
 }
 /* Marks the waiting rows first, so two calls at once never email the same message twice. */

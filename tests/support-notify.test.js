@@ -25,7 +25,7 @@ let n = 0; const t = async (name, fn) => { try { fresh(); await fn(); n++; conso
     await import(pathToFileURL(path.join(__dirname, '..', 'supabase', f)).href); console.log(f);
     await t('emails each new message once, and never our own replies', async () => {
       assert.strictEqual((await post()).status, 200); assert.strictEqual(mails.length, 2); await post(); assert.strictEqual(mails.length, 2);
-      const [a, b] = mails; assert.deepStrictEqual(a.to, ['support@oasisorchardtechnologies.com']); assert.strictEqual(a.reply_to, 'vee@example.com'); assert.strictEqual(a.subject, 'New message from Vee Bcc: x'); assert.ok(a.text.includes('Vans?'));
+      const [a, b] = mails; assert.deepStrictEqual(a.to, ['support@finakut.com']); assert.strictEqual(a.reply_to, 'vee@example.com'); assert.strictEqual(a.subject, 'New message from Vee Bcc: x'); assert.ok(a.text.includes('Vans?'));
       assert.ok(b.subject.includes('pat@example.com') && b.text.includes('Help') && !b.reply_to);
     });
     await t('two calls at once do not email twice', async () => { await Promise.all([post(), post()]); assert.strictEqual(mails.length, 2); });

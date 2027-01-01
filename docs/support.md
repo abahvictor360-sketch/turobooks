@@ -1,7 +1,7 @@
 # Support messages and email alerts
 
 Customers write from **Support** in the app; visitors write from the home page. Admins answer on their own **Support** page.
-Each new message can also be emailed to `support@oasisorchardtechnologies.com`.
+Each new message can also be emailed to `support@finakut.com`.
 
 1. **Database:** run `supabase/migrations/20261230000000_turobook_support.sql`, then `20261231000000_turobook_support_alerts.sql`.
 2. **Resend:** create an account at resend.com **with the support address itself**. Until a domain is verified, Resend only delivers to the account's own address. Create an API key with *Sending access*.
