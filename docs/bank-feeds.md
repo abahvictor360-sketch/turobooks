@@ -1,6 +1,6 @@
 # Bank feeds (planned, not built)
 
-**Decision:** automatic bank transactions are postponed until FinAcctBook has enough paying customers to justify the cost. Until then, people import the bank's CSV on **Bank Transactions**, which already supports choosing the bank account, editing descriptions, tax, posting and matching.
+**Decision:** automatic bank transactions are postponed until Finakut has enough paying customers to justify the cost. Until then, people import the bank's CSV on **Bank Transactions**, which already supports choosing the bank account, editing descriptions, tax, posting and matching.
 
 **Goal:** a customer connects their bank or credit card once, and new transactions appear on Bank Transactions without downloading a statement. Everything after that (account choice, tax, Post, Match, reconciliation) stays as it is.
 

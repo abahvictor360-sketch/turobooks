@@ -129,7 +129,7 @@
     click(e) {
       const q = (s) => e.target.closest(s);
       if (q('[data-gl-new]')) openJournal();
-      if (q('[data-gl-export]')) { const rows = filtered(); if (!rows.length) return toast('Nothing to export'); downloadCSV('finacctbook-ledger.csv', [['Date', 'Journal', 'Source', 'Account', 'Description', 'Debit', 'Credit'], ...rows.map(({ j, l }) => [j.date, j.ref, srcOf(j), l.account, l.description || j.description, l.debit, l.credit])]); }
+      if (q('[data-gl-export]')) { const rows = filtered(); if (!rows.length) return toast('Nothing to export'); downloadCSV('finakut-ledger.csv', [['Date', 'Journal', 'Source', 'Account', 'Description', 'Debit', 'Credit'], ...rows.map(({ j, l }) => [j.date, j.ref, srcOf(j), l.account, l.description || j.description, l.debit, l.credit])]); }
       if (q('[data-gl-history]')) openHistory(q('[data-gl-history]').dataset.glHistory);
       if (q('[data-edit-journal]')) editJournal(q('[data-edit-journal]').dataset.editJournal);
       if (q('[data-del-journal]')) { const ref = q('[data-del-journal]').dataset.delJournal, why = L.journalLock(ref, data.reconciliations, data.bank); if (why) return toast(why); if (confirm(`Delete manual journal ${ref}? You can restore it later from History.`)) { dropJournal(ref); store.save(data); route(); toast('Journal deleted'); } }

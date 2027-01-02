@@ -38,12 +38,12 @@
 
   function billing() {
     const b = api();
-    if (!b) return `<div class="pagehead"><div><h1>Billing</h1><p class="sub-t">Your FinAcctBook subscription.</p></div></div>
-      <div class="panel soon"><h2>Billing needs an account</h2><p class="sub-t" style="margin:8px auto 0">You are using FinAcctBook in preview mode on this device, where every feature is on and nothing is charged. Sign in to an account to choose a plan.</p></div>`;
+    if (!b) return `<div class="pagehead"><div><h1>Billing</h1><p class="sub-t">Your Finakut subscription.</p></div></div>
+      <div class="panel soon"><h2>Billing needs an account</h2><p class="sub-t" style="margin:8px auto 0">You are using Finakut in preview mode on this device, where every feature is on and nothing is charged. Sign in to an account to choose a plan.</p></div>`;
     const sub = window.TUROBOOK_SUB, live = window.TUROBOOK_LIVE, st = status(sub);
-    const plan = live ? nameOf(sub.plan) : b.isAdmin ? 'Everything (FinAcctBook admin)' : 'None';
+    const plan = live ? nameOf(sub.plan) : b.isAdmin ? 'Everything (Finakut admin)' : 'None';
     const manage = live || (sub && sub.stripe_customer_id && sub.plan);
-    return `<div class="pagehead"><div><h1>Billing</h1><p class="sub-t">Your FinAcctBook subscription.</p></div></div>
+    return `<div class="pagehead"><div><h1>Billing</h1><p class="sub-t">Your Finakut subscription.</p></div></div>
       ${S.waiting ? `<div class="callout" role="status">${icon('check')} Thanks. Finishing your setup with Stripe…</div>` : ''}
       ${S.error ? `<div class="callout" role="alert">${icon('alert')} ${esc(S.error)}</div>` : ''}
       <section class="panel" aria-labelledby="h-cur"><h2 id="h-cur">Current plan</h2>

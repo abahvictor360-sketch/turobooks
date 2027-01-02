@@ -1,4 +1,4 @@
-/* FinAcctBook web server for Node.js hosting (Hostinger "Node.js app", Render, Railway, a VPS).
+/* Finakut web server for Node.js hosting (Hostinger "Node.js app", Render, Railway, a VPS).
    Serves the static site with clean links (/login -> login.html) and security headers. No dependencies.
    Accounts and data use Supabase. The values in app/config.js work as they are; environment variables (or a .env file next to
    this one) override them without editing code. See .env.example. Start: npm start
@@ -94,6 +94,6 @@ const server = http.createServer((req, res) => {
   send(res, 404, 'Not found');
 });
 
-if (require.main === module) server.listen(PORT, () => console.log(`FinAcctBook running on port ${PORT}`));
+if (require.main === module) server.listen(PORT, () => console.log(`Finakut running on port ${PORT}`));
 module.exports = server;
 module.exports.browserConfig = browserConfig;

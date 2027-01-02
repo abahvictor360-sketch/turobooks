@@ -1,8 +1,8 @@
-# Running FinAcctBook on PHP + MySQL (Hostinger, cPanel)
+# Running Finakut on PHP + MySQL (Hostinger, cPanel)
 
 This is the **MySQL version**. For the Supabase version on a Node.js host, see [`node-supabase.md`](node-supabase.md).
 
-FinAcctBook can run on ordinary PHP hosting with a MySQL database instead of Vercel + Supabase. The browser app is unchanged;
+Finakut can run on ordinary PHP hosting with a MySQL database instead of Vercel + Supabase. The browser app is unchanged;
 a small PHP API in `api/` does what Supabase did: accounts and sign-in, saving each account's books, the Admin page,
 landing-page leads and Stripe billing. The browser never connects to MySQL directly.
 

@@ -1,5 +1,5 @@
 <?php
-/* FinAcctBook API: Stripe (checkout, portal, webhook, admin setup). Same rules as the old Supabase functions in supabase/functions. */
+/* Finakut API: Stripe (checkout, portal, webhook, admin setup). Same rules as the old Supabase functions in supabase/functions. */
 if (!defined('TUROBOOK')) { http_response_code(404); exit; }
 
 const PLAN_IDS = ['accounting', 'payroll'];
@@ -45,7 +45,7 @@ function verify_stripe_signature(string $raw, string $header, string $secret, ?i
 }
 
 function stripe_time($s): ?string { return is_numeric($s) && $s > 0 ? gmdate('Y-m-d H:i:s', (int)$s) : null; }
-/* A Stripe subscription object -> what to store. Null if it is not a FinAcctBook price. */
+/* A Stripe subscription object -> what to store. Null if it is not a Finakut price. */
 function subscription_args(array $sub, $eventCreated): ?array {
     $item = $sub['items']['data'][0] ?? null; $kind = parse_lookup_key($item['price']['lookup_key'] ?? null);
     if (!$kind) return null;
@@ -171,8 +171,8 @@ function admin_stripe(): void {
                 foreach ($defs as $d) {
                     if (!isset($products[$d['plan']])) {
                         try { $found = stripe_with($key, 'products/search?query=' . rawurlencode("metadata['turobook_plan']:'{$d['plan']}' AND active:'true'")); } catch (RuntimeException $e) { $found = ['data' => []]; }
-                        $p = $found['data'][0] ?? stripe_with($key, 'products', 'POST', ['name' => 'FinAcctBook ' . $d['name'], 'metadata' => ['turobook_plan' => $d['plan']]]);
-                        $products[$d['plan']] = $p['id']; $priceIds[$p['id']] = []; $log[] = (isset($found['data'][0]) ? 'Found' : 'Created') . ' product FinAcctBook ' . $d['name'];
+                        $p = $found['data'][0] ?? stripe_with($key, 'products', 'POST', ['name' => 'Finakut ' . $d['name'], 'metadata' => ['turobook_plan' => $d['plan']]]);
+                        $products[$d['plan']] = $p['id']; $priceIds[$p['id']] = []; $log[] = (isset($found['data'][0]) ? 'Found' : 'Created') . ' product Finakut ' . $d['name'];
                     }
                     $have = stripe_with($key, 'prices?active=true&lookup_keys[]=' . $d['lookup']); $price = $have['data'][0] ?? null;
                     $newPrice = ['product' => $products[$d['plan']], 'currency' => 'cad', 'unit_amount' => $d['cents'], 'recurring' => ['interval' => $d['stripeInterval']], 'lookup_key' => $d['lookup'], 'metadata' => ['turobook_plan' => $d['plan']]];
@@ -183,7 +183,7 @@ function admin_stripe(): void {
                     } else $log[] = "Price {$d['lookup']} is already right";
                     $priceIds[$products[$d['plan']]][] = $price['id'];
                 }
-                $portal = ['business_profile' => ['headline' => 'Manage your FinAcctBook subscription'], 'features' => [
+                $portal = ['business_profile' => ['headline' => 'Manage your Finakut subscription'], 'features' => [
                     'invoice_history' => ['enabled' => 'true'], 'payment_method_update' => ['enabled' => 'true'], 'customer_update' => ['enabled' => 'true', 'allowed_updates' => ['email']],
                     'subscription_cancel' => ['enabled' => 'true', 'mode' => 'at_period_end'],
                     'subscription_update' => ['enabled' => 'true', 'default_allowed_updates' => ['price'], 'proration_behavior' => 'create_prorations',
@@ -198,7 +198,7 @@ function admin_stripe(): void {
                 if ($mine && setting('stripe_webhook_secret')) { set_setting('webhook_endpoint', $mine['id']); $log[] = 'Webhook already connected'; }
                 elseif ($mine) { set_setting('webhook_endpoint', $mine['id']); $needsSecret = true; $log[] = 'Webhook exists in Stripe but its signing secret is not saved here'; }
                 else {
-                    $h = stripe_with($key, 'webhook_endpoints', 'POST', ['url' => webhook_url(), 'enabled_events' => WEBHOOK_EVENTS, 'description' => 'FinAcctBook billing']);
+                    $h = stripe_with($key, 'webhook_endpoints', 'POST', ['url' => webhook_url(), 'enabled_events' => WEBHOOK_EVENTS, 'description' => 'Finakut billing']);
                     set_setting('stripe_webhook_secret', $h['secret'], true); set_setting('webhook_endpoint', $h['id']); $log[] = 'Webhook created and its signing secret saved';
                 }
                 set_setting('setup_done', '1'); set_setting('price_count', (string)count($defs)); set_setting('setup_at', gmdate('c'));

@@ -58,7 +58,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   }
   drawPlans(false);
   const save = document.querySelector('[data-billing="annual"] .save'); if (save) { save.textContent = `Save ${Math.round(SAVE * 100)}%`; save.hidden = !(SAVE > 0); }
-  const taxLine = document.getElementById('tax-line'); if (taxLine && tax.on) taxLine.textContent = tax.inclusive ? ` All prices include ${tax.name} (${tax.rate}%).` : ` ${tax.name} (${tax.rate}%) is added at checkout.`;
+  const taxLine = document.getElementById('tax-line'); if (taxLine && tax.on) { taxLine.hidden = false; taxLine.textContent = tax.inclusive ? `All prices include ${tax.name} (${tax.rate}%).` : `${tax.name} (${tax.rate}%) is added at checkout.`; }
   document.querySelectorAll('[data-billing]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-billing]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
     drawPlans(b.dataset.billing === 'annual');
@@ -119,7 +119,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   });
 })();
 
-/* ---------- Home page support form: saved to turobook_support_requests, which only FinAcctBook admins can read ---------- */
+/* ---------- Home page support form: saved to turobook_support_requests, which only Finakut admins can read ---------- */
 (function () {
   const form = document.getElementById('supportForm'); if (!form) return;
   const msg = document.getElementById('sf-msg'), btn = form.querySelector('button[type=submit]'), cfg = window.TUROBOOK_CONFIG || {}, el = (n) => form.elements[n];

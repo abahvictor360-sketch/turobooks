@@ -53,4 +53,4 @@ export async function rpc(name, args) {
   if (!res.ok) throw new Error(`${name} failed: ${res.status}`);
   const text = await res.text(); return text ? JSON.parse(text) : null;   // functions that return nothing reply with an empty body
 }
-export const siteUrl = () => (Deno.env.get('SITE_URL') || 'https://turobook.vercel.app').replace(/\/$/, '');
+export const siteUrl = () => (Deno.env.get('SITE_URL') || 'https://finakut.com').replace(/\/$/, '');

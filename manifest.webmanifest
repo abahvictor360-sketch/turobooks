@@ -1,6 +1,6 @@
 {
- "name": "FinAcctBook",
- "short_name": "FinAcctBook",
+ "name": "Finakut",
+ "short_name": "Finakut",
  "start_url": "/app/",
  "display": "standalone",
  "background_color": "#f4f7fb",

@@ -1,6 +1,6 @@
 // turobook-admin-stripe: single-file build for the Supabase dashboard editor (generated; edit supabase/functions instead).
 // ---- shared/billing.js ----
-/* Pure helpers shared by the three FinAcctBook billing functions. No Deno or Node APIs beyond Web Crypto, so tests/billing.test.js runs them in Node. */
+/* Pure helpers shared by the three Finakut billing functions. No Deno or Node APIs beyond Web Crypto, so tests/billing.test.js runs them in Node. */
 const PLAN_IDS = ['accounting', 'payroll'];
 const INTERVALS = ['monthly', 'yearly'];
 const LIVE_STATUSES = ['trialing', 'active', 'past_due'];
@@ -44,7 +44,7 @@ async function verifyStripeSignature(rawBody, header, secret, nowMs = Date.now()
 const signForTest = async (rawBody, secret, t) => `t=${t},v1=${await hmac(secret, `${t}.${rawBody}`)}`;
 
 const iso = (s) => (typeof s === 'number' && s > 0 ? new Date(s * 1000).toISOString() : null);
-/* Turn a Stripe subscription object into the arguments of turobook_apply_subscription. Returns null if it is not a FinAcctBook price. */
+/* Turn a Stripe subscription object into the arguments of turobook_apply_subscription. Returns null if it is not a Finakut price. */
 function subscriptionArgs(sub, eventCreated) {
   const item = sub && sub.items && sub.items.data && sub.items.data[0], price = item && item.price, kind = parseLookupKey(price && price.lookup_key);
   if (!kind) return null;
@@ -85,7 +85,7 @@ function taxDef(tax) {
 /* Customer portal: card updates, invoices, cancelling at period end, and switching between the two plans. */
 function portalConfig(products) {
   return {
-    business_profile: { headline: 'Manage your FinAcctBook subscription' },
+    business_profile: { headline: 'Manage your Finakut subscription' },
     features: {
       invoice_history: { enabled: true }, payment_method_update: { enabled: true }, customer_update: { enabled: true, allowed_updates: ['email'] },
       subscription_cancel: { enabled: true, mode: 'at_period_end' },
@@ -150,10 +150,10 @@ async function rpc(name, args) {
   if (!res.ok) throw new Error(`${name} failed: ${res.status}`);
   const text = await res.text(); return text ? JSON.parse(text) : null;   // functions that return nothing reply with an empty body
 }
-const siteUrl = () => (Deno.env.get('SITE_URL') || 'https://turobook.vercel.app').replace(/\/$/, '');
+const siteUrl = () => (Deno.env.get('SITE_URL') || 'https://finakut.com').replace(/\/$/, '');
 
 // ---- turobook-admin-stripe ----
-// Admin-only: lets a FinAcctBook admin connect Stripe from the Admin page. Body: { action, ... } -> JSON.
+// Admin-only: lets a Finakut admin connect Stripe from the Admin page. Body: { action, ... } -> JSON.
 //   status | save_key {key} | setup {plans, discount, tax} | set_tax {tax} | save_webhook_secret {secret} | remove
 // The secret key and webhook secret go to Supabase Vault and are never returned. Only the last 4 characters and the mode are shown.
 
@@ -216,8 +216,8 @@ Deno.serve(async (req: Request) => {
         for (const d of defs) {
           if (!products[d.plan]) {
             const found = await stripeWith(key, `products/search?query=${encodeURIComponent(`metadata['turobook_plan']:'${d.plan}' AND active:'true'`)}`).catch(() => ({ data: [] }));
-            const p = found.data[0] || await stripeWith(key, 'products', { method: 'POST', form: stripeForm({ name: `FinAcctBook ${d.name}`, metadata: { turobook_plan: d.plan } }) });
-            products[d.plan] = p.id; priceIds[p.id] = []; log.push(`${found.data[0] ? 'Found' : 'Created'} product FinAcctBook ${d.name}`);
+            const p = found.data[0] || await stripeWith(key, 'products', { method: 'POST', form: stripeForm({ name: `Finakut ${d.name}`, metadata: { turobook_plan: d.plan } }) });
+            products[d.plan] = p.id; priceIds[p.id] = []; log.push(`${found.data[0] ? 'Found' : 'Created'} product Finakut ${d.name}`);
           }
           const have = await stripeWith(key, `prices?active=true&lookup_keys[]=${d.lookup}`);
           let price = have.data[0];
@@ -246,7 +246,7 @@ Deno.serve(async (req: Request) => {
         if (mine && await hasHookSecret()) { await setState('webhook_endpoint', mine.id); log.push('Webhook already connected'); }
         else if (mine) { await setState('webhook_endpoint', mine.id); webhookNeedsSecret = true; log.push('Webhook exists in Stripe but its signing secret is not saved here'); }
         else {
-          const h = await stripeWith(key, 'webhook_endpoints', { method: 'POST', form: stripeForm({ url, enabled_events: WEBHOOK_EVENTS, description: 'FinAcctBook billing' }) });
+          const h = await stripeWith(key, 'webhook_endpoints', { method: 'POST', form: stripeForm({ url, enabled_events: WEBHOOK_EVENTS, description: 'Finakut billing' }) });
           await rpc('turobook_secret_set', { p_name: 'stripe_webhook_secret', p_value: h.secret });
           await setState('webhook_endpoint', h.id); log.push('Webhook created and its signing secret saved');
         }

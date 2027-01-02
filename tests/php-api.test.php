@@ -22,7 +22,7 @@ t('Stripe signature: valid, wrong secret, tampered body, stale', function () {
     eq(verify_stripe_signature($body, "t=$t,v1=$sig", 'whsec_abc', $t + 301), false);
     eq(verify_stripe_signature($body, '', 'whsec_abc', $t), false); eq(verify_stripe_signature($body, "v1=$sig", 'whsec_abc', $t), false);
 });
-t('subscription_args reads FinAcctBook prices and ignores others', function () {
+t('subscription_args reads Finakut prices and ignores others', function () {
     $sub = ['id' => 'sub_1', 'customer' => 'cus_1', 'status' => 'trialing', 'trial_end' => 1800000000, 'cancel_at_period_end' => true,
         'metadata' => ['owner' => '0e4b5c1a-1111-4222-8333-444455556666'], 'items' => ['data' => [['current_period_end' => 1800000000, 'price' => ['lookup_key' => 'turobook_payroll_yearly']]]]];
     $a = subscription_args($sub, 1799990000);

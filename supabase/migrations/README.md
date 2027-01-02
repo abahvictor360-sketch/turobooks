@@ -12,7 +12,7 @@ app), copied from its migration history. File names match the recorded versions,
 | `20261230000000_turobook_support` | **Not applied yet.** Support conversations between customers and admins, and messages from the home-page form |
 | `20261231000000_turobook_support_alerts` | **Not applied yet.** Marks which support messages have been emailed to the team. See [`docs/support.md`](../../docs/support.md) |
 
-The project also has two migrations from the other app (`init_digibiz`, `wallet_and_billing`); they are not FinAcctBook's and are not kept here.
+The project also has two migrations from the other app (`init_digibiz`, `wallet_and_billing`); they are not Finakut's and are not kept here.
 
 **Adding a change:** write a new file `YYYYMMDDHHMMSS_name.sql`, review it, then apply it (Supabase dashboard SQL editor,
 `supabase db push`, or the MCP `apply_migration` tool) and keep the file name in step with the recorded version.

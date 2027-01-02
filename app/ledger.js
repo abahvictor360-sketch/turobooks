@@ -1,4 +1,4 @@
-/* FinAcctBook accounting rules — pure functions, no DOM. Tested in Node (see tests/ledger.test.js). */
+/* Finakut accounting rules — pure functions, no DOM. Tested in Node (see tests/ledger.test.js). */
 (function (root) {
   'use strict';
   const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;

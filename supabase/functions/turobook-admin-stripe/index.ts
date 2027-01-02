@@ -1,4 +1,4 @@
-// Admin-only: lets a FinAcctBook admin connect Stripe from the Admin page. Body: { action, ... } -> JSON.
+// Admin-only: lets a Finakut admin connect Stripe from the Admin page. Body: { action, ... } -> JSON.
 //   status | save_key {key} | setup {plans, discount, tax} | set_tax {tax} | save_webhook_secret {secret} | remove
 // The secret key and webhook secret go to Supabase Vault and are never returned. Only the last 4 characters and the mode are shown.
 import { stripeForm } from '../_shared/billing.js';
@@ -62,8 +62,8 @@ Deno.serve(async (req: Request) => {
         for (const d of defs) {
           if (!products[d.plan]) {
             const found = await stripeWith(key, `products/search?query=${encodeURIComponent(`metadata['turobook_plan']:'${d.plan}' AND active:'true'`)}`).catch(() => ({ data: [] }));
-            const p = found.data[0] || await stripeWith(key, 'products', { method: 'POST', form: stripeForm({ name: `FinAcctBook ${d.name}`, metadata: { turobook_plan: d.plan } }) });
-            products[d.plan] = p.id; priceIds[p.id] = []; log.push(`${found.data[0] ? 'Found' : 'Created'} product FinAcctBook ${d.name}`);
+            const p = found.data[0] || await stripeWith(key, 'products', { method: 'POST', form: stripeForm({ name: `Finakut ${d.name}`, metadata: { turobook_plan: d.plan } }) });
+            products[d.plan] = p.id; priceIds[p.id] = []; log.push(`${found.data[0] ? 'Found' : 'Created'} product Finakut ${d.name}`);
           }
           const have = await stripeWith(key, `prices?active=true&lookup_keys[]=${d.lookup}`);
           let price = have.data[0];
@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
         if (mine && await hasHookSecret()) { await setState('webhook_endpoint', mine.id); log.push('Webhook already connected'); }
         else if (mine) { await setState('webhook_endpoint', mine.id); webhookNeedsSecret = true; log.push('Webhook exists in Stripe but its signing secret is not saved here'); }
         else {
-          const h = await stripeWith(key, 'webhook_endpoints', { method: 'POST', form: stripeForm({ url, enabled_events: WEBHOOK_EVENTS, description: 'FinAcctBook billing' }) });
+          const h = await stripeWith(key, 'webhook_endpoints', { method: 'POST', form: stripeForm({ url, enabled_events: WEBHOOK_EVENTS, description: 'Finakut billing' }) });
           await rpc('turobook_secret_set', { p_name: 'stripe_webhook_secret', p_value: h.secret });
           await setState('webhook_endpoint', h.id); log.push('Webhook created and its signing secret saved');
         }

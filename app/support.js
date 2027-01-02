@@ -1,5 +1,5 @@
 'use strict';
-/* Support. A customer has one conversation with the FinAcctBook team; an admin sees every conversation and the messages
+/* Support. A customer has one conversation with the Finakut team; an admin sees every conversation and the messages
    sent from the home page, and replies here. The database decides who can read and write what
    (supabase/migrations/20261230000000_turobook_support.sql). */
 (function () {
@@ -18,7 +18,7 @@
   const unread = () => (admin ? threads().filter((t) => t.waiting).length + requests.filter((r) => !r.done).length : msgs.filter((x) => x.from_admin && x.id > seen()).length);
 
   /* The line under Needs attention on the dashboard. */
-  const attn = () => { const n = unread(); return n ? `<div class="attn-item">${icon('help')}<span><b>${n} support message${n > 1 ? 's' : ''}</b> ${admin ? (n > 1 ? 'are' : 'is') + ' waiting for a reply.' : 'from the FinAcctBook team.'}</span><a class="btn btn-secondary" href="#/support">Open</a></div>` : ''; };
+  const attn = () => { const n = unread(); return n ? `<div class="attn-item">${icon('help')}<span><b>${n} support message${n > 1 ? 's' : ''}</b> ${admin ? (n > 1 ? 'are' : 'is') + ' waiting for a reply.' : 'from the Finakut team.'}</span><a class="btn btn-secondary" href="#/support">Open</a></div>` : ''; };
   window.TB_SUPPORT_ATTN = attn;
   function badge() {
     const at = document.getElementById('attn-support'); if (at) at.innerHTML = attn();
@@ -35,7 +35,7 @@
     } catch (e) { failed = /turobook_support|schema cache|does not exist/i.test(String(e && e.message)) ? (admin ? 'Support is not switched on yet. Run 20261230000000_turobook_support.sql in the Supabase SQL editor.' : 'Support is not available yet. Please try again later.') : 'Messages could not be loaded. Check your connection.'; }
     loaded = true; if (here()) paint(); badge();
   }
-  const bubbles = (list, me) => list.map((x) => `<li class="msg ${x.from_admin === me ? 'mine' : ''}"><p>${esc(x.body)}</p><small>${x.from_admin ? 'FinAcctBook support' : admin ? 'Customer' : 'You'} · ${when(x.created_at)}</small></li>`).join('');
+  const bubbles = (list, me) => list.map((x) => `<li class="msg ${x.from_admin === me ? 'mine' : ''}"><p>${esc(x.body)}</p><small>${x.from_admin ? 'Finakut support' : admin ? 'Customer' : 'You'} · ${when(x.created_at)}</small></li>`).join('');
   const form = (key, label) => `<form class="msg-form" novalidate data-key="${esc(key)}"><div class="field"><label for="sp-text">${label}</label><textarea id="sp-text" rows="4" maxlength="4000" required>${esc(drafts[key] || '')}</textarea></div>
       <p class="err" id="sp-err" role="alert" hidden></p><div class="actions"><button class="btn btn-primary" type="submit">Send</button></div></form>`;
   const who = (owner) => { const u = emails && emails.get(owner); return u ? u.email + (u.business_name ? ' · ' + u.business_name : '') : 'Account ' + owner.slice(0, 8); };
@@ -50,7 +50,7 @@
     const reqs = requests.slice().sort((a, b) => a.done - b.done || b.id - a.id);
     return `${err}<div class="sp-alerts"><p class="note" id="sp-alert-note" role="status">New messages are also emailed to the support address once email alerts are set up.</p><button type="button" class="btn btn-secondary btn-sm" data-sp-test>Send test email</button></div><h2>From customers</h2>${list.length ? `<div class="pend">${list.map((t) => `<div class="pend-item"><div><b>${esc(who(t.owner))}</b> ${t.waiting ? '<span class="pill warn">Needs a reply</span>' : '<span class="pill ok">Replied</span>'}<div class="note">${when(t.last.created_at)} · ${esc(t.last.body.slice(0, 120))}</div></div><span></span><button type="button" class="btn btn-secondary btn-sm" data-sp-open="${esc(t.owner)}">Open</button></div>`).join('')}</div>` : '<p class="sub-t">No messages yet.</p>'}
       <h2 style="margin-top:22px">From the home page</h2>${reqs.length ? `<div class="pend">${reqs.map((r) => `<div class="pend-item req"><div><b>${esc(r.name || r.email)}</b> ${r.done ? '<span class="pill ok">Done</span>' : '<span class="pill warn">New</span>'}<div class="note">${esc(r.email)} · ${when(r.created_at)}</div><p class="req-body">${esc(r.body)}</p></div>
-        <div class="actions"><a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('Your message to FinAcctBook')}">Reply by email</a><button type="button" class="btn btn-secondary btn-sm" data-sp-done="${r.id}">${r.done ? 'Mark as new' : 'Mark done'}</button></div></div>`).join('')}</div>` : '<p class="sub-t">No messages yet.</p>'}`;
+        <div class="actions"><a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('Your message to Finakut')}">Reply by email</a><button type="button" class="btn btn-secondary btn-sm" data-sp-done="${r.id}">${r.done ? 'Mark as new' : 'Mark done'}</button></div></div>`).join('')}</div>` : '<p class="sub-t">No messages yet.</p>'}`;
   }
   let last = '';
   function paint(force) {
@@ -64,7 +64,7 @@
   }
   function view() {
     setTimeout(() => { paint(true); load(); });
-    return `<div class="pagehead"><div><h1>Support</h1><p class="sub-t">${admin ? 'Messages from customers and from the home page.' : 'Send the FinAcctBook team a message. Replies appear here.'}</p>${admin ? '' : '<p class="sp-call">You can also call <a href="tel:+15068001429">+1 506 800 1429</a> or email <a href="mailto:support@finakut.com">support@finakut.com</a></p>'}</div></div><section class="panel" id="support-box" aria-label="Messages"></section>`;
+    return `<div class="pagehead"><div><h1>Support</h1><p class="sub-t">${admin ? 'Messages from customers and from the home page.' : 'Send the Finakut team a message. Replies appear here.'}</p>${admin ? '' : '<p class="sp-call">You can also call <a href="tel:+15068001429">+1 506 800 1429</a> or email <a href="mailto:support@finakut.com">support@finakut.com</a></p>'}</div></div><section class="panel" id="support-box" aria-label="Messages"></section>`;
   }
 
   window.TB_VIEWS = Object.assign(window.TB_VIEWS || {}, { support: view });

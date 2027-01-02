@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the two ready-to-upload versions of FinAcctBook into dist/ (and copies them to downloads/):
+# Builds the two ready-to-upload versions of Finakut into dist/ (and copies them to downloads/):
 #   turobook-supabase-node.zip  Node.js app (Hostinger "Node.js app", Render, a VPS). Accounts and data in Supabase. No env variables.
 #   turobook-mysql-php.zip      PHP + MySQL website (Hostinger / cPanel web hosting, public_html). Needs api/config.php.
 #   turobook-mysql.sql          The MySQL database for the PHP version (import in phpMyAdmin).

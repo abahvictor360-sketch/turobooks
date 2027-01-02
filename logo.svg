@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FinAcctBook">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Finakut">
   <defs><linearGradient id="tbg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1e40af"/></linearGradient></defs>
   <rect width="64" height="64" rx="16" fill="url(#tbg)"/>
   <path d="M32 21C26 17.5 18.5 17.5 12.5 19.5V46C18.5 44 26 44 32 47.5Z" fill="#fff"/>

@@ -1,5 +1,5 @@
 <?php
-/* FinAcctBook API: shared helpers (database, JSON, sessions, rate limits, email, encryption). Included by api/index.php only. */
+/* Finakut API: shared helpers (database, JSON, sessions, rate limits, email, encryption). Included by api/index.php only. */
 if (!defined('TUROBOOK')) { http_response_code(404); exit; }
 
 final class ApiError extends Exception {
@@ -124,8 +124,8 @@ function take_token(string $t, string $purpose, bool $consume = true): ?array {
 /* ---------- Email ---------- */
 function send_mail(string $to, string $subject, string $text): bool {
     if (cfg('mail_transport', 'mail') === 'log') { error_log("turobook mail to $to: $subject\n$text"); return true; }
-    $from = (string)cfg('mail_from', ''); $name = (string)cfg('mail_from_name', 'FinAcctBook');
-    $headers = ['From' => sprintf('%s <%s>', '=?UTF-8?B?' . base64_encode($name) . '?=', $from), 'Reply-To' => $from, 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8', 'X-Mailer' => 'FinAcctBook'];
+    $from = (string)cfg('mail_from', ''); $name = (string)cfg('mail_from_name', 'Finakut');
+    $headers = ['From' => sprintf('%s <%s>', '=?UTF-8?B?' . base64_encode($name) . '?=', $from), 'Reply-To' => $from, 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8', 'X-Mailer' => 'Finakut'];
     $ok = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $text, $headers, $from ? '-f' . $from : '');
     if (!$ok) error_log("turobook: mail() failed for $to");
     return $ok;

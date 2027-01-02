@@ -17,7 +17,7 @@ const call = async (path, form) => {
 };
 console.log(`Stripe ${live ? 'LIVE' : 'test'} mode`);
 for (const plan of PLANS) {
-  const name = `FinAcctBook ${plan.name}`;
+  const name = `Finakut ${plan.name}`;
   const found = await call(`products/search?query=${encodeURIComponent(`metadata['turobook_plan']:'${plan.id}' AND active:'true'`)}`).catch(() => ({ data: [] }));
   const product = found.data[0] || await call('products', { name, 'metadata[turobook_plan]': plan.id });
   console.log(`${found.data[0] ? 'found  ' : 'created'} product ${name} (${product.id})`);

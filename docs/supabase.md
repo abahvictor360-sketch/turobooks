@@ -1,4 +1,4 @@
-# How FinAcctBook uses Supabase
+# How Finakut uses Supabase
 
 This describes what the code in this repository actually does. The database itself lives in the Supabase project named in
 `app/config.js`; the SQL that created the objects below is in [`../supabase/migrations/`](../supabase/migrations/).

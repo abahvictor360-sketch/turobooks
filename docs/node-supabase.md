@@ -1,4 +1,4 @@
-# Running FinAcctBook on a Node.js host with Supabase
+# Running Finakut on a Node.js host with Supabase
 
 This is the **Supabase version**. Accounts and books live in the Supabase project set in `app/config.js` (project **digibiz**).
 For the MySQL version on PHP hosting, see [`php-mysql.md`](php-mysql.md).

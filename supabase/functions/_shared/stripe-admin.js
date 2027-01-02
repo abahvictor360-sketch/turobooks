@@ -28,7 +28,7 @@ export function taxDef(tax) {
 /* Customer portal: card updates, invoices, cancelling at period end, and switching between the two plans. */
 export function portalConfig(products) {
   return {
-    business_profile: { headline: 'Manage your FinAcctBook subscription' },
+    business_profile: { headline: 'Manage your Finakut subscription' },
     features: {
       invoice_history: { enabled: true }, payment_method_update: { enabled: true }, customer_update: { enabled: true, allowed_updates: ['email'] },
       subscription_cancel: { enabled: true, mode: 'at_period_end' },

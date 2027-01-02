@@ -1,4 +1,4 @@
-# FinAcctBook on Apache hosting (Hostinger, cPanel). Vercel ignores this file; vercel.json does the same job there.
+# Finakut on Apache hosting (Hostinger, cPanel). Vercel ignores this file; vercel.json does the same job there.
 Options -Indexes
 DirectoryIndex index.html index.php
 

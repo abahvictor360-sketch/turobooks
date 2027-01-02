@@ -5,7 +5,7 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const sel = (id, label, opts, v) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${opts.map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
 
-  /* Wiping a workspace is for FinAcctBook admins on their own account only: with it, one subscription could be reused for business after business. */
+  /* Wiping a workspace is for Finakut admins on their own account only: with it, one subscription could be reused for business after business. */
   const canReset = () => !!window.TUROBOOK_ADMIN && !new URLSearchParams(location.search).get('viewAs');
 
   function view() {
@@ -49,7 +49,7 @@
         if (!confirm('Replace all current data with this backup?')) { e.target.value = ''; return; }
         try { await Promise.all([store.save(obj.data), obj.profile && repo.saveProfile ? repo.saveProfile(obj.profile) : null]); } catch { toast('The backup could not be saved. Try again'); e.target.value = ''; return; }
         location.hash = '#/dashboard'; location.reload();
-      } catch { toast('That file is not a FinAcctBook backup'); }
+      } catch { toast('That file is not a Finakut backup'); }
       e.target.value = '';
     },
     click(e) {
@@ -65,7 +65,7 @@
       }
       if (q('[data-st-export]')) {
         const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'turobook', version: 1, exportedAt: new Date().toISOString(), profile, data }, null, 2)], { type: 'application/json' }));
-        el.download = `finacctbook-backup-${today()}.json`; el.click(); URL.revokeObjectURL(el.href);
+        el.download = `finakut-backup-${today()}.json`; el.click(); URL.revokeObjectURL(el.href);
       }
       if (q('[data-st-reset]') && canReset()) confirmReset();
     },

@@ -1,4 +1,4 @@
-/* FinAcctBook auth for the public pages (login.html, signup.html, reset.html).
+/* Finakut auth for the public pages (login.html, signup.html, reset.html).
    A thin layer over supabase-js, the same library and project the app itself uses (app/supabase-repo.js), so one sign-in
    gives one shared session: log in here and the app opens signed in. No secret is ever used in the browser (anon key only).
    Not configured (no supabaseUrl/supabaseAnonKey in app/config.js)? Everything runs in PREVIEW MODE: no account is created or
