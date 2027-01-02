@@ -18,6 +18,7 @@
         ${sel('st-country', 'Country', COUNTRIES, profile.country)}${sel('st-cur', 'Base currency', CURRENCIES, profile.currency)}${sel('st-fy', 'Financial year starts', MONTHS, profile.fiscalStart || 'January')}</div>
       <p id="st-err" class="err" role="alert" hidden></p>
       <div class="actions" style="margin-top:16px"><button class="btn btn-primary" data-st-save>Save settings</button></div></section>
+    ${window.TB_SECURITY ? TB_SECURITY() : ''}
     <section class="panel" style="margin-top:14px" aria-labelledby="h-data"><h2 id="h-data">Your data</h2>
       <p class="sub-t" style="margin-bottom:12px">${n('transactions')} transactions · ${n('journals')} journals · ${n('bank')} bank rows · ${n('vehicles')} vehicles · ${n('customers')} customers · ${n('suppliers')} suppliers · ${n('employees')} employees</p>
       <div class="actions"><button class="btn btn-secondary" data-st-export>Download backup (JSON)</button>

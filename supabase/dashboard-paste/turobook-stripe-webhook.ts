@@ -135,11 +135,15 @@ async function isAdmin(req) {
   const res = await fetch(`${base()}/rpc/turobook_is_admin`, { method: 'POST', headers: { Authorization: auth, apikey: anonKey(), 'Content-Type': 'application/json' }, body: '{}' });
   return res.ok && (await res.json()) === true;
 }
+const aalOf = (auth) => { try { return JSON.parse(atob(auth.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal; } catch { return ''; } };
 /* The signed-in person, from the JWT the browser sent. Only a confirmed email may start billing. */
 async function currentUser(req) {
   const auth = req.headers.get('Authorization') || ''; if (!/^Bearer .+/.test(auth)) return null;
   const res = await fetch(`${need('SUPABASE_URL')}/auth/v1/user`, { headers: { Authorization: auth, apikey: anonKey() } });
-  if (!res.ok) return null; const u = await res.json(); return u && u.id && u.email_confirmed_at ? u : null;
+  if (!res.ok) return null; const u = await res.json(); if (!u || !u.id || !u.email_confirmed_at) return null;
+  /* Two-step login on: a login that has not passed the code step does not count. The token itself was checked by the call above. */
+  const on = (u.factors || []).some((f) => f.status === 'verified');
+  return on && aalOf(auth) !== 'aal2' ? null : u;
 }
 async function subscriptionRow(owner) {
   const res = await fetch(`${base()}/turobook_subscriptions?owner=eq.${owner}&select=stripe_customer_id,stripe_subscription_id,status,plan`, { headers: svc() });

@@ -7,7 +7,28 @@
   const preview = !A.configured();
 
   /* Already signed in (the app shares this Supabase session): go straight to the app. */
-  if (!preview && page !== 'reset') A.getSession().then((s) => { if (s) location.replace(next); });
+  if (!preview && page !== 'reset') A.getSession().then(async (s) => {
+    if (!s) return; const m = await A.mfaState();
+    if (m === 'ok') location.replace(next);
+    else if (m === 'code') { if (page === 'login') askCode($('loginPanel'), () => location.replace(next)); else location.replace('/login?next=' + encodeURIComponent(next)); }
+  });
+
+  /* Two-step login: replaces `panel` with the code step, then calls done(). */
+  function askCode(panel, done) {
+    if ($('codePanel')) return; panel.hidden = true; if ($('recoverPanel')) $('recoverPanel').hidden = true;
+    const d = document.createElement('div'); d.id = 'codePanel';
+    d.innerHTML = '<h2>Enter your code</h2><p class="lead">Open the authenticator app on your phone and type the 6-digit code for Finakut.</p><form novalidate>' +
+      '<div class="field"><label for="code">6-digit code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required aria-describedby="code-e"><div id="code-e" class="err-t" role="alert"></div></div>' +
+      '<button class="btn btn-primary" type="submit">Continue</button><button type="button" class="linkbtn" style="justify-self:center">Use a different account</button></form>' +
+      '<p class="alt">Lost your phone? <a href="/#support">Contact support</a></p>';
+    panel.after(d); const i = $('code'), b = d.querySelector('[type=submit]'); i.focus();
+    d.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault(); setErr('code', ''); busy(b, true); const r = await A.verifyCode(i.value);
+      if (r.status === 'ok') { done(d); return; }
+      busy(b, false, 'Continue'); setErr('code', r.message); i.select();
+    });
+    d.querySelector('.linkbtn').addEventListener('click', async () => { await A.signOut(); location.replace('/login'); });
+  }
 
   /* Keep the destination when moving between login and signup. */
   const carry = (id) => { const a = $(id); if (a && params.get('next')) a.href += '?next=' + encodeURIComponent(next); };
@@ -51,6 +72,7 @@
       const r = await A.signIn({ email, password });
       if (r.status === 'session') { location.href = next; return; }
       busy(submit, false, 'Log in');
+      if (r.status === 'mfa') { $('password').value = ''; askCode($('loginPanel'), () => { location.href = next; }); return; }
       if (r.status === 'preview') show(msg, '', 'warn', 'Sign-in is not connected yet. <a href="' + next + '">Continue to the app</a> in preview mode.');
       else show(msg, r.message, 'bad');
     });
@@ -126,6 +148,9 @@
       const session = await A.getSession();               // consumes a valid recovery link and starts the session
       history.replaceState(null, '', location.pathname + location.search);   // keep the token out of the address bar and history
       if (!session) return bad(rec ? 'This reset link has expired. Request a new one from the log in page.' : 'Open the reset link from your email, or request a new one from the log in page.');
+      const m = await A.mfaState();
+      if (m === 'error') return bad('We could not check your login. Check your connection and try again with a new link from the log in page.');
+      if (m === 'code') return askCode($('resetPanel'), (d) => { d.remove(); showForm(); });   // a new password needs the code too
       showForm();
     function showForm() {
       $('resetPanel').hidden = false;

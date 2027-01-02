@@ -35,6 +35,7 @@
     client = W.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     return client;
   }
+  const mfa = () => { const c = sb(); return c && W.MfaFlow ? W.MfaFlow(c) : null; };
   const localProfile = (p) => { try { W.localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch { /* storage unavailable */ } };
   const readProfile = () => { try { return JSON.parse(W.localStorage.getItem(PROFILE_KEY)) || {}; } catch { return {}; } };
   const httpish = () => /^https?:$/.test((W.location && W.location.protocol) || '');
@@ -114,7 +115,16 @@
     if (php()) { const a = await api('auth/login', { email: f.email.trim().toLowerCase(), password: f.password }); return a.status === 200 ? { status: 'session' } : { status: 'error', message: friendly(apiError(a)) }; }
     const c = sb(); if (!c) return { status: 'error', message: NOT_LOADED };
     let r; try { r = await c.auth.signInWithPassword({ email: f.email.trim().toLowerCase(), password: f.password }); } catch (e) { return { status: 'error', message: friendly({ status: 0 }) }; }
-    return r.error || !(r.data && r.data.session) ? { status: 'error', message: friendly(r.error) } : { status: 'session' };
+    if (r.error || !(r.data && r.data.session)) return { status: 'error', message: friendly(r.error) };
+    const s = await mfaState();
+    return s === 'ok' ? { status: 'session' } : s === 'code' ? { status: 'mfa' } : { status: 'error', message: friendly({ status: 0 }) };
+  }
+
+  /** Two-step login for the current session: 'ok' (open the app), 'code' (ask for the code first) or 'error' (could not check). */
+  async function mfaState() { if (!configured() || php()) return 'ok'; const m = mfa(); return m ? m.state(true) : 'error'; }
+  async function verifyCode(code) {
+    const m = mfa(); if (!m) return { status: 'error', message: NOT_LOADED };
+    const r = await m.verify(code); return r.error ? { status: 'error', message: r.error } : { status: 'ok' };
   }
 
   /** Reports "sent" for any reachable-server outcome so the form cannot be used to discover which emails have accounts.
@@ -162,5 +172,5 @@
 
   async function signOut() { if (php()) { await api('auth/logout', {}); return; } const c = sb(); if (c) { try { await c.auth.signOut(); } catch { /* signing out locally is enough */ } } }
 
-  return { configured, php, checkResetToken, validEmail, passwordProblem, passwordStrength, safeNext, friendly, getSession, signUp, resend, signIn, recover, recoveryFromHash, setPassword, signOut, PROFILE_KEY };
+  return { configured, php, checkResetToken, validEmail, passwordProblem, passwordStrength, safeNext, friendly, getSession, signUp, resend, signIn, mfaState, verifyCode, recover, recoveryFromHash, setPassword, signOut, PROFILE_KEY };
 });

@@ -332,3 +332,9 @@ td .bank-cat.acct{width:100%;min-width:140px}
 .bt input{margin:3px 0 0;width:18px;height:18px;flex:none}.bt b,.bt small{display:block}.bt small{color:var(--color-muted);margin-top:2px}
 .bt:has(input:checked){border-color:var(--color-primary);background:var(--color-primary-soft)}.bt:focus-within{outline:3px solid #93b4ff;outline-offset:1px}
 @media(max-width:600px){.bt-grid{grid-template-columns:1fr}.bt{padding:11px 12px}}
+
+/* Two-step login */
+.mfa-steps{margin:0 0 14px;padding-left:20px;display:grid;gap:12px}
+.mfa-qr{margin:10px 0;padding:10px;width:200px;background:#fff;border:1px solid var(--color-line);border-radius:12px}.mfa-qr img{display:block}
+.mfa-key{overflow-wrap:anywhere;user-select:all}
+.mfa-list{list-style:none;margin:12px 0;padding:0}.mfa-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--color-line)}

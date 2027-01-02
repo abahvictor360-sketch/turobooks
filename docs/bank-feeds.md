@@ -20,7 +20,7 @@
 
 ## Required: two-step login (MFA) before linking a bank
 
-**Rule:** a customer must turn on MFA before they can link a bank account. Not built yet; it ships before or together with **Connect bank**.
+**Rule:** a customer must turn on MFA before they can link a bank account. Two-step login itself is built (see [`mfa.md`](mfa.md)) and optional. What remains for bank linking is points 1, the edge-function check in 3, 4 and the sync pause in 5.
 
 1. **Connect bank** checks for MFA first. If it is off, the customer is taken through setup (scan a QR code with an authenticator app, type the 6-digit code) and then returned to linking.
 2. Once MFA is on, every login asks for the code after the password.

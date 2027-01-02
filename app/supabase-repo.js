@@ -7,7 +7,7 @@
    With neither, the scripts load straight away and the app keeps using localStorage (see `localRepo` in app.js). */
 (function () {
   const SELF = document.currentScript && document.currentScript.src;   // page scripts load next to this file, whatever URL the page was opened at (/app or /app/)
-  const PAGE_SCRIPTS = ['setup.js', 'transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'pdf.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'billing.js', 'settings.js', 'support.js', 'app.js'];
+  const PAGE_SCRIPTS = ['setup.js', 'transactions.js', 'turo-bulk.js', 'bank.js', 'crud.js', 'lists.js', 'business.js', 'gl.js', 'pdf.js', 'reports-page.js', 'recon.js', 'payroll-page.js', 'billing.js', 'security.js', 'settings.js', 'support.js', 'app.js'];
   const LOCAL_KEY = 'turobook.v2';
   const cfg = window.TUROBOOK_CONFIG || {};
 
@@ -67,11 +67,14 @@
   }
 
   function supabaseBackend() {
-    if (!window.supabase || !window.supabase.createClient) return null;
+    if (!window.supabase || !window.supabase.createClient || !window.MfaFlow) return null;
     const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey), TABLE = cfg.table || 'turobook_workspaces';
+    const mfa = window.MfaFlow(sb);
     const must = ({ data, error }) => { if (error) throw error; return data; };
     return {
       async getSession() { return must(await sb.auth.getSession()).session; },
+      mfaState: (serverOnly) => mfa.state(serverOnly),
+      mfa: { ...mfa, async ready() { const r = await sb.rpc('turobook_mfa_ok'); return !r.error; } },   // ready: the database enforces it
       async loadRow(userId) { return must(await sb.from(TABLE).select('data, profile').eq('owner', userId).maybeSingle()); },
       async insertRow(userId, row) { must(await sb.from(TABLE).insert({ owner: userId, data: row.data, profile: row.profile })); },
       async update(userId, patch) { const d = must(await sb.from(TABLE).update(patch).eq('owner', userId).select('owner')); if (!d || !d.length) throw new Error('Your workspace row was not found.'); },
@@ -97,6 +100,8 @@
         async requests() { return must(await sb.from('turobook_support_requests').select('id,email,name,body,done,created_at').order('id', { ascending: false }).limit(200)) || []; },
         async setDone(id, done) { must(await sb.from('turobook_support_requests').update({ done }).eq('id', id)); } }),
       adminUsers: () => sb.rpc('turobook_admin_users'),
+      adminMfa: () => sb.rpc('turobook_admin_mfa'),
+      adminResetMfa: async (owner) => { must(await sb.rpc('turobook_admin_reset_mfa', { p_owner: owner })); },
       async signOut() { await sb.auth.signOut(); },
       onSignedOut(cb) { sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') cb(); }); },
     };
@@ -177,8 +182,12 @@
     if (started) return; started = true;
     screen('<p class="muted" role="status">Opening your books…</p>');
     const userId = session.user.id;
+    /* Two-step login: the login page asks for the code. An empty answer for the books can also mean "code needed", so ask the server then. */
+    const needsCode = async (serverOnly) => { const s = B.mfaState ? await B.mfaState(serverOnly) : 'ok'; if (s === 'code') toLogin(); if (s === 'error') fatal('We could not check your login. Check your connection and try again.'); return s !== 'ok'; };
+    if (await needsCode()) return;
     let row;
     try { row = await B.loadRow(userId); } catch (e) { started = false; return fatal(e.message); }
+    if (!row && await needsCode(true)) return;
     if (!row) {
       let local = null;
       try { local = JSON.parse(localStorage.getItem(LOCAL_KEY)); } catch { /* none */ }
@@ -206,9 +215,10 @@
       window.TUROBOOK_REPO = makeRepo(userId, row);
     }
     if (isAdmin) {
-      window.TUROBOOK_ADMIN = { userId, listUsers: () => B.adminUsers(),
+      window.TUROBOOK_ADMIN = { userId, listUsers: () => B.adminUsers(), mfaOwners: B.adminMfa, resetMfa: B.adminResetMfa,
         viewUrl: (owner) => `${location.pathname}?viewAs=${encodeURIComponent(owner)}#/dashboard` };
     }
+    if (B.mfa) window.TUROBOOK_MFA = B.mfa;
     if (B.support) window.TUROBOOK_SUPPORT = B.support(userId);
     const auth = document.getElementById('auth'); if (auth) auth.remove();
     appEl.hidden = false;

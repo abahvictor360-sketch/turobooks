@@ -7,7 +7,9 @@ function world(config, script, loc) {
   const call = (name) => async (...args) => { calls.push({ name, args }); const r = script[name]; const out = typeof r === 'function' ? r(...args) : r; if (out === 'throw') throw new Error('offline'); return out; };
   const W = { TUROBOOK_CONFIG: config, location: loc || { protocol: 'https:', href: 'https://turobook.example/login.html' },
     localStorage: { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) },
-    supabase: { createClient: (url, key, opts) => { made.push({ url, key, opts }); return { auth: { signUp: call('signUp'), signInWithPassword: call('signIn'), resetPasswordForEmail: call('recover'), updateUser: call('updateUser'), getSession: call('getSession'), signOut: call('signOut') } }; } } };
+    supabase: { createClient: (url, key, opts) => { made.push({ url, key, opts }); return { auth: { signUp: call('signUp'), signInWithPassword: call('signIn'), resetPasswordForEmail: call('recover'), updateUser: call('updateUser'), getSession: call('getSession'), signOut: call('signOut'), refreshSession: call('refreshSession'),
+      mfa: { listFactors: script.listFactors ? call('listFactors') : async () => ({ data: { all: [] }, error: null }), getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: script.aal || 'aal1', nextLevel: 'aal1' }, error: null }), challengeAndVerify: call('verify'), enroll: call('enroll'), unenroll: call('unenroll') } } }; } },
+    MfaFlow: require('../app/mfa.js') };
   return { A: make(W), W, mem, calls, made };
 }
 const CFG = { supabaseUrl: 'https://x.supabase.co/', supabaseAnonKey: 'anon' };
@@ -56,6 +58,28 @@ const err = (status, code, message) => ({ error: { status, code, message } });
     assert.match((await world(CFG, { signUp: { data: {}, ...err(422, 'user_already_exists', 'User already registered') } }).A.signUp({ email: 'a@b.co', password: 'Secret123', businessName: 'X' })).message, /already exists/);
     assert.match((await world(CFG, { signUp: { data: {}, ...err(429, 'over_request_rate_limit', 'x') } }).A.signUp({ email: 'a@b.co', password: 'Secret123', businessName: 'X' })).message, /Too many/);
     assert.match((await world(CFG, { signUp: () => 'throw' }).A.signUp({ email: 'a@b.co', password: 'Secret123', businessName: 'X' })).message, /reach the server/);
+  });
+  const F = (id, status = 'verified') => ({ id, friendly_name: 'Authenticator ' + id, factor_type: 'totp', status }), factors = (...all) => ({ data: { all }, error: null }), SIGNED = { data: { session: SESSION }, error: null };
+  const wrong = err(422, 'mfa_verification_failed', 'Invalid TOTP code entered'), good = { data: {}, error: null };
+  await t('two-step login: a correct password alone is not enough once it is on', async () => {
+    assert.strictEqual((await world(CFG, { signIn: SIGNED }).A.signIn({ email: 'a@b.co', password: 'x' })).status, 'session');
+    assert.strictEqual((await world(CFG, { signIn: SIGNED, listFactors: factors(F('1')) }).A.signIn({ email: 'a@b.co', password: 'x' })).status, 'mfa');
+    assert.strictEqual((await world(CFG, { signIn: SIGNED, listFactors: factors(F('1', 'unverified')) }).A.signIn({ email: 'a@b.co', password: 'x' })).status, 'session', 'an unfinished setup does not count');
+    assert.strictEqual((await world(CFG, { signIn: SIGNED, listFactors: () => 'throw' }).A.signIn({ email: 'a@b.co', password: 'x' })).status, 'error', 'could not check: do not open');
+    assert.strictEqual(await world(CFG, { aal: 'aal2', listFactors: factors(F('1')) }).A.mfaState(), 'ok');
+    assert.strictEqual(await world({ apiUrl: '/api/' }, {}).A.mfaState(), 'ok');
+  });
+  await t('two-step login: code check, backup authenticator, wrong code, rate limit', async () => {
+    const w = world(CFG, { listFactors: factors(F('1'), F('2')), verify: ({ factorId, code }) => (factorId === '2' && code === '123456' ? good : wrong) });
+    assert.deepStrictEqual(await w.A.verifyCode('123 456'), { status: 'ok' }); assert.match((await w.A.verifyCode('000000')).message, /not right/);
+    const before = w.calls.length; assert.match((await w.A.verifyCode('12')).message, /6-digit/); assert.strictEqual(w.calls.length, before, 'nothing is sent for a short code');
+    const r = world(CFG, { listFactors: factors(F('1'), F('2')), verify: err(429, 'over_request_rate_limit') }); assert.match((await r.A.verifyCode('123456')).message, /Too many/); assert.strictEqual(r.calls.filter((c) => c.name === 'verify').length, 1);
+  });
+  await t('two-step login: setup clears unfinished ones, removal needs a code', async () => {
+    const w = world(CFG, { listFactors: factors(F('1'), F('9', 'unverified')), unenroll: good, refreshSession: good, enroll: { data: { id: '2', totp: { qr_code: 'data:x', secret: 'ABCD', uri: 'otpauth://x' } }, error: null }, verify: ({ code }) => (code === '123456' ? good : wrong) });
+    const m = require('../app/mfa.js')(w.W.supabase.createClient());
+    const s = await m.begin(); assert.strictEqual(s.id, '2'); assert.deepStrictEqual(w.calls.filter((c) => c.name === 'unenroll').map((c) => c.args[0].factorId), ['9']); assert.strictEqual(w.calls.find((c) => c.name === 'enroll').args[0].friendlyName, 'Authenticator 2');
+    assert.ok((await m.remove('1', '000000')).error); assert.strictEqual(w.calls.filter((c) => c.name === 'unenroll').length, 1, 'not removed'); assert.ok((await m.remove('1', '123456')).ok); assert.strictEqual(w.calls.filter((c) => c.name === 'unenroll').length, 2);
   });
   await t('no redirect_to for file:// pages (it would be rejected by Supabase)', async () => {
     const w = world(CFG, { signUp: { data: { session: null }, error: null } }, { protocol: 'file:', href: 'file:///x/signup.html' });

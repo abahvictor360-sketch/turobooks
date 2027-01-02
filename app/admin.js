@@ -12,7 +12,8 @@
 
   async function fill() {
     const box = document.getElementById('admin-users'); if (!box) return;
-    const { data: users, error } = await A.listUsers();
+    const [{ data: users, error }, m] = await Promise.all([A.listUsers(), A.mfaOwners ? A.mfaOwners() : { data: null }]);
+    const mfa = m.data && !m.error ? new Set(m.data.map((x) => x.owner)) : null;   // null: the MFA migration has not been run
     if (!document.body.contains(box)) return;
     if (error) { box.innerHTML = `<p class="err" role="alert">Could not load accounts: ${esc(error.message)}</p>`; return; }
     document.getElementById('admin-count').textContent = `${users.length} account${users.length === 1 ? '' : 's'}`;
@@ -21,10 +22,14 @@
       <td>${esc(u.email)}${u.owner === A.userId ? ' <span class="pill">You</span>' : ''}</td>
       <td>${esc(u.business_name || '—')}</td>
       <td>${when(u.signed_up)}</td><td>${when(u.last_sign_in)}</td><td>${when(u.updated_at)}</td>
-      <td class="num">${u.transactions}</td><td class="num">${u.journals}</td><td class="num">${u.vehicles}</td><td class="num">${size(u.bytes)}</td>
+      <td class="num">${u.transactions}</td><td class="num">${u.journals}</td><td class="num">${u.vehicles}</td><td class="num">${size(u.bytes)}</td>${mfa ? `<td>${mfa.has(u.owner) ? `<span class="pill ok">On</span>${u.owner === A.userId ? '' : ` <button type="button" class="btn btn-secondary btn-sm" data-mfa-reset="${esc(u.owner)}" data-who="${esc(u.email)}">Reset<span class="sr"> two-step login for ${esc(u.email)}</span></button>`}` : 'Off'}</td>` : ''}
       <td>${u.owner === A.userId ? '' : `<a class="btn btn-secondary btn-sm" href="${A.viewUrl(u.owner)}" target="_blank" rel="noopener">View books<span class="sr"> of ${esc(u.email)} (opens in a new tab)</span></a>`}</td></tr>`).join('');
     box.innerHTML = `<div class="tablewrap"><table><thead><tr><th>Email</th><th>Business</th><th>Signed up</th><th>Last sign-in</th><th>Last saved</th>
-      <th class="num">Transactions</th><th class="num">Journals</th><th class="num">Vehicles</th><th class="num">Size</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      <th class="num">Transactions</th><th class="num">Journals</th><th class="num">Vehicles</th><th class="num">Size</th>${mfa ? '<th>Two-step login</th>' : ''}<th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    box.querySelectorAll('[data-mfa-reset]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm(`Turn off two-step login for ${b.dataset.who}?\n\nOnly do this when you are sure the request really comes from them. They will be logged out everywhere and can then log in with just their password.`)) return;
+      b.disabled = true; try { await A.resetMfa(b.dataset.mfaReset); toast('Two-step login turned off for ' + b.dataset.who); fill(); } catch (e) { b.disabled = false; toast(e.message || 'Could not reset it.'); }
+    }));
   }
 
 

@@ -37,6 +37,11 @@ const rpcCalls = () => calls.filter((c) => c.url.includes('/rpc/') && !/turobook
     assert.strictEqual(s.get('subscription_data[metadata][owner]'), OWNER); assert.strictEqual(s.get('success_url'), 'https://site.test/app?billing=success#/billing');
     assert.strictEqual(rpcCalls()[0].url.split('/').pop(), 'turobook_set_customer');
   });
+  await t('two-step login on: checkout refuses a login that has not passed the code step', async () => {
+    const jwt = (aal) => ({ Authorization: 'Bearer h.' + Buffer.from(JSON.stringify({ aal })).toString('base64url') + '.s' }), user = { id: OWNER, email: 'a@b.c', email_confirmed_at: '2026-01-01', factors: [{ status: 'verified' }] }, body = { plan: 'payroll', interval: 'yearly' };
+    fresh({ user }); assert.strictEqual((await checkout(post(body, jwt('aal1')))).status, 401); assert.strictEqual((await checkout(post(body))).status, 401); assert.strictEqual((await checkout(post(body, jwt('aal2')))).status, 200);
+    fresh({ user: { ...user, factors: [{ status: 'unverified' }] } }); assert.strictEqual((await checkout(post(body, jwt('aal1')))).status, 200);
+  });
   await t('checkout: no second free trial once the account has had a subscription; existing customer reused', async () => {
     fresh({ row: { stripe_customer_id: 'cus_old', stripe_subscription_id: 'sub_old', status: 'canceled', plan: 'accounting' } });
     const r = await checkout(post({ plan: 'accounting', interval: 'monthly' })); assert.strictEqual(r.status, 200);

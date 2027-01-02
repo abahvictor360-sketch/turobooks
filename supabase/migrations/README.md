@@ -11,6 +11,7 @@ app), copied from its migration history. File names match the recorded versions,
 | `20261203000000_turobook_billing` | **Not applied yet.** Stripe subscriptions table (read-only to users, written by the webhook), webhook helper functions, payroll write guard. See [`docs/billing.md`](../../docs/billing.md) |
 | `20261230000000_turobook_support` | **Not applied yet.** Support conversations between customers and admins, and messages from the home-page form |
 | `20261231000000_turobook_support_alerts` | **Not applied yet.** Marks which support messages have been emailed to the team. See [`docs/support.md`](../../docs/support.md) |
+| `20270102000000_turobook_mfa` | **Not applied yet.** Two-step login: an account that has it on cannot be opened with the password alone. See [`docs/mfa.md`](../../docs/mfa.md) |
 
 The project also has two migrations from the other app (`init_digibiz`, `wallet_and_billing`); they are not Finakut's and are not kept here.
 
