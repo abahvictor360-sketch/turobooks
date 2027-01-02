@@ -18,4 +18,17 @@
 4. Synced transactions are added as ordinary rows in the bank list for the chosen bank account, using the existing duplicate check (date, description, amount, account), so nothing posts twice.
 5. Build and test in Plaid's free sandbox first; go live only after Plaid approves the account.
 
+## Required: two-step login (MFA) before linking a bank
+
+**Rule:** a customer must turn on MFA before they can link a bank account. Not built yet; it ships before or together with **Connect bank**.
+
+1. **Connect bank** checks for MFA first. If it is off, the customer is taken through setup (scan a QR code with an authenticator app, type the 6-digit code) and then returned to linking.
+2. Once MFA is on, every login asks for the code after the password.
+3. **The server enforces it, not just the button.** The functions that create a link token and exchange the public token refuse a session that has not passed MFA (Supabase: the access token's `aal` claim must be `aal2`). Row Level Security must also require `aal2` for anyone with a verified factor, or the password alone would still open their books.
+4. MFA cannot be turned off while a bank is linked: disconnect the bank first.
+5. Lost phone: offer a second authenticator as a backup, and give admins a reset that is used only after checking who is asking. A reset also pauses bank syncing until MFA is set up again.
+6. Customers who do not link a bank may use MFA but are not required to.
+
+Supabase Auth has authenticator-app MFA built in. The PHP + MySQL version has none, so it would need its own before it could offer bank linking.
+
 **Before starting:** confirm Canadian coverage and pricing, decide which plans include it, and add the network hosts Plaid needs to the environment allow-list.
